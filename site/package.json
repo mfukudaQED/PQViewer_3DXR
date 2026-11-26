@@ -1,0 +1,10 @@
+{
+  "name": "pqviewer-3dxr",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "build:catalog": "node scripts/build-catalog.js"
+  }
+}
