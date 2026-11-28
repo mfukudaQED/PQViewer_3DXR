@@ -1,6 +1,6 @@
 # PQViewer 3DXR — Development Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-02**
+**DEVELOPMENT TEST VERSION · plugin-preview-03**
 
 This deployment is intended for developer-side testing and device verification during ongoing development, not general use or a stable release.
 
@@ -23,6 +23,10 @@ python3 -m http.server 8000 --bind 127.0.0.1
 - Keep original scientific input files and independently verify physical units, coordinates and results.
 
 The earlier beta's standalone plot and legacy structure URLs are not included; use the project root instead.
+
+## Changes in Development Preview 03
+
+Corrected element/number labels, per-atom sphere radii, mouse Grab cursor tracking and the main viewer title. Touch-relative movement and cancellation remain. Real-device verification is still pending.
 
 ## Development test status
 

@@ -11,7 +11,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Verify fixed development preview
         shell: bash
         run: |
@@ -22,10 +22,10 @@ jobs:
 
           root = Path("site")
           raw = (root / "manifest.json").read_bytes()
-          assert hashlib.sha256(raw).hexdigest() == "cc2aa69b719b42897490910e9d8af1df07dfbe58822b7a03c356d565a448c1f4"
+          assert hashlib.sha256(raw).hexdigest() == "23684d4e987a1ffc7a5bc4d16894a4f35b849c7aa1f13e6fa9a77edd4a71dbd9"
           data = json.loads(raw)
           assert data["schemaVersion"] == 1
-          assert data["candidateId"] == "plugin-preview-02"
+          assert data["candidateId"] == "plugin-preview-03"
           assert data["status"] == "TEST VERSION"
           assert data["deployAllowed"] is False
           assert data["candidateOnly"] is True
@@ -47,9 +47,10 @@ jobs:
           assert not any(n.startswith(("viewer3d/publication/", "source-components/", "development/", "tests/", ".git/", "release-staging/")) or n == "viewer3d/publication-adapter.js" for n in expected)
           print("Verified 159 fixed development-preview files")
           PY
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: site
+          include-hidden-files: true
   deploy:
     needs: package
     runs-on: ubuntu-latest
@@ -62,4 +63,4 @@ jobs:
     steps:
       - name: Deploy fixed development preview
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1

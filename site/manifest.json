@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-02",
+  "candidateId": "plugin-preview-03",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "c8b9b0521b3b9459e9474bc37d480706df1418c126dcb9bb1fa0c4473a6d204c",
-      "bytes": 3155
+      "sha256": "7a3f91f2e273a3757354630d478230eb32979b6f221f34278a8b75a0939a98b2",
+      "bytes": 3396
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -717,8 +717,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "0f1ed20914e23d7c355e57a559d25c33db35620eed450616fbbf098ac44f5a66",
-      "bytes": 656806
+      "sha256": "b5baa95620746f1e6c78e3a740056eeb3faacaa938b60bd260644d43bcb322e8",
+      "bytes": 657125
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -737,8 +737,8 @@
     },
     {
       "path": "viewer3d/preview/pqca_label_renderer.js",
-      "sha256": "6d7ecdad71e8099093d0e3b6f5c2d8083977dc57786111d0ffe5e5cdf297e39c",
-      "bytes": 11262
+      "sha256": "29807fb10e77b570b672713cd43da42d39d1705d8f32d3a7fc2207ddbea3c5ae",
+      "bytes": 11591
     },
     {
       "path": "viewer3d/preview/pqca_objects.js",

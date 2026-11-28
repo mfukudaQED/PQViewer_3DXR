@@ -24,7 +24,8 @@ void main(){
  vec2 pixelOffset=plane*uFontSizePx*selectedScale;
  clip.xy+=pixelOffset*2.0/uViewportPx*clip.w;
  gl_Position=clip;
- vUv=mix(aUvRect.xy,aUvRect.zw,aQuad+0.5);
+ // Atlas rectangles use top-left image coordinates; upload flips Y.
+ vUv=vec2(mix(aUvRect.x,aUvRect.z,aQuad.x+0.5),1.0-mix(aUvRect.w,aUvRect.y,aQuad.y+0.5));
  vColor=aColor;vFlags=aFlags;
 }`;
 const FS=`#version 300 es
@@ -72,9 +73,12 @@ function rebuildSource(sourceId,records,mode=STATE.mode){
    const index=Number.isInteger(a.baseIndex)?a.baseIndex+1:i+1;
    const string=STATE.mode==='index'?String(index):(STATE.mode==='both'?String(a.symbol||'?')+String(index):String(a.symbol||'?'));
    const glyphs=Array.from(string).map(ch=>({char:ch,meta:STATE.atlas.glyphs[ch]||STATE.atlas.glyphs['?']}));
-   const advance=0.9,center=(glyphs.length-1)*advance*.5;
+   // The atlas advances are in font ems; the quad spans one atlas tile.
+   const widths=glyphs.map(({meta})=>Number(meta.advance)*STATE.atlas.baseFontSize/((meta.uv[2]-meta.uv[0])*STATE.atlas.width));
+   let pen=-widths.reduce((sum,w)=>sum+w,0)*.5;
    glyphs.forEach((item,j)=>{
-     const pb=item.meta.planeBounds||[-.5,-.5,.5,.5],dx=j*advance-center;
+     const pb=item.meta.planeBounds||[-.5,-.5,.5,.5],dx=pen+widths[j]*.5;
+     pen+=widths[j];
      expanded.push({position:a.position,selKey:a.selKey,color:a.color||[.08,.08,.08,1],
        uv:item.meta.uv,bounds:[pb[0]+dx,pb[1],pb[2]+dx,pb[3]]});
    });

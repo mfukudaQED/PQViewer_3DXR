@@ -10,7 +10,7 @@
   · <a href="#publishing-on-github-pages">Deploy</a>
 </p>
 
-<p align="center"><strong>Development Preview · plugin-preview-02 · WebGL2 · WebAssembly · MPL-2.0 (project-owned code)</strong></p>
+<p align="center"><strong>Development Preview · plugin-preview-03 · WebGL2 · WebAssembly · MPL-2.0 (project-owned code)</strong></p>
 
 > [!IMPORTANT]
 > **DEVELOPMENT TEST VERSION — NOT A STABLE RELEASE**
@@ -43,6 +43,15 @@ The viewer runs in a modern browser from local files served over HTTP or an HTTP
 </table>
 
 *Actual browser rendering outputs, not AI-generated illustrations. The C60 model is an idealized synthetic geometry; the section uses synthetic diagnostic fields. Neither image represents an electronic-structure calculation or unpublished research data.*
+
+## Changes in Development Preview 03
+
+- Corrected the orientation and spacing of element-symbol and atom-number labels.
+- Applied per-atom display radii consistently to the rendered spheres.
+- Updated mouse Grab: the selected atom center, or the centroid of multiple selected atoms, follows the cursor without an initial offset. Existing touch-relative behavior, constraints and cancellation remain.
+- Updated the main viewer and browser-tab title to PQViewer 3DXR.
+
+These changes have representative Chromium/SwiftShader evidence; real-device verification remains the purpose of this deployment.
 
 ## Open the viewer
 
