@@ -1,33 +1,14 @@
-# Third-party software and asset notices
+# Third-party software and asset notices — plugin preview
 
-Status: private beta candidate 0.1.0-beta.2 (V37-beta.2); B0 identified rights items resolved, formal L / GH12 and publication approval pending. The project uses a simplified notice-and-source preparation policy approved on 2026-11-26.
-2026-11-26: the project owner approved MPL-2.0 for PQViewer-owned code.
-Third-party material is excluded from that blanket grant. This document is
-also the directory-level license notice for the separately owned portions
-of PQViewer source identified below. See [LICENSE](LICENSE) and
-[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/).
-
-## Scope of the project license
-
-PQViewer's independently developed application code and additions are subject
-to the Mozilla Public License, version 2.0, to the extent the project has the
-rights to license them. The root license does not relicense third-party
-components or assert ownership of legacy material with unconfirmed rights.
-For MPL-covered executable distributions, the corresponding MPL-covered
-source must be made available under MPL-2.0.
-
-- Project-developed portions: the application entry points, core, SDK,
-  spatial2d plugin, 2D plotting, sampling/Worker integration, Viewer
-  adapters and project-specific editing and presentation additions.
-- Legacy-derived or mixed material requiring preserved provenance:
-  `src/compat/legacy-*.js`, `viewer3d/legacy/`,
-  `viewer3d/legacy-md-runtime.js`, `viewer3d/legacy-object-runtime.js`.
-  Refer to source comments; no blanket MPL header is applied to these files.
-- Explicit third-party or derived assets: Moyo JS/WASM and DejaVu SDF atlas.
-  Their upstream terms remain separate.
-- Speck Crystal, the former Speck Q0 runtime and E0 editor modules are
-  outside this distribution. Their original notices and corresponding
-  sources remain preserved in the separate frozen candidate.
+Private preparation draft for the proposed plugin-preview-01 distribution.
+Not a release authorization or complete SBOM. The project-owned editable
+HTML, CSS and JavaScript are covered by MPL-2.0 ([LICENSE](LICENSE)).
+The project owner confirmed ownership/publication rights of the legacy
+PQViewer and PQCrystalAnalyzer code on 2026-11-26. Third-party assets
+retain their original terms. The matching editable application sources,
+plugin manifests and catalog generator must accompany the distribution.
+The Speck engine and its embedded gl-matrix are not part of this candidate;
+the retained project-owned bridge has external transfer disabled.
 
 ## Moyo / moyo-wasm
 
@@ -113,52 +94,98 @@ base font size 64. The atlas was generated on another machine; the
 original font version, font file and generator record are unavailable.
 No original font binary is distributed here. The existing Bitstream Vera and Arev notices match the applicable terms published at the DejaVu license page. The atlas is packaged with the application, not sold as a standalone font; its identifiers are DejaVu Sans and webgl-sans, not the restricted original names. Treating the SDF atlas conservatively as a font derivative, the retained notices address the identified distribution conditions. The exact font version is not asserted; no missing version-specific condition has been identified in this limited review.
 
-## Project additions and further clearance
+## UI fonts and MathJax
 
-On 2026-11-26 the project owner confirmed that the legacy PQViewer and PQCrystalAnalyzer code is their own development and that they hold the rights to publish it; third-party portions remain subject to their separate licenses. This is the owner's confirmation, not an independent legal audit. Full linked WASM dependency notices remain unverified beyond the identified components. The historical font version remains unidentified; this alone was not identified as a missing permission.
+- Fredoka v17 (300–700), Nunito v32 (200–1000), SIL Open Font License 1.1.
+  Preserve the original font binaries and the complete upstream copyright
+  and OFL texts: [Fredoka](viewer3d/legacy/assets/licenses/Fredoka-OFL.txt)
+  and [Nunito](viewer3d/legacy/assets/licenses/Nunito-OFL.txt).
+  The local stylesheet changes dependency URLs, not font data.
+- MathJax 3.2.2, Apache-2.0, unmodified upstream packaged JavaScript.
+  Preserve [package metadata](viewer3d/legacy/assets/mathjax-package.json),
+  [package license](viewer3d/legacy/assets/licenses/MathJax-LICENSE.txt),
+  and applicable attribution/NOTICE. Upstream source:
+  https://github.com/mathjax/MathJax-src/tree/3.2.2 .
+  The exact npm mathjax@3.2.2 archive (SHA-256
+  1b9c0a1c44df864e915690558e72adb9cc5203360daefd385084ced3b6c64c09)
+  and mathjax-full@3.2.2 source archive (SHA-256
+  d8f080d2e4bdfb75284aac34d5eff155002eca47798b1d4e4bde31453e653f87)
+  were verified against npm registry SHA-1 and SHA-512 integrity.
+  The runtime files are byte-identical to the packaged upstream files;
+  no version or runtime configuration change was made. The source
+  package is available at
+  https://registry.npmjs.org/mathjax-full/-/mathjax-full-3.2.2.tgz .
+  Both archives contain LICENSE and no separate NOTICE/COPYING file.
+  Preserve the package's license, original inline notices and upstream
+  source attributions. The TeX extension source headers identify
+  The MathJax Consortium (2009–2022) and Omar Al-Ithawi
+  (2018–2022, with The MathJax Consortium). The mhchemParser 4.1.1
+  embedded in mhchem.js is Copyright (c) 2015–2021 Martin Hensel,
+  Apache-2.0; its complete inline notice remains intact.
+  Source: https://github.com/mhchem/mhchemParser .
+  This set covers built-in TeX autoload/require and accessibility
+  dependencies for the modern-browser SVG and CommonHTML paths. The original MathJax
+  accessibility components and MathML input/entity module are unchanged
+  upstream assets (MathJax Consortium copyright 2017–2022/2018–2022).
 
-## Legacy element presets
+### Speech Rule Engine (SRE)
 
-The legacy HTML contains separate custom, VESTA, Jmol and CPK palettes,
-plus element names, radii and periodic-table facts. The VESTA and Jmol
-overrides share 57 element symbols and match in 56 of those entries.
-That similarity and the palette names do not establish copying of
-either upstream program or of a specific licensed data file.
+The bundled MathJax accessibility component contains Speech Rule Engine
+4.0.6 (Apache-2.0). Copyright 2014–21 Volker Sorge, as recorded in the
+upstream source at revision ba19057d31620aa1f7985893ad5cff090bc70e6d.
+The corresponding fixed-version package is
+https://registry.npmjs.org/speech-rule-engine/-/speech-rule-engine-4.0.6.tgz
+(SHA-256 a8ca04e68178cd934ac57866c30af78c246fcba448ef590071398ac6486e0846);
+source: https://github.com/zorkow/speech-rule-engine/tree/ba19057d31620aa1f7985893ad5cff090bc70e6d .
+The package SHA-1 and SHA-512 integrity were verified. Its license
+is preserved verbatim in
+[viewer3d/legacy/assets/licenses/SRE-LICENSE.txt](viewer3d/legacy/assets/licenses/SRE-LICENSE.txt).
+No separate NOTICE/COPYING file was present in that archive.
+All thirteen MathJax-distributed SRE JSON maps (base, eleven speech
+locales, and Nemeth braille) are byte-identical to the SRE 4.0.6 package.
+The runtime uses native browser DOM/XPath and the local map path selected
+by the original MathJax SRE component; Node-only packages and obsolete
+IE/legacy Edge network fallbacks are not installed. Actual synthesized
+audio and all locale behaviors are not certified by the SVG accessibility tests.
 
-References for the color conventions (not grants of redistribution rights):
-- Jmol: https://jmol.sourceforge.net/jscolors/
-- Jmol software license: https://wiki.jmol.org/index.php/License
-- VESTA: https://www.jp-minerals.org/vesta/en/doc/VESTAli1.html
-- VESTA data file description: https://jp-minerals.org/vesta/en/doc/VESTAch18.html
+### CommonHTML renderer and MathJax TeX fonts
 
-VESTA restricts redistribution of its distributed files without written
-permission. On 2026-11-26 the project owner confirmed that these palettes were independently implemented using color values and public references, rather than copying upstream files or code. Jmol's LGPL software license is not automatically assigned
-to independently written color conventions, nor does reference to
-Jmol establish permission to copy protected source. Acknowledgment alone
-is not a substitute for any required license. No code or data is changed.
+The original MathJax 3.2.2 menu can switch between SVG and CommonHTML.
+The exact upstream output/chtml.js and output/chtml/fonts/tex.js are
+included with the 22 WOFF files referenced by their font definitions.
+No default renderer, font URL or application configuration was changed.
+Twenty of these font files carry SIL OFL 1.1 notices and reserved font
+names in their WOFF name tables: Design Science, Inc. (2009–2010)
+and The MathJax Consortium (2017, MathJax_Zero). The embedded notices
+and reserved names are reproduced with the complete OFL 1.1 text in
+[viewer3d/legacy/assets/licenses/MathJax-TeX-OFL.txt](viewer3d/legacy/assets/licenses/MathJax-TeX-OFL.txt).
+The two MathJax_Vector fonts carry Copyright (c) 2017 The MathJax
+Consortium, without a separate license name record; they are identical
+to the upstream MathJax 2.7.9 WOFF assets distributed with its Apache-2.0
+LICENSE. Preserve that attribution and the MathJax package license.
+Source: https://github.com/mathjax/MathJax/tree/2.7.9/fonts/HTML-CSS/TeX/woff .
+All included font binaries remain unmodified. The additional upstream
+MathJax_Math-Regular.woff is not referenced by these CHTML font definitions
+and is not included. The tested renderer callback switches SVG to
+CHTML and back using only same-origin assets.
 
-## Simplified source and notice preparation (V37)
- 
-The editable V37-beta.2 HTML, CSS and JavaScript are the corresponding
-source for the distributed MPL-covered project portions. The former Q0
-and E0 runtimes and their assembly helper are not included. No new
-historical source version or dependency lock is asserted.
+## Legacy color conventions
 
-The project retains the actual upstream notices already collected.
-A general license text or scholarly citation is not a substitute for a
-required component-specific notice. The twelve known crate records and
-their identified notices are retained. The seven formerly missing
-fixed-version MIT notices are supplied. The exact npm Moyo 0.12.0 binary
-is identified; the complete linked dependency set and further applicable
-notices are not independently audited. The historical build-environment
-search is closed. This policy does not waive applicable redistribution
-conditions; if a specific missing permission or notice is identified,
-resolve it or separately approve an alternative.
+The project owner confirmed on 2026-11-26 that the VESTA/Jmol/CPK
+palettes were independently implemented using color values and public
+references, rather than copied upstream files or code. This confirmation
+does not grant rights to redistribute upstream software or data files.
+References:
+- https://jp-minerals.org/vesta/en/doc/VESTAch18.html
+- https://jmol.sourceforge.net/jscolors/
 
-The identified B0 rights items are resolved on the basis of the owner
-confirmation and the bounded upstream notice review. This is a private
-candidate notice record, not a complete SBOM, legal opinion, or
-authorization to publish. V37 inventory and deployAllowed=false are
-unchanged. Formal L/GH12 and P5 review, basic operation and publication
-approval remain pending. See the beta README and corresponding source
-documentation.
+## Remaining release review
+
+The Moyo exact package version and known Rust notices are preserved; full
+linked WASM dependency notice coverage is not independently certified.
+The DejaVu atlas font version remains unknown, with retained upstream
+permission and attribution. No historical build-environment search is
+required by this draft. The TeX, accessibility and CommonHTML dependency sets and their package
+notices have been reviewed for the scoped modern-browser preview.
+This is not certification of every legacy feature or device. This draft does not
+change any formal gate, candidate version or publication authorization.

@@ -50,8 +50,33 @@ export class CommandRegistry {
   list(){return [...this.#commands.values()].map(x=>clone(x.desc));}
   snapshot(){return {revision:this.#revision,state:clone(this.#state)};}
   subscribe(f){this.#listeners.add(f);return ()=>this.#listeners.delete(f);}
+  // Synchronous commands delegated to an existing committed-state owner.
+  // The registry stores descriptors, never a second copy of the owner's state.
+  registerOwned(desc,owner,operation){
+    if(!owner||typeof owner.readRevision!=="function"||typeof owner.isBlocked!=="function"||
+       typeof operation?.validate!=="function"||typeof operation?.apply!=="function")throw Error("Invalid command owner");
+    const dispose=this.register(desc,operation.apply);
+    Object.assign(this.#commands.get(desc.id),{owner,operation});return dispose;
+  }
+  executeOwned(id,args,expected){
+    const c=this.#commands.get(id);if(!c?.owner)throw Error("Unknown owned command "+id);
+    validate(c.desc.inputSchema,args);if(!this.authorize(c.desc,args))throw Error("Permission denied");
+    if(this.#busy||c.owner.isBlocked())throw Error("Busy owner");
+    const keys=["structureId","revision","stateEpoch"],current=c.owner.readRevision();
+    if(!expected||Object.keys(expected).length!==keys.length||
+       keys.some(k=>!Object.hasOwn(expected,k)||expected[k]!==current[k]))throw Error("Stale owner revision");
+    if(!c.operation.validate(args))throw Error("Invalid owner arguments");
+    this.#busy=true;let result;
+    try{
+      if(c.operation.apply(clone(args))!==undefined)throw Error("Owned command must be synchronous");
+      result={status:"ok",ownerRevision:c.owner.readRevision(),command:id};
+    }finally{this.#busy=false;}
+    for(const f of this.#listeners)try{f(result)}catch(e){console.error("Command listener:",e)}
+    return result;
+  }
   async execute(id,args={},expectedRevision=this.#revision){
     const c=this.#commands.get(id);if(!c)throw Error("Unknown command "+id);
+    if(c.owner)return this.executeOwned(id,args,expectedRevision);
     validate(c.desc.inputSchema,args);if(!this.authorize(c.desc,args))throw Error("Permission denied");
     if(this.#busy||expectedRevision!==this.#revision)throw Error("Stale or busy command");
     this.#busy=true;let prepared;
@@ -83,7 +108,7 @@ export class PluginHost {
     try{
       for(const d of e.manifest.dependencies){if(this.#catalog.get(d.id)?.manifest.version!==d.version)throw Error("Dependency version mismatch");await this.activate(d.id,visiting);}
       const p=await e.load();
-      const ctx={data:this.data,commands:{register:(d,h)=>scope.own(this.commands.register(d,h)),execute:(id,args)=>this.commands.execute(id,args)},parameters:{register:(key,s)=>{if(this.parameters.has(key))throw Error("Duplicate parameter");this.parameters.set(key,clone(s));scope.own(()=>this.parameters.delete(key));}},resources:scope,capabilities:Object.freeze({spatial2d:true,xr:false,mcp:false,graph:false})};
+      const ctx={data:this.data,commands:{register:(d,h)=>scope.own(this.commands.register(d,h)),execute:(id,args,expectedRevision)=>this.commands.execute(id,args,expectedRevision)},parameters:{register:(key,s)=>{if(this.parameters.has(key))throw Error("Duplicate parameter");this.parameters.set(key,clone(s));scope.own(()=>this.parameters.delete(key));}},resources:scope,capabilities:Object.freeze({spatial2d:true,xr:false,mcp:false,graph:false})};
       await p.activate(ctx);this.#active.set(id,{scope,p,ctx});
     }catch(e){scope.dispose();throw e;}finally{visiting.delete(id);}
   }

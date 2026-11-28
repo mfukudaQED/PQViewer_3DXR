@@ -1,0 +1,799 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "plugin-preview-02",
+  "status": "TEST VERSION",
+  "candidateOnly": true,
+  "deployAllowed": false,
+  "files": [
+    {
+      "path": ".nojekyll",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "CITATION.cff",
+      "sha256": "0bde2c39afda1cc1b37f6eb107894ab6f7a92a671cde435eb66b79ee3693823c",
+      "bytes": 721
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "06ed0227f600efd911da376e2b58e76a592786c2131eaeccdab6b6edd9791040",
+      "bytes": 15507
+    },
+    {
+      "path": "LICENSES/Apache-2.0.txt",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    {
+      "path": "LICENSES/DejaVu-Fonts.txt",
+      "sha256": "5e834ab0368f95c1d9aa1fd42371b2b5eaa5eb9b8e6c0e9d271a66c25a950aec",
+      "bytes": 4769
+    },
+    {
+      "path": "LICENSES/Moyo-MIT-upstream.txt",
+      "sha256": "01602b7eaa471fd55484376bd5ac48cbd0b5ea7972fdc349365ca72967873ea4",
+      "bytes": 1072
+    },
+    {
+      "path": "LICENSES/README.md",
+      "sha256": "d847f3d58c0ac5c24f2635099aff0e65db10180630fd063ced0658c259b5aba8",
+      "bytes": 1032
+    },
+    {
+      "path": "LICENSES/Rust-beta-supplement.md",
+      "sha256": "d4db62089ac43d979f5c86439f4bbf0e6cb57c51e929ef102ebd02e7cdc6107c",
+      "bytes": 14442
+    },
+    {
+      "path": "LICENSES/serde_core-1.0.228-MIT.txt",
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "bytes": 1023
+    },
+    {
+      "path": "README.md",
+      "sha256": "c8b9b0521b3b9459e9474bc37d480706df1418c126dcb9bb1fa0c4473a6d204c",
+      "bytes": 3155
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "2f539527e329610009b7fee72331de142bce29c5d228673ee5a60666c3bd3c18",
+      "bytes": 12026
+    },
+    {
+      "path": "index.html",
+      "sha256": "36141e009c5bc6b2a8c660c2014011c5efc6dafd15fc06039c4f05ce5278afda",
+      "bytes": 310
+    },
+    {
+      "path": "package.json",
+      "sha256": "3e1fdb8187075b78c0b4fafd470cbe23d65d6da5f3d201bdd462389ee6b2277d",
+      "bytes": 166
+    },
+    {
+      "path": "plugins/catalog.js",
+      "sha256": "fcdebfba9547c24634ab1f222607e284b3df144fd3319383ee1e0f64f380a8cf",
+      "bytes": 602
+    },
+    {
+      "path": "plugins/slice/index.js",
+      "sha256": "6df253eabfd6556efcfb55b758b8ed6a4c8b294f49183466331590d3b9188d3d",
+      "bytes": 1491
+    },
+    {
+      "path": "plugins/slice/plugin.json",
+      "sha256": "af41a14e4767e67353531b7b215559864434e2887faa8de20007dd0739934f99",
+      "bytes": 332
+    },
+    {
+      "path": "plugins/spatial2d/index.js",
+      "sha256": "20639b4dd2743077c06be309f5cf9f1c7ca4d9ecc6635a45005526ee0e4c864c",
+      "bytes": 11257
+    },
+    {
+      "path": "plugins/spatial2d/plugin.json",
+      "sha256": "4c06983d7cc3b5c843ff388d4308b0f91d92a3d8188ab47c83075a71207ecf21",
+      "bytes": 266
+    },
+    {
+      "path": "scripts/build-catalog.js",
+      "sha256": "0ad5655bd52692b46b7c52a6bf79b4151f6f62897e478a2c5ac3cfaa7344712d",
+      "bytes": 885
+    },
+    {
+      "path": "src/compat/legacy-glyph3d.js",
+      "sha256": "54e693b4b234b09b821cecbaac88735e9d9e9fc8b0a384ef438c726ee52d9209",
+      "bytes": 6638
+    },
+    {
+      "path": "src/compat/legacy-lagrange-surface.js",
+      "sha256": "8c63f60d812c446251be9ec71fd9a532d723a657052ec0928bb34555fa3ca1f5",
+      "bytes": 4577
+    },
+    {
+      "path": "src/compat/legacy-lagrange.js",
+      "sha256": "df24a62267697fa0c572169bfa3783cd10ccd7cea740f91fcdeec89f209e52ac",
+      "bytes": 14074
+    },
+    {
+      "path": "src/compat/legacy-marching.js",
+      "sha256": "2b111050a0594f36d57d5679d9b0119e942a2b2ee3cd34602818a9466bdf6418",
+      "bytes": 5443
+    },
+    {
+      "path": "src/compat/legacy-readers.js",
+      "sha256": "bbba8ee0fcff9b452dd5ef2fb98933375c49b95f6991734a0aae48071c0dd288",
+      "bytes": 11460
+    },
+    {
+      "path": "src/compute/slice/engine.js",
+      "sha256": "9c356da2b2aa69cf6b703ad9e877975dc8ec3acbf9e9243ea7bf3ace787bc6b2",
+      "bytes": 15381
+    },
+    {
+      "path": "src/compute/slice/field3d.js",
+      "sha256": "7e72f70ce8584047327e1252432c2b75fc8da8c768a0dcf86f9f1fb433baf49c",
+      "bytes": 9431
+    },
+    {
+      "path": "src/compute/slice/glyphs.js",
+      "sha256": "23438d63d04e80774f9395e73694fc3cb487136e867884364d160efb3cccf581",
+      "bytes": 2293
+    },
+    {
+      "path": "src/compute/slice/sampling.js",
+      "sha256": "898f3d7e464b37ba7997dc53b8624e439346761eea81dbbe9b4998550292a3b7",
+      "bytes": 7994
+    },
+    {
+      "path": "src/compute/slice/source.js",
+      "sha256": "9bef006f12356d97da4f49b5710a561dfa6bb0b792b1f3f09b6ccaed7f270eb4",
+      "bytes": 6883
+    },
+    {
+      "path": "src/compute/slice/worker.js",
+      "sha256": "6db3ee82977502c846104d21bb23c99c572229f5449185284002c0e00c7ad536",
+      "bytes": 12571
+    },
+    {
+      "path": "src/core/host.js",
+      "sha256": "e9dfb5c8b5d7a36ead3a2562db45a8e88e1a817e70a0219d859b041dec1c219c",
+      "bytes": 8838
+    },
+    {
+      "path": "src/core/input-validation.js",
+      "sha256": "adcfe14375f841d316b67dd972103b12f1f860c2e7d9fd0a842f579d843f7fea",
+      "bytes": 11217
+    },
+    {
+      "path": "src/core/workspace-link.js",
+      "sha256": "b47397e09f1fec7abe069aa5caa779eed692e9c6c8c7f9924da612100e218497",
+      "bytes": 3592
+    },
+    {
+      "path": "src/plot/spatial2d/color.js",
+      "sha256": "7c01725a59ac4072a06542d95f89f217214ca8002962809022f9be6c7b055446",
+      "bytes": 2978
+    },
+    {
+      "path": "src/plot/spatial2d/contours.js",
+      "sha256": "f9561d1ebf3a004efffad1b998e29da82827039acec21a473bb8b08c9e66d4c8",
+      "bytes": 8623
+    },
+    {
+      "path": "src/plot/spatial2d/grid.js",
+      "sha256": "124067c58a6f22e8d148a408d5d81fa39dd59ced49bf5daa157ce6842a631f12",
+      "bytes": 4200
+    },
+    {
+      "path": "src/plot/spatial2d/tile-backing.js",
+      "sha256": "2c3f4bb25ad4ff12a0c6f3c2b7592557655dc7e1c1281baa0a6efa7ae486814d",
+      "bytes": 6769
+    },
+    {
+      "path": "src/sdk/index.js",
+      "sha256": "b01b3bbef25a3380bac63de464c99b9eaa1bd1faec40ba533506f4e0cbbad8cf",
+      "bytes": 154
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWg89XgHPyhRMw.woff2",
+      "sha256": "337681f6b85d3ea22d9dd48c593d32a3a2588755a76ad9e3a4c64d014db51db1",
+      "bytes": 4564
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWg89XyHw.woff2",
+      "sha256": "18a1723c878c0d8acc2e45a108fd62fbb976e408337804afa2908982fac13e2a",
+      "bytes": 4576
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWs89XgHPyhRMw.woff2",
+      "sha256": "4eb357133c42c52eca85b20cf43c0bb0e7d4d2febb53a6ed6b28bf5d7673cce7",
+      "bytes": 8776
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWs89XyHw.woff2",
+      "sha256": "ab46fdbead875af9c6e967705a149f398554e9bb0f2f50c19d13b54ea4fa3195",
+      "bytes": 8852
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89U.woff2",
+      "sha256": "99d6c78e043710d4f83ed90716779798b7b04eb690f73e0ad0e8f32d1f0e98c2",
+      "bytes": 29732
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89XgHPyh.woff2",
+      "sha256": "27d49d7c8362279bf81267c615481f4be9548d7568d58889aeb1a6395dd6c070",
+      "bytes": 29704
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIMeaBTMnFcQIG.woff2",
+      "sha256": "b63651df977d08650ff2e598a3979a490f114b59353605e091dd3fdb530f530e",
+      "bytes": 20780
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIMeaBXso.woff2",
+      "sha256": "63b14e3ef0966785438b8947380dfbcad178cbd3c6a5ed2172672ca0d8b839ac",
+      "bytes": 20776
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofINeaB.woff2",
+      "sha256": "ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793",
+      "bytes": 39128
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofINeaBTMnFcQ.woff2",
+      "sha256": "20fc9b6fc618e7c3c68d3ac750a2a5dfbceb8521675458d2cea580b5693e4798",
+      "bytes": 39152
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIO-aBTMnFcQIG.woff2",
+      "sha256": "511ce967375fd2d924483d798f1086a533259fc675181f62944ec1176fe8786d",
+      "bytes": 35464
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIO-aBXso.woff2",
+      "sha256": "2c8d792869818ecb253a46bc3c63c7013df7aac2f69291c3c85e5cdc94160960",
+      "bytes": 35588
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIOOaBTMnFcQIG.woff2",
+      "sha256": "2d06f2c340ecb52c55153ec56093dc70b167699d7206246570f8ad4800190825",
+      "bytes": 28908
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIOOaBXso.woff2",
+      "sha256": "88985ca614d50fbe06bf527b0d67703d01cab729d744e41c1b5b6bf67c3a08e5",
+      "bytes": 28928
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIOuaBTMnFcQIG.woff2",
+      "sha256": "d107f72673f443b440185eea74262d7aecbe8fb70150e397334e2ab202c5d301",
+      "bytes": 13040
+    },
+    {
+      "path": "viewer3d/legacy/assets/fonts/XRXV3I6Li01BKofIOuaBXso.woff2",
+      "sha256": "61e5958cf3c731423456b31739aa454317ea3bdcb205dd87090e94f632c3642b",
+      "bytes": 13096
+    },
+    {
+      "path": "viewer3d/legacy/assets/licenses/Fredoka-OFL.txt",
+      "sha256": "5c9e7eee5c6b25f4b05b8d53b2e470ea4962f9ced742d044a98f7d95d1375bab",
+      "bytes": 4388
+    },
+    {
+      "path": "viewer3d/legacy/assets/licenses/MathJax-LICENSE.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    {
+      "path": "viewer3d/legacy/assets/licenses/MathJax-TeX-OFL.txt",
+      "sha256": "49ae16d0fd2de6a8abc47885c4c7a9ac9a0c84ef5769a884ea38bb137bf6aaa2",
+      "bytes": 5599
+    },
+    {
+      "path": "viewer3d/legacy/assets/licenses/Nunito-OFL.txt",
+      "sha256": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65",
+      "bytes": 4385
+    },
+    {
+      "path": "viewer3d/legacy/assets/licenses/SRE-LICENSE.txt",
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "bytes": 10174
+    },
+    {
+      "path": "viewer3d/legacy/assets/local-chromium.css",
+      "sha256": "531157d83cee8ec263260c94c68348298ec16967ce506f4480ddf7098a664e47",
+      "bytes": 2851
+    },
+    {
+      "path": "viewer3d/legacy/assets/local-ios.css",
+      "sha256": "dad1bfae05efde1aef96a9601c369e8192d872b3c1e0c85ae060f3ec05a12e3b",
+      "bytes": 2892
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax-package.json",
+      "sha256": "ed0d39986b7fe0653b75dfa97caa57f57fc6bc2f32d26318543927cf53aaca92",
+      "bytes": 2772
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/a11y/complexity.js",
+      "sha256": "cc05edc9c9ead1b972410d0e7c1b8611c565a87fe513822bce94268954d03463",
+      "bytes": 18034
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/a11y/explorer.js",
+      "sha256": "8729b09b7f23927c724a0a502b04acb2df0943109bb75602c26db68cb87643ac",
+      "bytes": 36348
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/a11y/semantic-enrich.js",
+      "sha256": "366e94cbf3ca49386413d64a910ecf5db018449fbed03275f93d6f2e81d5c596",
+      "bytes": 8084
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/a11y/sre.js",
+      "sha256": "a41dc487037b75d6dae75677e36fe2f03d1d2684f232d96f0422a11b35051660",
+      "bytes": 337064
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/mml.js",
+      "sha256": "65c93277d980860f34341112c59520b9d2745cd46280d9c2fe036718b826624d",
+      "bytes": 14583
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/mml/entities.js",
+      "sha256": "90ef0fcf002a37cb6cb3d1f1148cea4bfcbe77f9b298262b260c872a066ef974",
+      "bytes": 51126
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/action.js",
+      "sha256": "37b44965893dafb424811f3a78718aba2cfd450ce2a9344b53a5a7e24f2874a7",
+      "bytes": 2611
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/amscd.js",
+      "sha256": "7dc7256ebc5822379cdf9f504559309d97c5f26e09e2150d25dd46e35a6acf94",
+      "bytes": 6769
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/bbox.js",
+      "sha256": "73d208a3425ed27dea7ed61f5984b43accfba8949bad7077d3eac47e668ba764",
+      "bytes": 3006
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/boldsymbol.js",
+      "sha256": "d6771fee0772db2657796c8d0e20e1878bb3237f6d3ed1e828e1834a4ff743ca",
+      "bytes": 4056
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/braket.js",
+      "sha256": "2abb032ca0eaff9fb2322a28b5d14ba058e7934d3e56974c55f574059e907a4c",
+      "bytes": 6729
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/bussproofs.js",
+      "sha256": "47c46e011949f0700ed02698b1a7fc243cc0dfa9529e49935e45ee5e09299bda",
+      "bytes": 18344
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/cancel.js",
+      "sha256": "0d263ecf2671d1cc13135b8b4afcdca4d40151a9aea51b69402e68adde4cf8c9",
+      "bytes": 3326
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/cases.js",
+      "sha256": "9c11e0644dabdb5adf9065adef7f6224340eaecb96e48a7ce9a27de3c7056f3c",
+      "bytes": 7064
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/centernot.js",
+      "sha256": "a1e4be1e20d190a553c74796054335f5f7790414deb966cdc8a78e941a28a351",
+      "bytes": 3477
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/color.js",
+      "sha256": "7fdc8f7cda1630f35ccd579379ba04add9dec50c66cebbc05a4b129027b32435",
+      "bytes": 8627
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/colortbl.js",
+      "sha256": "d9c0e39634f43f0e29c6d6e82a3624e09f9835747fae5ba56156660fd4aab79b",
+      "bytes": 5392
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/colorv2.js",
+      "sha256": "30c09ca19b5d778c1718c47ee3d76b0a301dd2040f11f0b4ae3b2d59d67ffe21",
+      "bytes": 1998
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/configmacros.js",
+      "sha256": "a6d4604cbd3a7e7b9691eb108291ddd0093b9750355357478c6b637aad0d5419",
+      "bytes": 4676
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/empheq.js",
+      "sha256": "f425b835aeb4e4373b6176b622590d72692f1a85f05018e1035fbfcfc3be1842",
+      "bytes": 11100
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/enclose.js",
+      "sha256": "8804f756f369946919c388f587f80cf2d1fd9151f76ed37570d01af8d7fb3f4c",
+      "bytes": 2387
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/extpfeil.js",
+      "sha256": "d8d5ecd75abc4306a6d589442dfa66a4345dee1288347591bddaf19551388163",
+      "bytes": 3451
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/gensymb.js",
+      "sha256": "9f55af256604b89a7980b9f903c6f33ce3c2d0e279fd347b9a433fe4c58de794",
+      "bytes": 2104
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/html.js",
+      "sha256": "e3647c848f26ad228d07043f1e63c56a646da9d20a6c0f180a4067fa9e10facc",
+      "bytes": 2969
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/mathtools.js",
+      "sha256": "04272d69a0b64783cd5b66820d6f8220ee510409d0b12c38626404be9ed9689c",
+      "bytes": 31845
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/mhchem.js",
+      "sha256": "aec2e1e1c423129cf3d2fe86980642335127d1161734ffe47dd99ed676038627",
+      "bytes": 38270
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/noerrors.js",
+      "sha256": "9317a33b00e114e679bb3cf07df06102342131412a3daced25b733da334f2ccd",
+      "bytes": 1226
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/physics.js",
+      "sha256": "83d5ad43ea478baf855e0ef9456d63d2d735d10c78ab7544019e0cb0b8083a83",
+      "bytes": 24029
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/tagformat.js",
+      "sha256": "a1407f0ba6abddf53ed3048aaeec7d5290dfa213878181679f4a62c604515784",
+      "bytes": 2864
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/textcomp.js",
+      "sha256": "6eaa4c938145a6ace042806b2d0c710c8d4d806386c97e9d0ec0c6d6e5fc30cf",
+      "bytes": 6808
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/textmacros.js",
+      "sha256": "cd783f048f64f6a3750d716af0e10ed2f6539cd181dacf1204e323e2e41bd640",
+      "bytes": 16138
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/unicode.js",
+      "sha256": "903e7d0d11d5d639eb13931fd3da78d49bbf9c59b57e82a945da9fb7b710137d",
+      "bytes": 3450
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/upgreek.js",
+      "sha256": "4335d722671b77186d6490e326adad5f727ed2db954deafece2d10803cb651a1",
+      "bytes": 2676
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/input/tex/extensions/verb.js",
+      "sha256": "fdaface3c13d4f2a9e3013bf986fca04d63175c69eec99b17705f006a6528dc7",
+      "bytes": 2562
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml.js",
+      "sha256": "287022a5672cb02108104df6a0c4d1ae219cc9d9e53e06ccb8c023c47ff867ce",
+      "bytes": 221887
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/tex.js",
+      "sha256": "b525b71e41a7fdb124ef6a2b44d5250cb7fc2f56d7e73494ad03d090d0e4f28a",
+      "bytes": 104800
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_AMS-Regular.woff",
+      "sha256": "3de784d07b9fa8f104c10928a878ee879cf3305cae5195cba663c9c2bb0195eb",
+      "bytes": 40808
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Calligraphic-Bold.woff",
+      "sha256": "af04542b29eaac04550a140c5f1760a649783989426f2540855bf4157819367d",
+      "bytes": 9908
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Calligraphic-Regular.woff",
+      "sha256": "26683bf201fb258a2237d9754616de9d4ecf4cc1cd39dd1902476df7d75f1d16",
+      "bytes": 9600
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Fraktur-Bold.woff",
+      "sha256": "721921bab0d001ebff0206c24cb5de6ca136467bf1843a7aa32030ba061d1e92",
+      "bytes": 22340
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Fraktur-Regular.woff",
+      "sha256": "870673df72e70f87c91a5a317d558c2c3b54392264ad79bbadc6d424ae8765fe",
+      "bytes": 21480
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Main-Bold.woff",
+      "sha256": "88b98cad3688915e50da55553ff6ad185e0dce134b47f176e91b100f8a9b175c",
+      "bytes": 34464
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Main-Italic.woff",
+      "sha256": "355254db9ca10a09a3b5f0929d74eb4670f44fbe864c07526a06213e0a0caf6c",
+      "bytes": 20832
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Main-Regular.woff",
+      "sha256": "1cb1c39ea642f26a4dfed230b4aea1c3c218689421f6e9c0a7c1811693c4fa07",
+      "bytes": 34160
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Math-BoldItalic.woff",
+      "sha256": "8ea8dbb1b02e6f730f55b4cb5d413b785b9f5c39807d0a0fa7da206a0824a457",
+      "bytes": 19776
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Math-Italic.woff",
+      "sha256": "a009bea404f7a500ded48f8b9ad9cf16e12504b3195dd9e25975289b8256b0f0",
+      "bytes": 19360
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_SansSerif-Bold.woff",
+      "sha256": "32792104b5ef69eded905b6d1598ed05d8087684d38e7a94d52e3c38ba16f47e",
+      "bytes": 15944
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_SansSerif-Italic.woff",
+      "sha256": "fc6ddf5df402b263cfb158aed8e89972542c34b719cd87b1db30461985f7bd5b",
+      "bytes": 14628
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_SansSerif-Regular.woff",
+      "sha256": "b418136e3b384baaadecb70bd3c48a8da9825210130b2897db808c44efc883cb",
+      "bytes": 12660
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Script-Regular.woff",
+      "sha256": "af96f67d7accf5fd2a4a682d0b9f8b339f8ea6fe34c310c1694c8ba7f6ddc96f",
+      "bytes": 11852
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Size1-Regular.woff",
+      "sha256": "c49810b53ecc0d87d8028762c518924197dd9d3f905b08f99ea241301085b9cb",
+      "bytes": 5792
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Size2-Regular.woff",
+      "sha256": "30e889b58cbc51adfbb038ab1a96dc4025aa3542a3cff7712fc55ece510675e2",
+      "bytes": 5464
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Size3-Regular.woff",
+      "sha256": "5cda41563a095bd70c78e2dda13d0f8cb922c71c90fffd0a0044c65173a66e83",
+      "bytes": 3244
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Size4-Regular.woff",
+      "sha256": "3bc6ecaae7ecf6f8d7f8ea07bddbaca8601e2cb6e89d6aef58e78d9f6d8a398f",
+      "bytes": 5148
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Typewriter-Regular.woff",
+      "sha256": "c56da8d69f1a0208b8e0703656c3264b6dd748bd452524c82b0385b60f6a68c1",
+      "bytes": 17604
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Vector-Bold.woff",
+      "sha256": "36e0d72d8a7afc696a3e7a5c7369807634640de9b02257bca447bdf126221a27",
+      "bytes": 1116
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Vector-Regular.woff",
+      "sha256": "72bc573386dd1d48c5bbd286302ca9e3400c5eb0f298e7cfbf945b9d08fc688f",
+      "bytes": 1136
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Zero.woff",
+      "sha256": "481e39042508ae313a60618af1e37146ab93e9324c98e4c78b8f17fe55d41e0b",
+      "bytes": 1368
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/base.json",
+      "sha256": "83311887b069476a6a4d0c6afe7f8e55075c85b44b029588739c0d835fc912b8",
+      "bytes": 115025
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/ca.json",
+      "sha256": "dd70d958b0badd13924f4ce6678492bfccb75c4fb58a323fa5a8fbc1ec3f4677",
+      "bytes": 296176
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/da.json",
+      "sha256": "876276389afe78b8870d861a57c98d0c6c073d6812cc429024f369a10eb84361",
+      "bytes": 294956
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/de.json",
+      "sha256": "89e72d1b94ea8e0b781cd341bb2fc66d8d5a99dc5fb7ac04684d3e31c600d60e",
+      "bytes": 329805
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/en.json",
+      "sha256": "19d9b309dc0d25d2bde2d3130bd3772b6d7c3f8316ebbd85306bef55ac89b2a7",
+      "bytes": 409173
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/es.json",
+      "sha256": "57421b588b6a809008bd0a0c527c6cd1b3d57431949e528cdb5a95cf66a00fa8",
+      "bytes": 298556
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/fr.json",
+      "sha256": "ebae6c18e88e0c64a422a64e5862a4cd0d58f357237f13538ccbd9cff26f748d",
+      "bytes": 322917
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/hi.json",
+      "sha256": "6ef6f35d83590cc0c10de8dd3367f91f2da6546177033005aef102071030acff",
+      "bytes": 440548
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/it.json",
+      "sha256": "b1c3449d989bfd16b30fa36137b7f52f2d484826deb8b2fb404421511911a040",
+      "bytes": 328235
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/nb.json",
+      "sha256": "6713463f2f1f781d8cdf13c97377e5687cb8e2e9060ccc03d49e04c15a1059be",
+      "bytes": 307312
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/nemeth.json",
+      "sha256": "35f253e59912d2ec3bd08be4271462fc58904d5da74ea368e073c2a593eb9516",
+      "bytes": 224008
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/nn.json",
+      "sha256": "b6d15b62081965f9ed07ae6b6c1afb1bc2a1476cf62392d302ae8b6decf69d60",
+      "bytes": 308992
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/sre/mathmaps/sv.json",
+      "sha256": "31228993e7deec281c2c28f28bcdae09209125b2bc496c899e58be00bef9e2eb",
+      "bytes": 317841
+    },
+    {
+      "path": "viewer3d/legacy/assets/mathjax/es5/tex-svg.js",
+      "sha256": "d4295dc33744836935c1399feece5159577b34c5c8ffb9f1c6324cd82e03a882",
+      "bytes": 2108580
+    },
+    {
+      "path": "viewer3d/legacy/pqca_label_atlas_phase3.js",
+      "sha256": "190df343274e4a4b08abe37f842dd870bca8221b9af3d365ba602b58868a532d",
+      "bytes": 6761
+    },
+    {
+      "path": "viewer3d/legacy/pqca_label_atlas_phase3.png",
+      "sha256": "e9ead1d17f8169036d06a692e1be2283f650870cb4deef2492c4263b5eee024e",
+      "bytes": 39204
+    },
+    {
+      "path": "viewer3d/legacy/pqca_local_symmetry_lens.js",
+      "sha256": "ab8fb523a57613350c5497599adaba0af87d7311991f3c9fa3fa20e9009cee95",
+      "bytes": 23189
+    },
+    {
+      "path": "viewer3d/legacy/pqca_neighbor_graph.js",
+      "sha256": "b7e6be8b513dcc93a2d7c623cbc3c673c1c524c2464211427a59c78b895893ec",
+      "bytes": 19566
+    },
+    {
+      "path": "viewer3d/legacy/pqca_reciprocal_bz_kpath.js",
+      "sha256": "afe93e83df594c6a287a0e93c89a22260b02c8d700472f4b3440e406fabd293c",
+      "bytes": 196432
+    },
+    {
+      "path": "viewer3d/legacy/pqca_unfolding_reference_mapper.js",
+      "sha256": "bd1b6f9060c3e7dcbf3f1f6176e86a91f7d64ee4d111ece4f07e57443f02532c",
+      "bytes": 52457
+    },
+    {
+      "path": "viewer3d/legacy/spglib.js",
+      "sha256": "01575030abb1fd536c7a835f75c38627ddbc13d12bbe9753176012b7bf6d79ed",
+      "bytes": 25423
+    },
+    {
+      "path": "viewer3d/legacy/spglib.wasm",
+      "sha256": "adb02a2cb930ded739111f1ef8c2a93437146162d285944ec83e277699f036f7",
+      "bytes": 742107
+    },
+    {
+      "path": "viewer3d/preview/index.html",
+      "sha256": "0f1ed20914e23d7c355e57a559d25c33db35620eed450616fbbf098ac44f5a66",
+      "bytes": 656806
+    },
+    {
+      "path": "viewer3d/preview/panel-control.html",
+      "sha256": "e01da270e1ea0fa7aafc171df3c4ff96ceb3ef6e65b13fb2b0ddf3e223d3f9db",
+      "bytes": 957
+    },
+    {
+      "path": "viewer3d/preview/panel-selection.html",
+      "sha256": "f9eafd1ca8212e8e4b27398d880c51fa77d5d99f4ad919298ebcf52477377364",
+      "bytes": 961
+    },
+    {
+      "path": "viewer3d/preview/pqca_interface_builder.js",
+      "sha256": "82db06be8e365097496083ebcf83fcc98d2c375c32d11affc3d0b1811507ce0c",
+      "bytes": 57188
+    },
+    {
+      "path": "viewer3d/preview/pqca_label_renderer.js",
+      "sha256": "6d7ecdad71e8099093d0e3b6f5c2d8083977dc57786111d0ffe5e5cdf297e39c",
+      "bytes": 11262
+    },
+    {
+      "path": "viewer3d/preview/pqca_objects.js",
+      "sha256": "0cca8d2fb73f47decef441b84bbe05c61f7aa525d900098201045cd5b708e03b",
+      "bytes": 108285
+    },
+    {
+      "path": "viewer3d/preview/pqca_openmx_md_animation.js",
+      "sha256": "f67ab533af302c8a519299c7c75ceb4a866341cc682492fb4dca406ce0029f50",
+      "bytes": 67332
+    },
+    {
+      "path": "viewer3d/preview/pqshared_core.js",
+      "sha256": "573c1178e950d195570b4b266ad57c7ee554fc3dbd5b89540ab4c97bb7787aee",
+      "bytes": 30036
+    },
+    {
+      "path": "viewer3d/preview/pqspglib_adapter_analyzer.js",
+      "sha256": "24a8bb3ba2ef20af93f395f17161cec01b83ce8956fa1021bf320688f4e9c578",
+      "bytes": 19147
+    },
+    {
+      "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
+      "sha256": "06bf25a98f8bffc9d226f9015b7d5beddd21d87b3116523968eac2037fae3164",
+      "bytes": 302827
+    },
+    {
+      "path": "viewer3d/preview/slice-window.html",
+      "sha256": "7f014debc9d6ac7a4e18074f98f11624af6f730ba059cb54ad91c399fa36cf4e",
+      "bytes": 117209
+    },
+    {
+      "path": "viewer3d/preview/speck_bridge.js",
+      "sha256": "cf7e2d4ee8afddf8b2c3cdd6e227a26d0bba6d54587edb662d7f7d637733f1ca",
+      "bytes": 14177
+    },
+    {
+      "path": "viewer3d/ui-popout-channel.js",
+      "sha256": "02050afd3b54c557002f52a7ae1e1b07f85ff7ce9a0515f453f734eb69bebaca",
+      "bytes": 8577
+    },
+    {
+      "path": "viewer3d/ui-popout-panel.js",
+      "sha256": "1b70b1d11e579ca0173e2ea24559e1c5b1faa182c7c4ef0574eff97e79635854",
+      "bytes": 54444
+    },
+    {
+      "path": "viewer3d/ui-popout-slice-binding.js",
+      "sha256": "d2410849821cea2f7bfed94f5bde50bdb622cb8fdea8925713fbd071cc61e12b",
+      "bytes": 35218
+    },
+    {
+      "path": "viewer3d/ui-popout-slice.js",
+      "sha256": "18c4d806b1bc36586363feb7402ed6a5181998f8539cd42d1a6ff0daddb13852",
+      "bytes": 3309
+    }
+  ]
+}

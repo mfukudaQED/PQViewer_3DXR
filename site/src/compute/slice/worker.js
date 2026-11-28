@@ -1,10 +1,11 @@
 import {readHashedFile} from "../../core/input-validation.js";
 import {buildField3D} from "./field3d.js";
-import {readSource,describeSource,MAX_FILE_BYTES,MAX_SOURCE_BYTES} from "./source.js";
-import {buildSlice} from "./engine.js";
+import {readSource,describeSource,MAX_FILE_BYTES,MAX_SOURCE_BYTES,acceptLegacySliceSnapshot,validateLegacySliceAtoms} from "./source.js";
+import {buildSlice,streamLegacySlice,streamLegacyTiles} from "./engine.js";
+import {LEGACY_SLICE_PROFILE} from "./sampling.js";
 import {gridGeometry} from "../../plot/spatial2d/grid.js";
 import {makeColorScale} from "../../plot/spatial2d/color.js";
-import {contourLevels,contourSegments} from "../../plot/spatial2d/contours.js";
+import {contourLevels,contourSegments,legacyContourSettings} from "../../plot/spatial2d/contours.js";
 let source=null,overlay=null,aux=null,generation=0;const cache=new Map();let geometryCache=null,stage=null,activated=null;
 // Yield to the worker event loop without nested timer clamping.
 // Keep every existing row-boundary generation check and FIFO waiter.
@@ -12,8 +13,17 @@ const yieldChannel=new MessageChannel(),yieldWaiters=[];
 yieldChannel.port1.onmessage=()=>{const resolve=yieldWaiters.shift();if(resolve)resolve();};
 const yieldTask=()=>new Promise(resolve=>{yieldWaiters.push(resolve);yieldChannel.port2.postMessage(0);});
 const copyResult=r=>({descriptor:structuredClone(r.descriptor),arrays:{values:r.arrays.values.slice(),mask:r.arrays.mask.slice()}});
+let streamWait=null;
+function finishStreamWait(error=null){
+ if(!streamWait)return;const p=streamWait;streamWait=null;clearTimeout(p.timer);if(error)p.reject(error);else p.resolve();
+}
 self.onmessage=async({data:m})=>{
+ if(m.type==="streamAck"){
+  if(streamWait&&m.id===streamWait.id&&m.seq===streamWait.seq)finishStreamWait();
+  return;
+ }
  const token=++generation;
+ finishStreamWait(Error("Canceled"));
  try{
   if(m.type==="cancel"||m.type==="rollbackLoad"){if(activated){({source,overlay,aux}=activated);activated=null;cache.clear();geometryCache=null;}stage=null;if(m.type==="rollbackLoad")self.postMessage({type:"rolledBack",id:m.id});return;}
   // Acknowledge reversible activation before the main-thread Command commits.
@@ -21,7 +31,31 @@ self.onmessage=async({data:m})=>{
   if(m.type==="finalizeLoad"){if(!activated||activated.id!==m.stageId)throw Error("Missing activated field");activated=null;self.postMessage({type:"finalized",id:m.id});return;}
   if(m.type==="clear"){stage=activated=null;source=null;overlay=null;aux=null;cache.clear();geometryCache=null;return;}
   if(activated)throw Error("Field activation awaiting finalize or rollback");
+  if(m.type==="prepareSnapshot"){
+   if(stage)throw Error("Snapshot already staged");
+   if(source&&source.profile!==LEGACY_SLICE_PROFILE)throw Error("Cannot replace file session with a legacy snapshot");
+   const live=[source,overlay,aux].reduce((n,s)=>n+(s?.values.byteLength||0),0);
+   if(!Number.isSafeInteger(m.id)||m.id<1||m.source&&m.sourceRef||m.overlay&&m.overlayRef)throw Error("Invalid snapshot transaction");
+   const reuse=(ref,prior)=>{
+    if(!prior||prior.id!==ref.id||prior.revision!==ref.revision||!Number.isSafeInteger(m.selectionRevision)||m.selectionRevision<prior.selectionRevision)throw Error("Stale snapshot reference");
+    return {...prior,atoms:validateLegacySliceAtoms(m.atoms),selectionRevision:m.selectionRevision};
+   };
+   const ns=m.sourceRef?reuse(m.sourceRef,source):acceptLegacySliceSnapshot(m.source,MAX_SOURCE_BYTES-live);
+   if(ns.fieldType!=="scalar")throw Error("Legacy scalar source required");
+   if(!m.sourceRef&&source&&source.id===ns.id&&ns.revision<=source.revision)throw Error("Stale snapshot revision");
+   const no=m.overlayRef?reuse(m.overlayRef,overlay):m.overlay?acceptLegacySliceSnapshot(m.overlay,MAX_SOURCE_BYTES-live-(m.sourceRef?0:ns.values.byteLength)):null;
+   if(no&&(no.components===1||no.values.buffer===ns.values.buffer||no.selectionRevision!==ns.selectionRevision))throw Error("Invalid legacy overlay");
+   stage={id:m.id,source:ns,overlay:no,aux:null};
+   self.postMessage({type:"snapshotPrepared",id:m.id,source:describeSource(ns),overlay:no?describeSource(no):null});return;
+  }
+  if(m.type==="updateSliceAtoms"){
+   if(stage||!source||source.profile!==LEGACY_SLICE_PROFILE||m.sourceId!==source.id||m.sourceRevision!==source.revision||!Number.isSafeInteger(m.selectionRevision)||m.selectionRevision<=source.selectionRevision)throw Error("Stale selection revision");
+   const atoms=validateLegacySliceAtoms(m.atoms);
+   source={...source,atoms,selectionRevision:m.selectionRevision};cache.clear();
+   self.postMessage({type:"atomsUpdated",id:m.id,selectionRevision:m.selectionRevision});return;
+  }
   if(m.type==="prepareLoad"||m.type==="prepareRestore"){
+   if(source?.profile===LEGACY_SLICE_PROFILE)throw Error("Clear legacy snapshot before file loading");
    stage=null;let ns=source,no=overlay,na=aux;
    if(m.type==="prepareLoad"){
     const role=m.role;if(!["source","overlay","aux"].includes(role))throw Error("Invalid field role");
@@ -48,16 +82,49 @@ self.onmessage=async({data:m})=>{
    stage={id:m.id,source:ns,overlay:no,aux:na};
    self.postMessage({type:"prepared",id:m.id,result,packet,request:q,source:describeSource(ns),overlay:no?describeSource(no):null,aux:na?describeSource(na):null},transfers);return;
   }
-  if(m.type==="field3d"){const {requestId,...keyArgs}=m.request,key=JSON.stringify(keyArgs),hit=geometryCache?.key===key;const p=hit?geometryCache.packet:buildField3D(source,m.request,overlay,aux);if(!hit)geometryCache={key,packet:p};const packet=structuredClone(p);packet.requestId=requestId;const transfer=[packet.lines.buffer,packet.arrows.buffer,...packet.mesh.flatMap(v=>[v.positions.buffer,v.normals.buffer,v.scalars.buffer])];self.postMessage({type:"field3d",id:m.id,packet,cacheHit:hit,options:m.request.options},transfer);return;}
+  if(m.type==="field3d"){if(source?.profile===LEGACY_SLICE_PROFILE)throw Error("Legacy snapshot is Slice-only");const {requestId,...keyArgs}=m.request,key=JSON.stringify(keyArgs),hit=geometryCache?.key===key;const p=hit?geometryCache.packet:buildField3D(source,m.request,overlay,aux);if(!hit)geometryCache={key,packet:p};const packet=structuredClone(p);packet.requestId=requestId;const transfer=[packet.lines.buffer,packet.arrows.buffer,...packet.mesh.flatMap(v=>[v.positions.buffer,v.normals.buffer,v.scalars.buffer])];self.postMessage({type:"field3d",id:m.id,packet,cacheHit:hit,options:m.request.options},transfer);return;}
+  if(m.type==="sliceStream"){
+   if(!source||stage||source.profile!==LEGACY_SLICE_PROFILE||m.request?.selectionRevision!==source.selectionRevision)throw Error("Stale or uncommitted legacy stream");
+   cache.clear();let seq=0;
+   const sink=packet=>new Promise((resolve,reject)=>{
+    if(token!==generation){reject(Error("Canceled"));return;}
+    const n=++seq,timer=setTimeout(()=>finishStreamWait(Error("Stream acknowledgement timed out")),10000);
+    streamWait={id:m.id,seq:n,resolve,reject,timer};
+    try{self.postMessage({type:"streamChunk",id:m.id,seq:n,packet},packet.values?[packet.values.buffer]:[]);}
+    catch(e){finishStreamWait(e);}
+   });
+   let lastProgress=performance.now();
+   const streamYield=async()=>{await yieldTask();if(token===generation&&performance.now()-lastProgress>500){lastProgress=performance.now();self.postMessage({type:"streamProgress",id:m.id});}};
+   const control={cancel:()=>token!==generation,yieldTask:streamYield,overlay:m.request.overlayId?overlay:null,sink};
+   if(m.tileOptions)await streamLegacyTiles(source,m.request,m.settings,m.tileOptions,control);
+   else await streamLegacySlice(source,m.request,m.settings,control);
+   if(token===generation)self.postMessage({type:"streamDone",id:m.id,seq});
+   return;
+  }
   if(m.type!=="slice"||!source)throw Error("No source");
-  const {requestId,...scientific}=m.request,key=JSON.stringify(scientific);let r=cache.get(key);const start=performance.now(),timing={yieldMs:0,yields:0};const timedYield=async()=>{const t=performance.now();await yieldTask();timing.yieldMs+=performance.now()-t;timing.yields++;};
-  if(!r){r=await buildSlice(source,m.request,{cancel:()=>token!==generation,yieldTask:timedYield,overlay: m.request.overlayId?overlay:null});if(token!==generation)return;cache.set(key,r);while(cache.size>2)cache.delete(cache.keys().next().value);}
-  timing.buildMs=performance.now()-start;const copyStart=performance.now();const result=copyResult(r);result.descriptor.source.requestId=requestId;
+  if(source.profile===LEGACY_SLICE_PROFILE&&(stage||m.request.profile!==LEGACY_SLICE_PROFILE||m.request.selectionRevision!==source.selectionRevision))throw Error("Stale or uncommitted legacy Slice request");
+  const {requestId,...scientific}=m.request,key=JSON.stringify(scientific),transient=source.profile===LEGACY_SLICE_PROFILE&&m.transient===true;let r=transient?null:cache.get(key);if(transient)cache.clear();const start=performance.now(),timing={yieldMs:0,yields:0};const timedYield=async()=>{const t=performance.now();await yieldTask();timing.yieldMs+=performance.now()-t;timing.yields++;};
+  if(!r){r=await buildSlice(source,m.request,{cancel:()=>token!==generation,yieldTask:timedYield,overlay: m.request.overlayId?overlay:null});if(token!==generation)return;if(!transient){cache.set(key,r);while(cache.size>2)cache.delete(cache.keys().next().value);}}
+  timing.buildMs=performance.now()-start;const copyStart=performance.now();const result=transient?r:copyResult(r);result.descriptor.source.requestId=requestId;
   timing.copyMs=performance.now()-copyStart;const contourStart=performance.now();
   if(m.request.quality==="full"&&m.settings?.contours){
-   const scale=makeColorScale(result.descriptor.statistics,m.settings,result.descriptor.unit),levels=contourLevels(scale,m.settings.count,m.settings.manualLevels?.trim()?m.settings.manualLevels.trim().split(/[\s,;]+/).map(Number):undefined);
-   const segments=contourSegments(gridGeometry(result.descriptor),result.arrays.values,result.arrays.mask,levels);
-   const packed=new Float64Array(segments.length*4);segments.forEach((s,i)=>packed.set([...s.a,...s.b],4*i));result.arrays.contours=packed;result.descriptor.precomputedLevels=levels;
+   const legacy=source.profile===LEGACY_SLICE_PROFILE;
+   let levels,options={};
+   if(legacy){
+    const resolved=legacyContourSettings(result.descriptor.source.legacyRange,m.settings);
+    levels=resolved.levels;options={legacyRange:resolved.range};result.descriptor.source.legacyContourRange=resolved.range;
+   }else{
+    const scale=makeColorScale(result.descriptor.statistics,m.settings,result.descriptor.unit);
+    levels=contourLevels(scale,m.settings.count,m.settings.manualLevels?.trim()?m.settings.manualLevels.trim().split(/[\s,;]+/).map(Number):undefined);
+   }
+   const segments=contourSegments(gridGeometry(result.descriptor),result.arrays.values,result.arrays.mask,levels,options);
+   const packed=new Float64Array(segments.length*4);segments.forEach((s,i)=>packed.set([...s.a,...s.b],4*i));result.arrays.contours=packed;result.descriptor.precomputedLevels=levels;if(legacy){
+    result.descriptor.source.contourSpace="raster-top-down";
+    const offsets=new Uint32Array(levels.length+1);
+    for(const s of segments)offsets[s.levelIndex+1]++;
+    for(let i=1;i<offsets.length;i++)offsets[i]+=offsets[i-1];
+    result.arrays.contourOffsets=offsets;
+   }
   }
   if(token!==generation)return;
   timing.contourMs=performance.now()-contourStart;timing.sent=performance.timeOrigin+performance.now();self.postMessage({type:"slice",id:m.id,result,timing,cacheHit:!!cache.get(key)&&r.descriptor.source.requestId!==requestId},Object.values(result.arrays).map(a=>a.buffer));
