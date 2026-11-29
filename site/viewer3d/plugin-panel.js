@@ -65,10 +65,10 @@ function groupKey(g){return g.id||titleOf(g);}
 function parentOf(g){return parents.find(([, ,ids,titles])=>ids.includes(g.id)||titles.includes(titleOf(g)))?.[0];}
 function preference(raw={}){
   const order=Array.isArray(raw?.order)?[...new Set(raw.order.filter(k=>defaults.includes(k)))]:[];
-  return {order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.visible?.[k]!==false]))};
+  return {expanded:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.expanded?.[k]===true])),order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.visible?.[k]!==false]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
-function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible,expanded:state.prefs.expanded}));}catch{/* Storage can be unavailable; keep session settings. */}}
 function refreshControls(root){for(const peer of controls){try{if(!peer.isConnected||peer.ownerDocument.defaultView?.closed){controls.delete(peer);continue;}refreshPluginPanel(peer);}catch(e){if(peer===root)throw e;controls.delete(peer);}}}
 function groups(root){return [...root.children].filter(g=>g.classList.contains("grp"));}
 function arrangeGroups(root,state){
@@ -84,11 +84,23 @@ function arrangeGroups(root,state){
     for(const g of desired)root.insertBefore(g,after);
   }
 }
+function branchVisible(key,state){
+  for(let parent=childByKey.get(key)?.[2];parent;parent=childByKey.get(parent)?.[2])if(!state.prefs.expanded[parent])return false;
+  return true;
+}
+function branchButton(key,label){
+  return children.some(c=>c[2]===key)?'<button type="button" class="pqvBranchToggle" data-pqv-branch="'+key+'" aria-label="Expand '+label+'" aria-expanded="false" title="Expand/collapse subplugins">▸</button>':'<span class="pqvBranchSpace" aria-hidden="true"></span>';
+}
 function syncRows(state){
   const list=state.panel.querySelector("[data-pqv-list]");
   const rows=new Map([...list.children].map(r=>[r.dataset.pqvRow,r]));
   const order=state.order.flatMap(k=>[k,...childRows(k).map(c=>c[0])]);
   if(order.some((k,i)=>list.children[i]?.dataset.pqvRow!==k))for(const k of order)list.append(rows.get(k));
+  for(const [key,row] of rows){
+    row.hidden=!branchVisible(key,state);
+    const btn=row.querySelector("[data-pqv-branch]");
+    if(btn){const open=!!state.prefs.expanded[key];btn.textContent=open?"▾":"▸";btn.setAttribute("aria-expanded",String(open));btn.setAttribute("aria-label",(open?"Collapse ":"Expand ")+row.querySelector("label").textContent);}
+  }
   for(const [key,,parent] of children){
     const input=rows.get(key).querySelector("input");
     input.checked=effective(state,key);input.disabled=!effective(state,parent);
@@ -100,10 +112,10 @@ function syncRows(state){
   }
 }
 function rowMarkup([key,label]){
-  return '<div class="pqvPluginSwitchRow" data-pqv-row="'+key+'"><button type="button" class="pqvPluginGrip" data-pqv-grip aria-label="Drag '+label+'">⠿</button><label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><div class="pqvPluginMoves"><button type="button" data-pqv-move="-1" aria-label="Move '+label+' up">▲</button><button type="button" data-pqv-move="1" aria-label="Move '+label+' down">▼</button></div><input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="'+key+'"></div>';
+  return '<div class="pqvPluginSwitchRow" data-pqv-row="'+key+'"><button type="button" class="pqvPluginGrip" data-pqv-grip aria-label="Drag '+label+'">⠿</button>'+branchButton(key,label)+'<label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><div class="pqvPluginMoves"><button type="button" data-pqv-move="-1" aria-label="Move '+label+' up">▲</button><button type="button" data-pqv-move="1" aria-label="Move '+label+' down">▼</button></div><input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="'+key+'"></div>';
 }
 function childMarkup([key,label]){
-  return '<div class="pqvPluginSwitchRow pqvPluginChild pqvPluginDepth'+childDepth(key)+'" data-pqv-row="'+key+'"><label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="'+key+'"></div>';
+  return '<div class="pqvPluginSwitchRow pqvPluginChild pqvPluginDepth'+childDepth(key)+'" data-pqv-row="'+key+'">'+branchButton(key,label)+'<label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="'+key+'"></div>';
 }
 function moveTo(root,state,key,index){
   const from=state.order.indexOf(key);if(from<0||index<0||index>=state.order.length||from===index)return;
@@ -163,7 +175,7 @@ function style(doc){
 .pqvPluginDragging{opacity:.6}.pqvPluginDrop{outline:2px solid #1976d2;outline-offset:-2px}
 #controlPanel > .grp.pqvPluginUiFiltered,#main.overlayPanels #controlPanel > .grp.pqvPluginUiFiltered,.pqcaPopoutWrap #controlPanel > .grp.pqvPluginUiFiltered{display:none!important}
 .pqvPluginSwitchRow:last-child{border-bottom:0}
-.pqvPluginChild{padding-left:20px}.pqvPluginDepth2{padding-left:36px}
+.pqvPluginSwitchRow[hidden]{display:none!important}.pqvPluginSwitchRow:not(.pqvPluginChild)>.pqvPluginName{font-size:14px;font-weight:700}.pqvPluginChild{margin-left:40px;padding-left:10px;border-left:2px solid #a3b5ca;background:rgba(100,130,165,.055)}.pqvPluginChild>.pqvPluginName{font-size:12px;font-weight:400}.pqvPluginDepth2{margin-left:60px}.pqvBranchToggle,.pqvBranchSpace{width:22px;flex:0 0 22px;box-sizing:border-box}.pqvBranchToggle{padding:2px 0;line-height:1.2;color:#465d76;font-size:15px}
 .pqvPluginChild:has(input:disabled){opacity:.55}
 .pqvPluginSwitch:disabled{cursor:default}
 .pqvPluginSwitch{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:24px;border:1px solid #999;border-radius:99px;background:#aaa;padding:0;margin:0;flex:0 0 42px;cursor:pointer;transition:background .15s}
@@ -248,9 +260,9 @@ export function mountPluginPanel(root,schemas,previous=null){
   });
   if(main){
     const dock=doc.getElementById("pqcaPanelToggleDock");
-    const btn=doc.createElement("button");btn.id="pqcaPluginsPanelToggle";btn.type="button";btn.className="pqcaPanelIconBtn";btn.title="Plugins Panel";btn.setAttribute("aria-label","Toggle plugins panel");btn.setAttribute("aria-controls",box.id);
+    const btn=doc.getElementById("pqcaPluginsPanelToggle")||doc.createElement("button");btn.id="pqcaPluginsPanelToggle";btn.type="button";btn.className="pqcaPanelIconBtn";btn.title="Plugins Panel";btn.setAttribute("aria-label","Toggle plugins panel");btn.setAttribute("aria-controls",box.id);
     btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v5h4V3h7v7h-5v4h5v7h-7v-5h-4v5H3v-7h5v-4H3z"></path></svg>';
-    dock.append(btn);
+    if(btn.parentElement!==dock)dock.append(btn);
     const sync=()=>{btn.classList.toggle("active",box.open);btn.setAttribute("aria-pressed",String(box.open));btn.setAttribute("aria-expanded",String(box.open));};
     btn.addEventListener("click",()=>{box.open=!box.open;sync();});
     box.addEventListener("toggle",()=>{if(box.open){root.open=false;const sel=doc.getElementById("selectionPanel");if(sel)sel.open=false;}sync();});
@@ -263,6 +275,7 @@ export function mountPluginPanel(root,schemas,previous=null){
   });
   box.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.pqvBranch){e.stopPropagation();const k=b.dataset.pqvBranch;state.prefs.expanded[k]=!state.prefs.expanded[k];savePrefs(root,state);refreshControls(root);return;}
     if(b.dataset.pqvAll){e.stopPropagation();for(const k of visibilityKeys)state.visible[k]=b.dataset.pqvAll==="show";}
     else if(b.hasAttribute("data-pqv-reset")){e.stopPropagation();state.order=[...defaults];}
     else if(b.dataset.pqvMove){e.stopPropagation();const k=b.closest("[data-pqv-row]").dataset.pqvRow;moveTo(root,state,k,state.order.indexOf(k)+Number(b.dataset.pqvMove));return;}

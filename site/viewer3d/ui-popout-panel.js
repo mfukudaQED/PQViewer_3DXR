@@ -551,7 +551,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     else if(id.startsWith("quick."))props={value:id==="quick.cell"?bool:{type:"string",enum:id==="quick.projection"?["orthographic","perspective"]:["none","symbol","number","both"]}};
     else if(id==="selection.canvasPick"||id==="selection.canvasRect")props={points:{type:"array",minItems:id==="selection.canvasPick"?2:4,maxItems:id==="selection.canvasPick"?2:4,items:num},mode:{type:"string",enum:["replace","add","toggle"]}};
     else if(id==="camera.align")props={direction:vec,up:vec};
-    else if(id==="structure.load")props={files:{type:"array",minItems:1,maxItems:4,items:{type:"object",properties:{name:{type:"string",maxLength:256},text:{type:"string",maxLength:262144},format:{type:"string",enum:["xyz","cif"]}},required:["name","text","format"],additionalProperties:false}}};
+    else if(id==="structure.load")props={files:{type:"array",minItems:1,maxItems:4,items:{type:"object",properties:{name:{type:"string",maxLength:256},text:{type:"string",maxLength:262144},format:{type:"string",enum:["xyz","cif","openmx"]}},required:["name","text","format"],additionalProperties:false}}};
     else if(id==="atom.pick")props={key:str,range:bool};
     else if(id==="atom.visual")props={key:str,field:{type:"string",enum:Object.keys(visualFields)},value:{}};
     else if(["builder.add","builder.replace","builder.typedCommit"].includes(id))props={symbol:{type:"string",maxLength:2}};
@@ -663,7 +663,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
         }});
     }
     if(structureLoad)ops.set("structure.load",{validate:a=>exact(a,["files"])&&Array.isArray(a.files)&&a.files.length>=1&&a.files.length<=4&&
-      Array.from({length:a.files.length},(_,i)=>i).every(i=>own(a.files,i)&&exact(a.files[i],["name","text","format"])&&["xyz","cif"].includes(a.files[i].format)),
+      Array.from({length:a.files.length},(_,i)=>i).every(i=>own(a.files,i)&&exact(a.files[i],["name","text","format"])&&["xyz","cif","openmx"].includes(a.files[i].format)),
       apply:a=>{
         const s=getState(),previousKeys=new Set(atomRows());
         atomTransaction(true,()=>{structureLoad.apply(a.files);structureId="legacy-panel-"+newPopoutToken();},()=>{

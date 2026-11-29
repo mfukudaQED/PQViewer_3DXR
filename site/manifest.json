@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-a4-02",
+  "candidateId": "plugin-preview-a4-03",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "2b4d0a081d513f05d0f60fb76a56c50f07b0cfcf4908192750cba9a139dfd7f4",
-      "bytes": 6161
+      "sha256": "6f870eba84078bd4db0e0dcc137ac6e46edc5d1b67a19d48382d741e61f81b77",
+      "bytes": 7070
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -912,13 +912,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "1846db7168659fd076742e47aaa008e8a8eceb0f1ce767d2ee442a5fae382f37",
-      "bytes": 21602
+      "sha256": "4f820d5f8809140cf0f4c7247a36ec70665f62d3ea85b8ce6346e669658edc63",
+      "bytes": 23310
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "3f1814840f567242c8168097ff562f0d76f8f249c406046afbd4362755e9c7a6",
-      "bytes": 777803
+      "sha256": "51d0e724fdc9027f63ec38da8fc8f7255d76be8d7cde5be2546024dbaa69d221",
+      "bytes": 780510
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -982,8 +982,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "a60e86510a77a9561cd3cc940325b3b6301ba7a354149b9db965f39112bbc951",
-      "bytes": 145986
+      "sha256": "527fbcb04d692e8431c480d369f5e708b5e0b00d2d621035bf18829d0d1a8e5a",
+      "bytes": 146004
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

@@ -49,6 +49,12 @@ Save the original input files alongside View JSON. Config saves defaults and doe
 
 Basic, Advanced and Expert remain visible directly below the Control Panel header while scrolling. Use the magnifying glass next to Collapse all to open Search functions; click again to close and clear the filter. Ctrl+/ (Cmd+/) also opens search. Main and Control popout support these controls. The Greek tau in Lagrange points (τ=0) uses a local font fallback; other UI fonts are unchanged.
 
+## A4 revision 03: viewport, plugin hierarchy and OpenMX
+
+The main viewer fits the viewport without the former page-bottom blank scroll region. Individual panels retain scrolling. Basic, Advanced, Expert and Plugins controls initialize independently of plugin registration. Expand a parent row to reveal its subplugins; expansion and ON/OFF are independent, and the tree state persists locally. Parent labels are bold and larger; child and grandchild labels use progressively deeper indentation.
+
+Open OpenMX .dat or .dat# structure inputs through the existing file input or drag and drop. The geometry reader supports Ang, AU and FRAC positions, Ang/AU lattice vectors, nonorthogonal cells and supported species aliases. NEGF-specific inputs and running OpenMX calculations are outside this geometry reader. Existing file and atom limits apply; real-device Safari and all OpenMX dialects remain unverified.
+
 ## Local quick start
 
 ```sh
