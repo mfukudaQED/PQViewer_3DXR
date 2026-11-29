@@ -65,10 +65,10 @@ function groupKey(g){return g.id||titleOf(g);}
 function parentOf(g){return parents.find(([, ,ids,titles])=>ids.includes(g.id)||titles.includes(titleOf(g)))?.[0];}
 function preference(raw={}){
   const order=Array.isArray(raw?.order)?[...new Set(raw.order.filter(k=>defaults.includes(k)))]:[];
-  return {expanded:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.expanded?.[k]===true])),order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.visible?.[k]!==false]))};
+  return {expanded:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.branchDefaults===1?raw?.expanded?.[k]===true:["symmetry","polyhedra"].includes(k)||raw?.expanded?.[k]===true])),order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.analysisDefaults===1?raw?.visible?.[k]!==false:!["neighbor-graph","local-symmetry"].includes(k)&&raw?.visible?.[k]!==false]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
-function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible,expanded:state.prefs.expanded}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible,expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
 function refreshControls(root){for(const peer of controls){try{if(!peer.isConnected||peer.ownerDocument.defaultView?.closed){controls.delete(peer);continue;}refreshPluginPanel(peer);}catch(e){if(peer===root)throw e;controls.delete(peer);}}}
 function groups(root){return [...root.children].filter(g=>g.classList.contains("grp"));}
 function arrangeGroups(root,state){

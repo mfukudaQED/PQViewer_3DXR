@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-a4-03",
+  "candidateId": "plugin-preview-a4-04",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "6f870eba84078bd4db0e0dcc137ac6e46edc5d1b67a19d48382d741e61f81b77",
-      "bytes": 7070
+      "sha256": "2e935224c8b2384981ddf059421d48580661b436a6e0f6b440ed1680abf5a48f",
+      "bytes": 8052
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -357,8 +357,8 @@
     },
     {
       "path": "src/core/input-validation.js",
-      "sha256": "adcfe14375f841d316b67dd972103b12f1f860c2e7d9fd0a842f579d843f7fea",
-      "bytes": 11217
+      "sha256": "3542733f17a5adb877e1b484d069c6b6967429fd8318d6e0c822a7471becac66",
+      "bytes": 11950
     },
     {
       "path": "src/core/workspace-link.js",
@@ -912,13 +912,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "4f820d5f8809140cf0f4c7247a36ec70665f62d3ea85b8ce6346e669658edc63",
-      "bytes": 23310
+      "sha256": "b08f13dc280f2f621a8c07399c13cd8060c9876f86bb6b1a9c6ea09cc215356a",
+      "bytes": 23536
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "51d0e724fdc9027f63ec38da8fc8f7255d76be8d7cde5be2546024dbaa69d221",
-      "bytes": 780510
+      "sha256": "b8bc558da7e5cccd0cdb0d76aedf8f869cf754c65e643fef45730a7037b2c1f8",
+      "bytes": 781020
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -947,13 +947,13 @@
     },
     {
       "path": "viewer3d/preview/pqca_openmx_md_animation.js",
-      "sha256": "3e46e2cf7e4332e6ac81d2adef8e15cd889ac77df12475a9500c02a5689f11e1",
-      "bytes": 73314
+      "sha256": "36aa1fa97183be1241e15afad8c45ff98905cdbf33f7ecb0064e9e1efbf36752",
+      "bytes": 74489
     },
     {
       "path": "viewer3d/preview/pqshared_core.js",
-      "sha256": "32ea45d4a0d64f6af7b690e0940d95dbc90f25364ad0947cdcedcd322c484ac6",
-      "bytes": 31500
+      "sha256": "e656c6d7e5a5f12256aabefbb0022b5e8404cb6ba6e836cc00ebcd5eaa9561a8",
+      "bytes": 31838
     },
     {
       "path": "viewer3d/preview/pqspglib_adapter_analyzer.js",
@@ -982,8 +982,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "527fbcb04d692e8431c480d369f5e708b5e0b00d2d621035bf18829d0d1a8e5a",
-      "bytes": 146004
+      "sha256": "e530683a67eaaa12d46fd684ca86e0c0b07dc55eacd75cca8403f799511c7a76",
+      "bytes": 146306
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

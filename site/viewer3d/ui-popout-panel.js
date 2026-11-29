@@ -2,6 +2,7 @@
 // Only reviewed operations enter the registry; the unreviewed UI is not released.
 import {createPopoutHost,createPopoutClient,newPopoutToken} from "./ui-popout-channel.js";
 import {setControlSearchOpen} from "./plugin-panel.js";
+const mdSceneDisplay=new Set(["display.showStructure","display.showAxes"]);
 const displayRules=Object.freeze({
   showAtoms:"boolean",showBonds:"boolean",showCell:"boolean",showAtomLabels:"boolean",
   showStructure:"boolean",depthCueing:"boolean",showAxes:"boolean",showSubcellLines:"boolean",
@@ -318,7 +319,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
             readControls(true,id,true);render(id);
             if(getState().config[id]!==a.value)throw Error("Display operation not applied");
             if(presetChanged){touched=true;polySettings.presetChanged();}
-          });}catch(e){if(touched){try{polySettings.restore(built);}catch(_){fatal=true;}}throw e;}
+          },frameSession&&mdSceneDisplay.has("display."+id));}catch(e){if(touched){try{polySettings.restore(built);}catch(_){fatal=true;}}throw e;}
         }});
     }
     if(kind==="selection")map.set("selection.clear",{validate:a=>exact(a,[])&&
@@ -694,7 +695,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     try{
       if(atomGesture)for(const id of ["builder.grabCommit",...(pivot?["pivot.commit"]:[])])disposers.push(commands.registerOwned({id,title:id,effect:"scene-write",inputSchema:commandSchema(id)},{readRevision,isBlocked:()=>!terminal||(id==="pivot.commit")!==(terminal==="pivotGrab")||!gestureAllowed("terminal",terminal)||!gestureValid()},{validate:a=>exact(a,[])&&!!terminal,apply:commitGesture}));
       if(typedElement)disposers.push(commands.registerOwned({id:"builder.typedCommit",title:"builder.typedCommit",effect:"scene-write",inputSchema:commandSchema("builder.typedCommit")},{readRevision,isBlocked:()=>!typedTerminal||cameraBlocked()||cropActive()||!typedValid()},{validate:a=>exact(a,["symbol"])&&atomEditing.known(a.symbol),apply:a=>commitTyped(a.symbol)}));
-      for(const [id,op] of ops)disposers.push(commands.registerOwned({id,title:id,effect:id==="coordinate.load"?"read":"scene-write",inputSchema:commandSchema(id)},(id.startsWith("appearance.")||id.startsWith("preference.")||id.startsWith("keymap.")||id.startsWith("polyhedra.")||id.startsWith("bondColorbar."))?{readRevision,isBlocked:()=>fatal||active||reading}:(id.startsWith("camera.")||id.startsWith("display.")||id.startsWith("quick."))?{readRevision,isBlocked:()=>typed?cameraBlocked()||cropActive():id.startsWith("camera.")?cameraBlocked():isBlocked()}:["atom.pick","selection.clear","selection.canvasPick","selection.canvasRect"].includes(id)?selectionBoundary:ownerBoundary,op));
+      for(const [id,op] of ops)disposers.push(commands.registerOwned({id,title:id,effect:id==="coordinate.load"?"read":"scene-write",inputSchema:commandSchema(id)},(id.startsWith("appearance.")||id.startsWith("preference.")||id.startsWith("keymap.")||id.startsWith("polyhedra.")||id.startsWith("bondColorbar."))?{readRevision,isBlocked:()=>fatal||active||reading}:(id.startsWith("camera.")||id.startsWith("display.")||id.startsWith("quick."))?{readRevision,isBlocked:()=>typed?cameraBlocked()||cropActive():id.startsWith("camera.")?cameraBlocked():frameSession&&mdSceneDisplay.has(id)?selectionBlocked():isBlocked()}:["atom.pick","selection.clear","selection.canvasPick","selection.canvasRect"].includes(id)?selectionBoundary:ownerBoundary,op));
     }catch(e){for(const dispose of disposers.reverse())dispose();throw e;}
     registry=commands;registeredOperations=ops;
     return Object.freeze({readRevision,execute:(id,args,expected)=>commands.executeOwned(id,args,expected),
@@ -943,7 +944,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     try{
       if(first){
         const compatible=s.atoms.length===rows.length&&rows.every((a,i)=>a.symbol===s.atoms[i].symbol);
-        s.atoms=rows.map((a,i)=>({...compatible?structuredClone(s.atoms[i]):{symbol:a.symbol},position:a.position.slice()}));
+        s.atoms=rows.map((a,i)=>{const atom={...compatible?structuredClone(s.atoms[i]):{symbol:a.symbol},position:a.position.slice()};delete atom.openmxInitialSpin;return atom;});
         if(!compatible){s.manualBonds=[];s.deletedBonds=[];}
         clearSelection();s.activePivotKey=null;s.pivotSelected=false;structureId="legacy-panel-"+newPopoutToken();
         q.keys=atomRows();q.symbols=rows.map(a=>a.symbol);q.baseColors=s.atoms.map(a=>a.customColor??null);
@@ -1251,7 +1252,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
   }});
   operations.set("panel.refresh",{validate:a=>exact(a,[])&&initialized&&samePage(),apply:()=>{renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();}});
   host=createPopoutHost({local,peer,origin,kind,token,operations,readRevision:owner.readRevision,
-    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.cropActive()||owner.sourceActive())&&!owner.sourceBusy()&&["reciprocal.control","unfolding.control","unfolding.select","analysis.localSymmetry","extension.setting"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
+    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files"||mdSceneDisplay.has(action)||action==="appearance.structureOpacity")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.cropActive()||owner.sourceActive())&&!owner.sourceBusy()&&["reciprocal.control","unfolding.control","unfolding.select","analysis.localSymmetry","extension.setting"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
   timer=local.setInterval(()=>{
     if(peer.closed){host.dispose();return;}
     if(!host.ready)return;

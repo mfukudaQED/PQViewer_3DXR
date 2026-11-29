@@ -55,6 +55,14 @@ The main viewer fits the viewport without the former page-bottom blank scroll re
 
 Open OpenMX .dat or .dat# structure inputs through the existing file input or drag and drop. The geometry reader supports Ang, AU and FRAC positions, Ang/AU lattice vectors, nonorthogonal cells and supported species aliases. NEGF-specific inputs and running OpenMX calculations are outside this geometry reader. Existing file and atom limits apply; real-device Safari and all OpenMX dialects remain unverified.
 
+## A4 revision 04: OpenMX initial spin and MD visibility
+
+Neighbor Graph and Local Symmetry Lens are initially visible in the Plugins tree but disabled. A one-time preference migration sets these two switches to OFF; subsequent user choices are retained.
+
+A canvas file drop now enters the structure reader only once, avoiding duplicate owner requests. OpenMX dat/dat# initial spin populations (ON/NC) can be visualized through MD > Physical quantities > Spin arrows, with the existing scale, cone and origin controls. Static input does not start an MD session. These vectors represent input spin populations, not self-consistent magnetic moments. Geometry-only export remains unchanged.
+
+Scene visibility no longer contains the obsolete section-panel label. Structure and axes visibility and opacity remain usable during MD playback; the opacity slider follows the numerical setting. Structure editing remains exclusive. The coordinate and lattice unit conversions are unchanged.
+
 ## Local quick start
 
 ```sh

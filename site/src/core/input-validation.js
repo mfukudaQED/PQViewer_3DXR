@@ -32,7 +32,7 @@ const aliasOK=s=>typeof s==="string"&&/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$/.test(
 const numberToken=s=>{if(typeof s!=="string"||!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eEdD][+-]?\d+)?$/.test(s))throw Error("Invalid OpenMX numeric token");const n=Number(s.replace(/[dD]/,"e"));if(!Number.isFinite(n))throw Error("Nonfinite OpenMX number");return n;};
 const boundedVec=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e5);
 const positiveInt=s=>{if(!/^[1-9]\d*$/.test(s||"")||!Number.isSafeInteger(Number(s)))throw Error("Invalid OpenMX integer");return Number(s);};
-const fieldNames=["atoms.number","atoms.speciesandcoordinates.unit","atoms.unitvectors.unit","species.number"];
+const fieldNames=["atoms.number","atoms.speciesandcoordinates.unit","atoms.unitvectors.unit","species.number","scf.spinpolarization"];
 const blockNames=["atoms.speciesandcoordinates","atoms.unitvectors","definition.of.atomic.species"];
 const templateMarker="# PQViewer OpenMX geometry-only template v1";
 function mapAlias(map,alias,symbol){if(!aliasOK(alias)||!elements.has(symbol)||map.has(alias))throw Error("Invalid or duplicate OpenMX species alias");map.set(alias,symbol);}
@@ -75,6 +75,7 @@ export function parseOpenMXGeometry(text,maxAtoms=2000){
   if(n!==defs.length||n>maxAtoms)throw Error("OpenMX species count mismatch");
   for(const r of defs){if(r.length!==3)throw Error("Unsupported OpenMX species definition");mapAlias(aliases,r[0],fileElement(r[1],r[2]));}
  }
+ const spinMode=(fields.get("scf.spinpolarization")||"off").toLowerCase();
  const atomRows=rows("atoms.speciesandcoordinates");if(atomRows.length!==count)throw Error("OpenMX atom count mismatch");
  const atoms=atomRows.map((r,i)=>{
   if((template?r.length!==5:r.length<7)||positiveInt(r[0])!==i+1||!aliases.has(r[1]))throw Error("Invalid OpenMX atom index, columns or unresolved species");
@@ -82,7 +83,18 @@ export function parseOpenMXGeometry(text,maxAtoms=2000){
   // Preserve the specified periodic image; the actual solver may wrap FRAC coordinates.
   const position=cu==="FRAC"?cell[0].map((_,k)=>x[0]*cell[0][k]+x[1]*cell[1][k]+x[2]*cell[2][k]):x.map(v=>v*(cu==="AU"?BOHR_ANG:1));
   if(!boundedVec(position))throw Error("OpenMX coordinates outside structure budget");
-  return {symbol:aliases.get(r[1]),position,groupId:1,openmxSpecies:r[1],openmxElement:aliases.get(r[1])};
+  const atom={symbol:aliases.get(r[1]),position,groupId:1,openmxSpecies:r[1],openmxElement:aliases.get(r[1])};
+  // OpenMX convention: signed population difference along the spin quantization axis.
+  if(!template&&(spinMode==="on"||spinMode==="nc")){
+   const m=numberToken(r[5])-numberToken(r[6]);
+   if(spinMode==="nc"){
+    if(r.length<9)throw Error("Missing OpenMX initial spin angles");
+    const theta=numberToken(r[7])*Math.PI/180,phi=numberToken(r[8])*Math.PI/180;
+    atom.openmxInitialSpin=[m*Math.sin(theta)*Math.cos(phi),m*Math.sin(theta)*Math.sin(phi),m*Math.cos(theta)];
+   }else atom.openmxInitialSpin=[0,0,m];
+   if(!atom.openmxInitialSpin.every(Number.isFinite))throw Error("Invalid OpenMX initial spin");
+  }
+  return atom;
  });
  return {atoms,cell,origin:[0,0,0],coordinateUnit:cu,cellUnit:lu,template};
 }

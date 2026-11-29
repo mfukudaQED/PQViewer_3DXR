@@ -152,6 +152,11 @@ function selectPivotMarker(){if(S.pivotSelected&&!S.pivotGrab){S.pivotSelected=f
 function readFileText(f){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(r.error||new Error('File read failed.'));r.readAsText(f)})}
 
 async function readDataFiles(files){
+  if(!window.pqcaStructureLoad&&Array.from(files||[]).some(f=>/\.dat#?$/i.test(f.name||''))){
+    files=Array.from(files||[]);
+    if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));
+    if(!window.pqcaStructureLoad){msg('Structure reader is not ready.');return null;}
+  }
   if(window.pqcaStructureLoad)return window.pqcaStructureLoad.readFiles(files);
   files=Array.from(files||[]).filter(Boolean);
   if(!files.length)return;
