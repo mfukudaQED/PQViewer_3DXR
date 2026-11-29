@@ -10,6 +10,11 @@
   "activation": {
     "onStartup": false
   },
-  "dependencies": [],
+  "dependencies": [
+    {
+      "id": "pqviewer.field",
+      "version": "0.1.0"
+    }
+  ],
   "license": "MPL-2.0"
 }

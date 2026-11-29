@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-u1-02",
+  "candidateId": "plugin-preview-u1-03",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "d213e8fc6ee5889cb11568f4fe3f18451b51caf134c4ebdc277c0ed43ec6c5d2",
-      "bytes": 2257
+      "sha256": "f9eaa634d11967880ed021343f6d3f5a83ba66725299356e159f96893e6f5fcf",
+      "bytes": 2593
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -72,8 +72,18 @@
     },
     {
       "path": "plugins/catalog.js",
-      "sha256": "a56de285db870f0b3b981dba209447863ac176bbc861c52018ed31395ad39a86",
-      "bytes": 865
+      "sha256": "3f8ab92feea1dc0b0d50467d6d1e8124bb2feca3b0b2e5f43c8f12e16ddd4a0e",
+      "bytes": 1195
+    },
+    {
+      "path": "plugins/field/index.js",
+      "sha256": "ab47fe2d569ce1e8eb01074c2b90bfc05a21fc2c9c8d5d1f351e7a6bf4ee7f35",
+      "bytes": 368
+    },
+    {
+      "path": "plugins/field/plugin.json",
+      "sha256": "f6df236fc50f8076ce66c3b044e443511481257cec1b607b78aaf498946eb4ef",
+      "bytes": 258
     },
     {
       "path": "plugins/isosurface/index.js",
@@ -82,8 +92,8 @@
     },
     {
       "path": "plugins/isosurface/plugin.json",
-      "sha256": "da16eaf50ef7b166eedcf6e109227c06113d9fcef22babdc4ea0c0fd6fef7118",
-      "bytes": 264
+      "sha256": "7a7112ebf69cf82b23e716acfbcb525d13820a3bcad6766859ad92fab6d7266c",
+      "bytes": 334
     },
     {
       "path": "plugins/slice/index.js",
@@ -97,8 +107,8 @@
     },
     {
       "path": "plugins/slice/plugin.json",
-      "sha256": "af41a14e4767e67353531b7b215559864434e2887faa8de20007dd0739934f99",
-      "bytes": 332
+      "sha256": "1c59db018e6855957143b33f8391063f18e9e1df4d1f1af59cc9625d0a5311d3",
+      "bytes": 400
     },
     {
       "path": "plugins/spatial2d/index.js",
@@ -732,13 +742,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "4053a97fd519c21ad52cc888f71157112a665f8212b01c7facbce99374a67547",
-      "bytes": 9609
+      "sha256": "a2ae5338612c1009b6efbdb4160888713f57a1a67897b3dcd89a154a93f2749b",
+      "bytes": 16079
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "f717b0f16e10099830898b048dc37f552373716cf3a2cf58ab934d84e9806d2d",
-      "bytes": 750285
+      "sha256": "b3331a0e60a820affd801f922479240a0e761b6a56d95e426088e9ef988b5947",
+      "bytes": 750538
     },
     {
       "path": "viewer3d/preview/panel-control.html",

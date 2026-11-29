@@ -13,6 +13,10 @@
   },
   "dependencies": [
     {
+      "id": "pqviewer.field",
+      "version": "0.1.0"
+    },
+    {
       "id": "pqviewer.spatial2d",
       "version": "0.1.0"
     }

@@ -3,6 +3,90 @@ import {sliceParameterSchemas} from "../plugins/slice/parameters.js";
 const levels=["basic","advanced","expert"];
 const states=new WeakMap();
 const filtered="pqvPluginUiFiltered";
+// Stable UI group identities are independent of plugin activation and scientific state.
+const parents=[
+  ["builder","Builder",["crystalBuilderPanel","surfaceBuilderPanel"],["Builder","Crystal Builder","Surface Builder"]],
+  ["interface","Interface Builder",["pqcaInterfaceBuilderPanel"],[]],
+  ["symmetry","Spglib / Symmetry",["spglibAnalyzerPanel","localSymmetryLensPanel"],[]],
+  ["polyhedra","Polyhedra",["polyhedraPanel","neighborGraphPanel"],[]],
+  ["field","Field",["pqviewerFeaturesPanel"],[]],
+  ["reciprocal","Reciprocal Space / BZ / k-path",["reciprocalUnifiedPanel","pqseekpathPanel","twoDKPathPanel","threeDBZPanel"],[]],
+  ["unfolding","Band unfolding",["pqunfoldPanel"],[]],
+  ["md","MD",["pqcaOpenmxMdTab"],[]],
+  ["objects","Objects",["pqcaObjectsPanel"],[]]
+];
+const defaults=parents.map(p=>p[0]),storageKey="pqviewer.plugin-ui.v2";
+const fixedTop=["File / Data","Supercell / Periodic","Appearance / Rendering","Atoms / Bonds","Camera / View"];
+const fixedBottom=["Keymap","Debug / Status"];
+const titleOf=g=>{const h=g.querySelector(":scope > h4");return h?[...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim():"";};
+function groupKey(g){return g.id||titleOf(g);}
+function parentOf(g){return parents.find(([, ,ids,titles])=>ids.includes(g.id)||titles.includes(titleOf(g)))?.[0];}
+function preference(raw={}){
+  const order=Array.isArray(raw?.order)?[...new Set(raw.order.filter(k=>defaults.includes(k)))]:[];
+  return {order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(defaults.map(k=>[k,raw?.visible?.[k]!==false]))};
+}
+function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
+function savePrefs(root,state){if(root.ownerDocument!==document)return;try{root.ownerDocument.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function groups(root){return [...root.children].filter(g=>g.classList.contains("grp"));}
+function arrangeGroups(root,state){
+  const all=groups(root),key=g=>parentOf(g);
+  const top=fixedTop.flatMap(t=>all.filter(g=>titleOf(g)===t)),bottom=fixedBottom.flatMap(t=>all.filter(g=>titleOf(g)===t));
+  const middle=state.order.flatMap(k=>all.filter(g=>key(g)===k));
+  const known=new Set([...top,...middle,...bottom]);
+  const desired=[...top,...middle,...all.filter(g=>!known.has(g)),...bottom];
+  for(const g of all){g.dataset.pqvGroupKey=groupKey(g);const k=key(g);if(k)g.dataset.pqvParent=k;mark(g,!!k&&!state.visible[k]);}
+  // Move only existing groups, preserving DOM nodes, input values and listeners.
+  if(desired.some((g,i)=>g!==all[i])){
+    const after=all[all.length-1]?.nextSibling||null;
+    for(const g of desired)root.insertBefore(g,after);
+  }
+}
+function syncRows(state){
+  const list=state.panel.querySelector("[data-pqv-list]");
+  const rows=new Map([...list.children].map(r=>[r.dataset.pqvRow,r]));
+  if(state.order.some((k,i)=>list.children[i]?.dataset.pqvRow!==k))for(const k of state.order)list.append(rows.get(k));
+  for(const [i,k] of state.order.entries()){
+    const row=rows.get(k);row.querySelector("input").checked=state.visible[k];
+    row.querySelector("[data-pqv-move='-1']").disabled=i===0;
+    row.querySelector("[data-pqv-move='1']").disabled=i===state.order.length-1;
+  }
+}
+function rowMarkup([key,label]){
+  return '<div class="pqvPluginSwitchRow" data-pqv-row="'+key+'"><button type="button" class="pqvPluginGrip" data-pqv-grip aria-label="Drag '+label+'">⠿</button><label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><div class="pqvPluginMoves"><button type="button" data-pqv-move="-1" aria-label="Move '+label+' up">▲</button><button type="button" data-pqv-move="1" aria-label="Move '+label+' down">▼</button></div><input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="'+key+'"></div>';
+}
+function moveTo(root,state,key,index){
+  const from=state.order.indexOf(key);if(from<0||index<0||index>=state.order.length||from===index)return;
+  state.order.splice(from,1);state.order.splice(index,0,key);savePrefs(root,state);refreshPluginPanel(root);
+}
+function bindReorder(root,state){
+  const box=state.panel,list=box.querySelector("[data-pqv-list]"),win=root.ownerDocument.defaultView;
+  let drag=null;
+  const stop=()=>{if(!drag)return;drag.row.classList.remove("pqvPluginDragging");drag=null;};
+  list.addEventListener("pointerdown",e=>{
+    const handle=e.target.closest("[data-pqv-grip]");if(!handle||e.button!==0||drag)return;
+    e.preventDefault();const row=handle.closest("[data-pqv-row]");drag={id:e.pointerId,key:row.dataset.pqvRow,row,startY:e.clientY,active:false};
+    try{handle.setPointerCapture(e.pointerId);}catch{}
+  });
+  list.addEventListener("pointermove",e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    if(!drag.active&&Math.abs(e.clientY-drag.startY)<5)return;
+    drag.active=true;drag.row.classList.add("pqvPluginDragging");e.preventDefault();
+    const bounds=box.getBoundingClientRect();
+    if(e.clientY<bounds.top+38)box.scrollTop-=18;
+    else if(e.clientY>bounds.bottom-38)box.scrollTop+=18;
+    const rows=[...list.children],from=state.order.indexOf(drag.key);
+    let target=from;
+    for(let i=0;i<rows.length;i++){if(i===from)continue;const r=rows[i].getBoundingClientRect(),mid=(r.top+r.bottom)/2;if(i<from&&e.clientY<mid){target=i;break;}if(i>from&&e.clientY>mid)target=i;}
+    // Commit once at pointerup; the captured handle is never moved mid-gesture.
+    drag.target=target;for(const row of rows)row.classList.toggle("pqvPluginDrop",row!==drag.row&&row===rows[target]);
+  });
+  function finish(e,commit){
+    if(!drag||e.pointerId!==drag.id)return;
+    const d=drag;stop();for(const row of list.children)row.classList.remove("pqvPluginDrop");
+    if(commit&&d.active)moveTo(root,state,d.key,d.target??state.order.indexOf(d.key));
+  }
+  list.addEventListener("pointerup",e=>finish(e,true));list.addEventListener("pointercancel",e=>finish(e,false));list.addEventListener("lostpointercapture",e=>finish(e,false));win.addEventListener("blur",()=>{stop();for(const row of list.children)row.classList.remove("pqvPluginDrop");});
+}
 const find=(root,id)=>root.querySelector("#"+id);
 function style(doc){
   if(doc.getElementById("pqvPluginUiStyle"))return;
@@ -14,7 +98,13 @@ function style(doc){
 #pqvPluginsPanel>summary{position:sticky;top:-8px;z-index:4;min-height:36px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 24px;margin:0 -4px 8px;border-radius:9px;box-sizing:border-box;background:rgba(245,248,252,.96);cursor:pointer;list-style:none}
 #pqvPluginsPanel>summary::-webkit-details-marker{display:none}
 #pqvPluginsPanel>summary:before{content:"▼";position:absolute;left:7px}
-.pqvPluginSwitchRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid #ddd;cursor:pointer}
+.pqvPluginSwitchRow{display:flex;align-items:center;gap:6px;padding:8px 2px;border-bottom:1px solid #ddd}
+.pqvPluginName{display:flex;flex:1;min-width:0;justify-content:space-between;flex-wrap:nowrap;overflow-wrap:anywhere;cursor:pointer}
+.pqvPluginGrip{touch-action:none;cursor:grab;padding:4px;font-size:18px;line-height:1}
+.pqvPluginMoves{display:flex;flex-direction:column;gap:2px}
+.pqvPluginMoves button{font-size:10px;padding:2px 4px;line-height:1.1}
+.pqvPluginDragging{opacity:.6}.pqvPluginDrop{outline:2px solid #1976d2;outline-offset:-2px}
+#controlPanel > .grp.pqvPluginUiFiltered,#main.overlayPanels #controlPanel > .grp.pqvPluginUiFiltered,.pqcaPopoutWrap #controlPanel > .grp.pqvPluginUiFiltered{display:none!important}
 .pqvPluginSwitchRow:last-child{border-bottom:0}
 .pqvPluginSwitch{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:24px;border:1px solid #999;border-radius:99px;background:#aaa;padding:0;margin:0;flex:0 0 42px;cursor:pointer;transition:background .15s}
 .pqvPluginSwitch:before{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #777;transition:transform .15s}
@@ -49,31 +139,22 @@ function filterParameters(root,descriptors,state,required=()=>false){
 export function refreshPluginPanel(root){
   const state=states.get(root);if(!state)return;
   updateDetail(root,state);
-  for(const el of state.panel?.querySelectorAll("[data-pqv-plugin]")||[])el.checked=state.visible[el.dataset.pqvPlugin];
+  syncRows(state);
   for(const el of root.querySelectorAll("."+filtered))el.classList.remove(filtered);
-  const iso=find(root,"pqviewerIsoStatus")?.closest("details.foldTab");
-  mark(iso,!state.visible.isosurface);
-  mark(find(root,"pqvSlicePanel"),!state.visible.slice);
-  const descriptors=state.schemas();
-  if(!find(root,"controlSearchInput")?.value.trim())filterParameters(root,descriptors,state);
-  // Hide only Isosurface-specific rows; shared crop stays accessible to Core and Field.
-  if(!state.visible.isosurface){
-    mark(find(root,"pqvCropIsoBox"),true);
-    for(const id of ["pqvCropIsoEnable","pqvCropIsoFillCaps","pqvCropIsoUseCommon"]){
-      const e=find(root,id);mark(e?.closest("label")||e,true);
-    }
-  }
+  arrangeGroups(root,state);
+  if(!find(root,"controlSearchInput")?.value.trim())filterParameters(root,state.schemas(),state);
+
 }
 export function mountPluginPanel(root,schemas,previous=null){
   if(!root||states.has(root))return;
   const inherited=previous&&states.get(previous);
-  const state={visible:{...(inherited?.visible??{isosurface:true,slice:true})},level:inherited?.level??"basic",schemas};
+  const state={...(inherited?preference(inherited):loadPrefs(root.ownerDocument)),level:inherited?.level??"basic",schemas};
   states.set(root,state);style(root.ownerDocument);
   const doc=root.ownerDocument,main=doc===document;
   let box=find(root,"pqvPluginsPanel");
   if(!box){
     box=doc.createElement("details");box.id="pqvPluginsPanel";box.className="panel";
-    box.innerHTML='<summary><b>Plugins</b></summary><div class="grp"><div class="pqvPluginUiRow"><button type="button" data-pqv-all="show">Show all</button><button type="button" data-pqv-all="hide">Hide all</button></div><label class="pqvPluginSwitchRow">Isosurface<input type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="isosurface"></label><label class="pqvPluginSwitchRow">Slice<input type="checkbox" role="switch" class="pqvPluginSwitch" data-pqv-plugin="slice"></label></div>';
+    box.innerHTML='<summary><b>Plugins</b></summary><div class="grp"><div class="pqvPluginUiRow"><button type="button" data-pqv-all="show">Show all</button><button type="button" data-pqv-all="hide">Hide all</button><button type="button" data-pqv-reset>Reset order</button></div><div data-pqv-list>'+parents.map(rowMarkup).join("")+'</div></div>';
     if(main)doc.getElementById("main").append(box);
     else {box.open=true;find(root,"controlSearchBox").after(box);}
   }
@@ -93,16 +174,21 @@ export function mountPluginPanel(root,schemas,previous=null){
   }
   box.addEventListener("change",e=>{
     const id=e.target.dataset.pqvPlugin;
-    if(id&&Object.hasOwn(state.visible,id)){e.stopPropagation();state.visible[id]=e.target.checked;refreshPluginPanel(root);}
+    if(id&&Object.hasOwn(state.visible,id)){e.stopPropagation();state.visible[id]=e.target.checked;savePrefs(root,state);refreshPluginPanel(root);}
   });
   box.addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b?.dataset.pqvAll)return;
-    e.stopPropagation();for(const k of Object.keys(state.visible))state.visible[k]=b.dataset.pqvAll==="show";refreshPluginPanel(root);
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.pqvAll){e.stopPropagation();for(const k of defaults)state.visible[k]=b.dataset.pqvAll==="show";}
+    else if(b.hasAttribute("data-pqv-reset")){e.stopPropagation();state.order=[...defaults];}
+    else if(b.dataset.pqvMove){e.stopPropagation();const k=b.closest("[data-pqv-row]").dataset.pqvRow;moveTo(root,state,k,state.order.indexOf(k)+Number(b.dataset.pqvMove));return;}
+    else return;
+    savePrefs(root,state);refreshPluginPanel(root);
   });
   root.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
     if(levels.includes(b.dataset.pqvDetail)){e.stopPropagation();state.level=b.dataset.pqvDetail;refreshPluginPanel(root);}
   });
+  bindReorder(root,state);
   // Existing search handler runs first; this only removes/restores our own filter.
   root.addEventListener("input",e=>{if(e.target.id==="controlSearchInput")queueMicrotask(()=>refreshPluginPanel(root));});
   root.addEventListener("click",e=>{if(e.target.closest("#controlSearchClear"))queueMicrotask(()=>refreshPluginPanel(root));});

@@ -14,7 +14,7 @@ Historical actual browser outputs from the earlier preview (synthetic demonstrat
 
 [Earlier U1 screenshot (historical)](docs/images/u1-control.png)
 
-U1 revision 02: a dedicated **Plugins** button is to the right of the Control button. The panel uses vertical ON/OFF switches for Isosurface and Slice, plus Show all / Hide all. OFF takes precedence over search. Atom labels follow zoom and use a subscript in symbol/index mode. Basic / Advanced / Expert reveal existing controls progressively. The existing scientific display, Builder, SVG buttons and other operations are retained.
+U1 revision 03: the dedicated Plugins drawer manages nine parent groups, with vertical switches, drag grips, up/down controls and Reset order. Main visibility and ordering persist locally. Field contains Isosurface and Slice; Core settings stay accessible. Atom label fixes from revision 02 are retained.
 
 ## Local quick start
 
