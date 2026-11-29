@@ -12,9 +12,9 @@ Historical actual browser outputs from the earlier preview (synthetic demonstrat
 
 ## U1: configure the visible plugin settings
 
-![U1 desktop emulated viewport](docs/images/u1-control.png)
+[Earlier U1 screenshot (historical)](docs/images/u1-control.png)
 
-Actual U1 Chromium viewport screenshot. In Control Panel, the **Plugins** panel has separate checkboxes for Isosurface and Slice, plus Show all / Hide all. Basic / Advanced / Expert reveal existing controls progressively. The existing scientific display, Builder, SVG buttons and other operations are retained.
+U1 revision 02: a dedicated **Plugins** button is to the right of the Control button. The panel uses vertical ON/OFF switches for Isosurface and Slice, plus Show all / Hide all. OFF takes precedence over search. Atom labels follow zoom and use a subscript in symbol/index mode. Basic / Advanced / Expert reveal existing controls progressively. The existing scientific display, Builder, SVG buttons and other operations are retained.
 
 ## Local quick start
 

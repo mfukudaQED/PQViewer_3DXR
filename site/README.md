@@ -1,6 +1,6 @@
 # PQViewer 3DXR — U1 Plugin UI Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-u1-01**
+**DEVELOPMENT TEST VERSION · plugin-preview-u1-02**
 
 This is an independent UI evaluation build, not a stable release or formal scientific acceptance.
 
@@ -11,8 +11,8 @@ The root opens the inherited [3D viewer](viewer3d/preview/index.html). Do not us
 
 ## What's new in U1
 
-- Expand **Plugins** in Control Panel. Check Isosurface and Slice independently, or use Show all / Hide all.
-- Basic, Advanced and Expert progressively disclose the existing settings. All checked + Expert gives access to the inherited controls.
+- Open **Plugins** using the button to the right of Control Panel in the upper-right dock. Use the vertical sliding switches for Isosurface and Slice, or Show all / Hide all. OFF hides the corresponding settings even during search.
+- Basic, Advanced and Expert remain in Control Panel and progressively disclose the existing settings. Atom symbols scale with the projected radius, and the combined symbol/index mode uses a subscript. All checked + Expert gives access to the inherited controls.
 - These switches affect settings visibility only; they do not clear data, change a mesh, alter a calculation or stop an active Slice session.
 - Control popout inherits the Main visibility preferences when opened, then has its own presentation preferences. Slice has its own detail selector.
 - Standard Builder, Selection, shared source loading and the other inherited controls remain available.
