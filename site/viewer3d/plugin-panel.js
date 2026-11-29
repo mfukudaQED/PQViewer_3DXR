@@ -139,6 +139,12 @@ function bindReorder(root,state){
   list.addEventListener("pointerup",e=>finish(e,true));list.addEventListener("pointercancel",e=>finish(e,false));list.addEventListener("lostpointercapture",e=>finish(e,false));win.addEventListener("blur",()=>{stop();for(const row of list.children)row.classList.remove("pqvPluginDrop");});
 }
 const find=(root,id)=>root.querySelector("#"+id);
+export function setControlSearchOpen(root,open){
+  const box=find(root,"controlSearchBox"),btn=find(root,"controlSearchToggle");
+  if(!box||!btn)return;
+  box.hidden=!open;btn.setAttribute("aria-expanded",String(open));
+}
+if(typeof window!=="undefined")window.pqcaSetControlSearchOpen=setControlSearchOpen;
 function style(doc){
   if(doc.getElementById("pqvPluginUiStyle"))return;
   const s=doc.createElement("style");s.id="pqvPluginUiStyle";
@@ -166,6 +172,14 @@ function style(doc){
 .pqvPluginSwitch:checked:before{transform:translateX(18px)}
 .pqvPluginSwitch:focus-visible{outline:2px solid #ff9800;outline-offset:2px}
 .pqvPluginUiFiltered{display:none!important}
+.pqvMathTau{font-family:Arial,"Times New Roman",serif;font-style:normal;text-transform:none}
+#controlSearchToggle{flex:0 0 28px}
+#controlPanel>summary{flex-wrap:wrap}
+#controlPanel .controlSearchBox[hidden]{display:none!important}
+#pqvControlTop{position:sticky;top:var(--pqvControlTopInset,36px);z-index:3;background:#fbfbfb;padding:1px 0 0;isolation:isolate}
+.pqcaPopoutWrap #pqvControlTop{z-index:9}
+#pqvControlTop .controlSearchBox{position:static;z-index:auto}
+#pqvControlTop #pqvSettingsDetail{margin-bottom:4px}
 @media(max-width:720px){#pqvPluginsPanel{width:calc(100vw - 24px)}}
 .pqcaPopoutWrap #pqvPluginsPanel{position:static;box-shadow:none;width:100%;height:auto;max-width:none;max-height:none;padding:6px 8px;margin:0 0 8px}
 `;
@@ -214,11 +228,24 @@ export function mountPluginPanel(root,schemas,previous=null){
     box=doc.createElement("details");box.id="pqvPluginsPanel";box.className="panel";
     box.innerHTML='<summary><b>Plugins</b></summary><div class="grp"><div class="pqvPluginUiRow"><button type="button" data-pqv-all="show">Show all</button><button type="button" data-pqv-all="hide">Hide all</button><button type="button" data-pqv-reset>Reset order</button></div><div data-pqv-list>'+parents.map(p=>rowMarkup(p)+childRows(p[0]).map(childMarkup).join("")).join("")+'</div></div>';
     if(main)doc.getElementById("main").append(box);
-    else {box.open=true;find(root,"controlSearchBox").after(box);}
+    else {box.open=true;(find(root,"pqvControlTop")||find(root,"controlSearchBox")).after(box);}
   }
   state.panel=box;
   let d=find(root,"pqvSettingsDetail");
-  if(!d){d=doc.createElement("div");d.id="pqvSettingsDetail";d.className="pqvPluginUiBox";d.innerHTML=detailMarkup();find(root,"controlSearchBox").after(d);}
+  if(!d){d=doc.createElement("div");d.id="pqvSettingsDetail";d.className="pqvPluginUiBox";d.innerHTML=detailMarkup();}
+  const search=find(root,"controlSearchBox"),summary=root.querySelector(":scope > summary");
+  let top=find(root,"pqvControlTop");
+  if(!top){top=doc.createElement("div");top.id="pqvControlTop";summary.after(top);}
+  top.append(d,search);
+  const positionTop=()=>{const css=doc.defaultView.getComputedStyle(summary),inset=parseFloat(css.top)||0;top.style.setProperty("--pqvControlTopInset",Math.max(0,summary.offsetHeight+inset)+"px");};
+  positionTop();if(previous&&previous.ownerDocument===doc)inherited?.topObserver?.disconnect();const ro=new doc.defaultView.ResizeObserver(positionTop);ro.observe(summary);state.topObserver=ro;
+  // Main owns the search query; each panel can expose the same search input.
+  if(main)root.addEventListener("click",e=>{
+    const btn=e.target.closest("#controlSearchToggle");if(!btn)return;
+    e.preventDefault();e.stopPropagation();const open=search.hidden;setControlSearchOpen(root,open);
+    const inp=find(root,"controlSearchInput");
+    if(open){inp.focus();inp.select();}else{inp.value="";window.pqcaApplyControlSearch(root);refreshPluginPanel(root);btn.focus();}
+  });
   if(main){
     const dock=doc.getElementById("pqcaPanelToggleDock");
     const btn=doc.createElement("button");btn.id="pqcaPluginsPanelToggle";btn.type="button";btn.className="pqcaPanelIconBtn";btn.title="Plugins Panel";btn.setAttribute("aria-label","Toggle plugins panel");btn.setAttribute("aria-controls",box.id);

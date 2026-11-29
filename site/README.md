@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A4 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-a4-01**
+**DEVELOPMENT TEST VERSION · plugin-preview-a4-02**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -47,6 +47,10 @@ Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows th
 | View / PNG | Restore supported analysis displays from matching source files, including dual BZ and Crop; Main PNG includes supported analysis overlays. |
 
 Save the original input files alongside View JSON. Config saves defaults and does not launch analyses. After changing scientific inputs, regenerate stale results. Lagrange integration is scalar surface integration, not normal flux.
+
+## A4 revision 02: Control Panel
+
+Basic, Advanced and Expert remain visible directly below the Control Panel header while scrolling. Use the magnifying glass next to Collapse all to open Search functions; click again to close and clear the filter. Ctrl+/ (Cmd+/) also opens search. Main and Control popout support these controls. The Greek tau in Lagrange points (τ=0) uses a local font fallback; other UI fonts are unchanged.
 
 ## Status
 

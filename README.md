@@ -45,6 +45,10 @@ U1 revision 03: the dedicated Plugins drawer manages nine parent groups at that 
 
 Save the original input files alongside View JSON. Config saves defaults and does not launch analyses. After changing scientific inputs, regenerate stale results. Lagrange integration is scalar surface integration, not normal flux.
 
+## A4 revision 02: Control Panel
+
+Basic, Advanced and Expert remain visible directly below the Control Panel header while scrolling. Use the magnifying glass next to Collapse all to open Search functions; click again to close and clear the filter. Ctrl+/ (Cmd+/) also opens search. Main and Control popout support these controls. The Greek tau in Lagrange points (τ=0) uses a local font fallback; other UI fonts are unchanged.
+
 ## Local quick start
 
 ```sh

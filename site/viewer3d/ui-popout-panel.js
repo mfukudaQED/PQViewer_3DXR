@@ -1,6 +1,7 @@
 // Original panel transport binding for the isolated U1 candidate.
 // Only reviewed operations enter the registry; the unreviewed UI is not released.
 import {createPopoutHost,createPopoutClient,newPopoutToken} from "./ui-popout-channel.js";
+import {setControlSearchOpen} from "./plugin-panel.js";
 const displayRules=Object.freeze({
   showAtoms:"boolean",showBonds:"boolean",showCell:"boolean",showAtomLabels:"boolean",
   showStructure:"boolean",depthCueing:"boolean",showAxes:"boolean",showSubcellLines:"boolean",
@@ -1225,7 +1226,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
     const src=srcPanel.querySelector("#controlSearchInput"),dst=state.clone.querySelector("#controlSearchInput");
     if(!src||!dst||root.dataset.pqcaSearchDraft)return;
     if(state.searchQuery!==src.value||dst.value!==src.value){
-      dst.value=src.value;searchApply(state.clone);state.searchQuery=src.value;
+      dst.value=src.value;if(src.value.trim())setControlSearchOpen(state.clone,true);searchApply(state.clone);state.searchQuery=src.value;
     }
   }
   const operations=owner.operations(kind,srcPanel);
@@ -1233,7 +1234,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
     validate:a=>exact(a,["query"])&&typeof a.query==="string"&&!!srcPanel.querySelector("#controlSearchInput"),
     apply:a=>{
       const src=srcPanel.querySelector("#controlSearchInput");
-      src.value=a.query;searchApply(srcPanel);
+      src.value=a.query;if(a.query.trim())setControlSearchOpen(srcPanel,true);searchApply(srcPanel);
       // Keep newer input typed while the previous query was in flight.
       searchApply(state.clone);state.searchQuery=state.clone.querySelector("#controlSearchInput").value;
     }
@@ -1474,6 +1475,12 @@ export function startLegacyPanelClient(local=window){
       if(own(toolbarButtons,b.id)){e.preventDefault();submit("atom."+toolbarButtons[b.id],{},root);return;}
     }
     if(b&&root.contains(b)&&["editCustomAtomColorsBtn","atomVisualEditElementColors"].includes(b.id)){e.preventDefault();submit("view.elementEditor",{},root);return;}
+    if(kind==="control"&&b?.id==="controlSearchToggle"&&root.contains(b)){
+      e.preventDefault();const panel=root.querySelector("#controlPanel"),box=panel.querySelector("#controlSearchBox"),el=panel.querySelector("#controlSearchInput"),open=box.hidden;
+      setControlSearchOpen(panel,open);
+      if(open){el.focus();el.select();}else{el.value="";submitSearch();b.focus();}
+      return;
+    }
     if(kind==="control"&&b?.id==="controlSearchClear"&&root.contains(b)){e.preventDefault();const el=root.querySelector("#controlSearchInput");el.value="";submitSearch();el.focus();return;}
     if(kind==="control"&&b&&root.contains(b)&&["loadXYZBtn","fpOpenFilesBtn"].includes(b.id)){e.preventDefault();root.querySelector("#loadXYZ")?.click();return;}
     if(kind==="control"){
@@ -1558,7 +1565,7 @@ export function startLegacyPanelClient(local=window){
       submit("panel.fold",{key:group.dataset.pqcaFold,kind:"group",open},root);
     }
   }
-  function searchShortcut(e){if(kind==="control"&&e.isTrusted&&(e.ctrlKey||e.metaKey)&&e.key==="/"){const el=root.querySelector("#controlSearchInput");if(el){e.preventDefault();el.focus();el.select();}}}
+  function searchShortcut(e){if(kind==="control"&&e.isTrusted&&(e.ctrlKey||e.metaKey)&&e.key==="/"){const el=root.querySelector("#controlSearchInput");if(el){e.preventDefault();setControlSearchOpen(root.querySelector("#controlPanel"),true);el.focus();el.select();}}}
   function refreshClick(e){if(e.isTrusted&&client.sync())refresh=true;}
   function releaseU6Draft(e){
     const el=e.target;

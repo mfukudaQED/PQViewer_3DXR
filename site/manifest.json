@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-a4-01",
+  "candidateId": "plugin-preview-a4-02",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "2c90b7b999745ca3509c025590edf2772010e25a1fbbde408f729eda66c93e64",
-      "bytes": 5732
+      "sha256": "2b4d0a081d513f05d0f60fb76a56c50f07b0cfcf4908192750cba9a139dfd7f4",
+      "bytes": 6161
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -912,13 +912,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "1b457dfd1e3039f62b17fdabfc25642b2be7f55603401322923a0b7f55bf0262",
-      "bytes": 19673
+      "sha256": "1846db7168659fd076742e47aaa008e8a8eceb0f1ce767d2ee442a5fae382f37",
+      "bytes": 21602
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "33c28b0609a7917a739a9b07e8f051cd0997cf48214404bc4503225684e28eae",
-      "bytes": 777350
+      "sha256": "3f1814840f567242c8168097ff562f0d76f8f249c406046afbd4362755e9c7a6",
+      "bytes": 777803
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -962,8 +962,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "61adc8c8d9bb0e52cc4a77be0b5a9c8c426beab8f3a454fcb4333e2b3d9a5e8f",
-      "bytes": 351267
+      "sha256": "9c4b5d5af31ef8e7c14d87f663a7c48bca4ecf4254a8f48652a3557e8f296461",
+      "bytes": 351299
     },
     {
       "path": "viewer3d/preview/slice-window.html",
@@ -982,8 +982,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "328222e2533beaa2412e601ec678ef2418bc7921a16140edbf2c40fc0a164285",
-      "bytes": 145355
+      "sha256": "a60e86510a77a9561cd3cc940325b3b6301ba7a354149b9db965f39112bbc951",
+      "bytes": 145986
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",
