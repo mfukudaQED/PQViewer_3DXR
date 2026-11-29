@@ -1,4 +1,4 @@
-# PQViewer 3DXR — U2–U6 Scientific Plugin Preview
+# PQViewer 3DXR — A4 Scientific Plugin Preview
 
 **Independent development test version — not a stable release**
 
@@ -32,6 +32,19 @@ U1 revision 03: the dedicated Plugins drawer manages nine parent groups at that 
 - Additional existing settings synchronize through Main, including representative rapid setting changes. Changing the 3D BZ neighbor range in the popout rebuilds the zone from an existing 3D k-path. Dynamic Field/Lagrange choices follow Main.
 - Speck external transfer and Live Sync remain unavailable; the separate Speck renderer is not included.
 
+## A4: expanded scientific plugin operations
+
+| Feature | What to try |
+| --- | --- |
+| Plugin visibility | Ten parent and ten child switches; parent OFF takes precedence without losing child preferences. Main and Control share settings. |
+| Local analysis | Build Neighbor Graph, select coordination shells, export CSV/JSON; analyze a selected atom with Local Symmetry Lens. |
+| Reciprocal space | Generate 2D and 3D BZ independently, display both, and export each dimensional result. |
+| Band unfolding | Find and select reference candidates, show mapping and reference cell, preview/export supported formats. |
+| Lagrange | Build a pair surface, select Cube/FieldCube quantity and sampling, integrate and export CSV. |
+| View / PNG | Restore supported analysis displays from matching source files, including dual BZ and Crop; Main PNG includes supported analysis overlays. |
+
+Save the original input files alongside View JSON. Config saves defaults and does not launch analyses. After changing scientific inputs, regenerate stale results. Lagrange integration is scalar surface integration, not normal flux.
+
 ## Local quick start
 
 ```sh
@@ -45,4 +58,4 @@ Open http://localhost:8000/ in a browser. Open the [GitHub Pages viewer](https:/
 
 Update the existing public PQViewer_3DXR repository with the approved distribution files in a normal history-preserving commit. Never force-push or publish the private development history. In Settings → Pages select GitHub Actions. Then manually run **Deploy PQViewer test beta** from main, only after deployment approval. The workflow verifies the fixed manifest and uploads only `site/`. Pushing alone does not deploy. Do not publish the development repository or research files.
 
-Representative Chromium checks of U2–U6 passed. This is not a stable release or formal scientific acceptance. Physical-device Safari and touch, all strict View combinations, detached Lagrange downloads, MD with Field in the same session, all dynamic analysis-result actions and all inherited operations are not fully verified or supported. Generate a 3D k-path in Main before changing its BZ neighbor range in the popout. Speck external transfer remains unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain. See the [site guide](site/README.md), [license](site/LICENSE), and [third-party notices](site/THIRD_PARTY_NOTICES.md).
+Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck external transfer and Live Sync remain unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain. See the [site guide](site/README.md), [license](site/LICENSE), and [third-party notices](site/THIRD_PARTY_NOTICES.md).

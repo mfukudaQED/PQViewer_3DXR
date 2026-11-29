@@ -58,6 +58,8 @@ export const portableAnalysisFields=Object.freeze([
   ...surfaceFields.filter(id=>!["surfacePreviewVisible","surfaceTopTermination","surfaceBottomTermination","surfaceSelectedSite"].includes(id)),
   ...interfaceFields.filter(id=>!["ibNameA","ibNameB","ibSourceA","ibSourceB","ibTextA","ibTextB","ibNegfCalcName","ibNegfHksLeft","ibNegfHksRight"].includes(id)),
   "pqcaObjType","pqvSliceAutoSync",
+  // Scientific input defaults only; never save result handles or activate an analysis.
+  ...u6Settings.filter(id=>/^pqseekpath/.test(id)||["twoDDiffLen","twoDDiffAngle","twoDPlaneAxes","twoDOverrideLattice","twoDReferenceDistance","twoDPointsPerSegment","twoDMeshN1","twoDMeshN2","twoDMeshN3","twoDMeshCentering","threeDBZNeighborRange","pqunfoldMode","pqunfoldVacuumAxis","pqunfoldSizeMode","pqunfoldMaxDet","pqunfoldTopN","pqunfoldMaxCandidates","pqunfoldPositionTol","pqunfoldSpeciesMode","pqunfoldDigits"].includes(id)),
   "lagrangeStep","lagrangeMaxSteps","lagrangeZeroThreshold","lagrangeAtomCaptureRadius","lagrangeClassifyStride",
   "lagrangeOpacity","lagrangeColor","lagrangeSmoothIterations","lagrangeBoundaryExtractor","lagrangeBoundaryRefineIterations",
   "lagrangeJunctionAnchorWeight","lagrangePlanarizePairBoundaries","lagrangeDirection","lagrangeShowUnclassifiedBoundary",
@@ -65,8 +67,8 @@ export const portableAnalysisFields=Object.freeze([
   "lagrangePointCandidateThreshold","lagrangePointRefinedThreshold","lagrangePointNewtonIterations","lagrangePointMergeRadius",
   "lagrangePointMarkerSize","lagrangePointMarkerShape","lagrangePointColor"
 ]);
-const lagrangeButtons=Object.freeze({buildLagrangeSurfaceBtn:"build",findLagrangePointsBtn:"find",clearLagrangeSurfaceBtn:"clearSurface",clearLagrangePointsBtn:"clearPoints",exportLagrangeObjBtn:"exportOBJ",exportLagrangePointsCsvBtn:"exportCSV"});
-const lagrangeFields=Object.freeze([...portableAnalysisFields.filter(id=>id.startsWith("lagrange")),"lagrangeFieldSelect","lagrangeClipVolumeSelect","showLagrangeSurface","showLagrangePoints"]);
+const lagrangeButtons=Object.freeze({buildLagrangeSurfaceBtn:"build",findLagrangePointsBtn:"find",clearLagrangeSurfaceBtn:"clearSurface",clearLagrangePointsBtn:"clearPoints",exportLagrangeObjBtn:"exportOBJ",exportLagrangePointsCsvBtn:"exportCSV",integrateLagrangePairSurfaceBtn:"integrate",exportLagrangeIntegralsCsvBtn:"exportIntegrals"});
+const lagrangeFields=Object.freeze([...portableAnalysisFields.filter(id=>id.startsWith("lagrange")),"lagrangeFieldSelect","lagrangeClipVolumeSelect","showLagrangeSurface","showLagrangePoints","lagrangePairSelect","lagrangeIntegralSourceType","lagrangeIntegralSourceSelect","lagrangeIntegralQuantity","lagrangeIntegralSampling"]);
 const surfaceButtons=Object.freeze({surfaceBuildSlab:"build",surfaceApplyVacuum:"vacuum",surfaceAnalyzeTermination:"analyze",surfaceGenerateSites:"generate",surfaceClearSites:"clear",surfaceMovePivot:"move",surfaceExportSites:"exportSites",surfaceExportTermination:"exportTermination",adsMolPlaceSelected:"ads.place",adsMolCheck:"ads.check",adsMolPlacePattern:"ads.pattern",adsMolPeriodicBtn:"ads.periodic",adsMolRotateGizmo:"ads.rotate"});
 const interfaceButtons=Object.freeze({ibBuildBtn:"build",ibCsvBtn:"csv",ibFindBtn:"find",ibJsonBtn:"json",ibNegfBlockBtn:"negfBlock",ibNegfBuildBtn:"negfBuild",ibNegfJsonBtn:"negfJson",ibNegfLeftBtn:"negfLeft",ibNegfRightBtn:"negfRight",ibRegCsvBtn:"regCsv",ibScanBtn:"scan"});
 const objectButtons=Object.freeze({pqcaObjAdd:"add",pqcaObjDuplicate:"duplicate",pqcaObjDelete:"delete",pqcaObjSelectAll:"all",pqcaObjClearSelection:"clear",pqcaObjExport:"export",pqcaApplyTransform:"transform",pqcaResetTransform:"reset",p3apply:"mesh",p4apply:"orbital"});
@@ -74,10 +76,12 @@ const objectClassButtons=Object.freeze({pqcaObjUndo:"undo",pqcaObjRedo:"redo",pq
 const objectRowFields=Object.freeze({pqcaObjVisible:"visible",pqcaObjLocked:"locked",pqcaObjName:"name",pqcaObjColor:"color",pqcaObjOpacity:"opacity",pqcaObjOpacityRange:"opacity"});
 const mdButtons=["pqcaMdStop","pqcaMdPlayPause","pqcaMdFirst","pqcaMdLast","pqcaMdPrev","pqcaMdNext"];
 export const mdFields=["pqcaMdFrame","pqcaMdFps","pqcaMdLoop","pqcaMdReverse","pqcaMdSkipScf","pqcaMdFitOnLoad","pqcaMdRestore","pqcaMdShowForce","pqcaMdShowVelocity","pqcaMdShowSpin","pqcaMdShowCharge","pqcaMdChargeLabels","pqcaMdSpinLabels","pqcaMdForceScale","pqcaMdVelocityScale","pqcaMdSpinScale","pqcaMdForceConeScale","pqcaMdVelocityConeScale","pqcaMdSpinConeScale","pqcaMdForceOrigin","pqcaMdVelocityOrigin","pqcaMdSpinOrigin","pqcaMdChargeRange"];
+const reciprocalButtons=Object.freeze({pqseekpathGenerateBtn:"generate",reciprocalShow2DBZBtn:"generate2",reciprocalShow3DBZBtn:"generate3",twoDGenerateBtn:"generatePlane",threeDBZGenerateBtn:"generate3",twoDAnalyzeBtn:"analyze2",twoDBuildBZBtn:"build2",twoDDrawWebGLBtn:"draw2",twoDClearWebGLBtn:"clear2",twoDResetDetachedLayerBtn:"reset2",twoDResetZoomBtn:"resetZoom2",twoDResetLabelPositionsBtn:"resetLabels2",twoDGenerateMeshBtn:"mesh2",threeDBZDrawBtn:"draw3",threeDBZClearBtn:"clear3",threeDBZResetBtn:"reset3",threeDBZResetLabelsBtn:"resetLabels3",reciprocalExportSelectedBtn:"export",reciprocal2DExportSelectedBtn:"export2",reciprocal3DExportSelectedBtn:"export3",reciprocalExportPngBtn:"png"});
+const unfoldingButtons=Object.freeze({pqunfoldFindBtn:"find",pqunfoldPreviewOpenmxBtn:"preview.openmx",pqunfoldPreviewCsvBtn:"preview.csv",pqunfoldPreviewJsonBtn:"preview.json",pqunfoldExportOpenmxBtn:"export.openmx",pqunfoldExportCsvBtn:"export.csv",pqunfoldExportJsonBtn:"export.json",pqunfoldExportXyzBtn:"export.xyz"});
 const asyncButtons=Object.freeze({exportSceneBtn:"io.exportView",fpReloadFilesBtn:"io.reload",spgAnalyzeBtn:"symmetry.analyze",spgPrimitiveBtn:"symmetry.primitive",spgStandardizeBtn:"symmetry.standardize"});
-const clipboardButtons=Object.freeze({copyXYZBtn:"clipboard.xyz",pqcaOpenmxCopyBtn:"clipboard.openmx",polyNetworkCopyBtn:"clipboard.network",ibReportBtn:"clipboard.interface",ibNegfCopyBtn:"clipboard.negf"});
+const clipboardButtons=Object.freeze({copyXYZBtn:"clipboard.xyz",pqcaOpenmxCopyBtn:"clipboard.openmx",polyNetworkCopyBtn:"clipboard.network",ibReportBtn:"clipboard.interface",ibNegfCopyBtn:"clipboard.negf",lslCopyBtn:"clipboard.localSymmetry"});
 const networkFields=Object.freeze({polyNetworkAuto:"boolean",polyNetworkShow3D:"boolean",polyNetworkCorner:"boolean",polyNetworkEdge:"boolean",polyNetworkFace:"boolean",polyNetworkTubeRadius:"number",polyNetworkFaceOpacity:"number"});
-const networkButtons=Object.freeze({polyNetworkAnalyzeBtn:"network",exportPolyhedraObjBtn:"polyOBJ",exportPolyhedraStatsCsvBtn:"polyCSV"});
+const networkButtons=Object.freeze({polyNetworkAnalyzeBtn:"network",exportPolyhedraObjBtn:"polyOBJ",exportPolyhedraStatsCsvBtn:"polyCSV",ngBuildBtn:"neighborBuild",ngClearBtn:"neighborClear",lslAnalyzeBtn:"localSymmetry",ngFirstShellBtn:"neighborFirst",ngSecondShellBtn:"neighborSecond",ngSeedFirstShellBtn:"neighborSeedFirst",ngSeedSecondShellBtn:"neighborSeedSecond",ngExportCsvBtn:"neighborCSV",ngExportJsonBtn:"neighborJSON"});
 const recommendationFields=["polyCenterRecommendMinCN","polyCenterRecommendScale","polyCenterRecommendMaxImage","polyCenterCandidateSelect"];
 const recommendationButtons=Object.freeze({polyCenterRecommendBtn:"suggest",polyCenterApplyCandidateBtn:"selected",polyCenterApplyTop3Btn:"top3",polySetCentersBtn:"suggestTop3"});
 const controlSettings=Object.freeze({
@@ -191,11 +195,11 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     // The trusted Main supplies the exact serializer also used by snapshot().
     const extras=JSON.stringify({atomKeys:atomEditing?atomRows():null,pivotSelected:s.pivotSelected,activePivotKey:s.activePivotKey,
       objects:globalThis.PQCA?.Objects?.state?.panelRevision??0,surface:globalThis.PQCA?.SurfaceBuilderPlugin?.state?.panelRevision??0,interface:globalThis.PQCA?.InterfaceBuilder?.panelRevision?.()??0,
-      io:[...Object.keys(ioSettings),...recommendationFields,...Object.keys(networkFields),...new Set([...extensionFields,...portableAnalysisFields])].map(id=>{const el=getControl(id);return el?(el.type==="checkbox"?el.checked:el.value):null;}),
+      io:[...Object.keys(ioSettings),...recommendationFields,...Object.keys(networkFields),...new Set([...extensionFields,...portableAnalysisFields,...lagrangeFields])].map(id=>{const el=getControl(id);return el?(el.type==="checkbox"?el.checked:el.value):null;}),
       files:[...getControl("fpLoadedList")?.querySelectorAll("input[data-fp-key]")||[]].map(el=>[el.dataset.fpKey,el.checked]),
       undo:s.undoStack.length,redo:s.redoStack.length,source:sourceAccess?sourceStamp():null,blocked:reading||!!gesture||!!typed||!!cropCheckpoint||!!blocked()});
     const current='{"state":'+stateJSON+','+extras.slice(1);
-    const h=[s.undoStack.at(-1),s.redoStack.at(-1),globalThis.PQCA?.lastKPathState,s.threeDBZData];
+    const h=[s.undoStack.at(-1),s.redoStack.at(-1),globalThis.PQCA?.lastKPathState,s.threeDBZData,globalThis.PQCA?.neighborGraph?.state?.graph,s.twoDKPathData,s.twoDBZData,s.twoDUniformMesh,globalThis.PQCA?.UnfoldingReferenceUI?.state?.candidates,globalThis.PQCA?.UnfoldingReferenceUI?.state?.selected,s.lagrangeIntegralResults,s.lagrangeMeshes];
     if(last!==null&&(current!==last||!heads||h.some((v,i)=>v!==heads[i]))){revision++;epoch++;}
     last=current;heads=h;
     return {structureId,revision,stateEpoch:epoch};
@@ -799,12 +803,12 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       return true;
     }
     // The existing Main controls are local operations, not new SDK commands.
-    if(kind==="activePivot"||kind==="groupSelection"){
+    if(kind==="activePivot"||kind==="groupSelection"||kind==="neighborSelection"){
       const s=getState(),before=snapshot(),keys=atomRows(),oldId=structureId;
-      const pivotKey=kind==="activePivot";
+      const pivotKey=kind==="activePivot",neighbor=kind==="neighborSelection";
       if(pivotKey?(!exact(args,["key"])||typeof args.key!=="string"||(args.key!==""&&!s.displayAtoms.some(a=>a.selKey===args.key))):
-        (!exact(args,["groupId"])||!Number.isSafeInteger(args.groupId)||!s.atomGroups.some(g=>g.id===args.groupId)))throw Error("Invalid local view target");
-      const indices=pivotKey?[]:s.atoms.flatMap((a,i)=>a.groupId===args.groupId?[i]:[]);
+        (neighbor?(!exact(args,["indices"])||!Array.isArray(args.indices)||args.indices.some(i=>!Number.isSafeInteger(i)||!s.atoms[i])):(!exact(args,["groupId"])||!Number.isSafeInteger(args.groupId)||!s.atomGroups.some(g=>g.id===args.groupId))))throw Error("Invalid local view target");
+      const indices=pivotKey?[]:neighbor?[...new Set(args.indices)].sort((a,b)=>a-b):s.atoms.flatMap((a,i)=>a.groupId===args.groupId?[i]:[]);
       const displayed=indices.map(i=>s.displayAtoms.find(a=>a.baseIndex===i)).filter(Boolean);
       const expectedSelection=displayed.map(a=>({key:a.selKey,baseIndex:a.baseIndex,repKey:a.repKey}));
       const prior={key:s.activePivotKey,selected:s.pivotSelected};
@@ -990,7 +994,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     if(kind==="control"){
       const available=id=>{const el=getControl(id);return !!el&&panel.contains(el)&&!el.disabled;};
       if(legacyPanelAction){
-        ops.set("extension.setting",{validate:a=>exact(a,["id","value"])&&extensionFields.includes(a.id)&&available(a.id),apply:a=>{legacyPanelAction("extension.setting",a);}});
+        ops.set("extension.setting",{validate:a=>exact(a,["id","value"])&&extensionFields.includes(a.id)&&available(a.id)&&(!isBlocked()||!(cropActive()||hasSource())||/^(?:pqseekpath|twoD|threeDBZ|reciprocal|pqunfold|lsl)/.test(a.id)),apply:a=>{legacyPanelAction("extension.setting",a);}});
         for(const [family,buttons] of [["surface",surfaceButtons],["interface",interfaceButtons]])ops.set(family+".control",{
           validate:a=>exact(a,["action","value"])&&(Object.entries(buttons).some(([id,v])=>v===a.action&&available(id))&&a.value===null||family==="surface"&&a.action==="selectMove"&&typeof a.value==="string"&&[...panel.querySelectorAll(".surfaceSiteRow")].some(el=>el.dataset.id===a.value)||family==="interface"&&["candidate","registry"].includes(a.action)&&typeof a.value==="string"&&[...panel.querySelectorAll('input[name="'+(a.action==="candidate"?"ibCandidate":"ibRegistry")+'"]')].some(el=>el.value===a.value)),
           apply:a=>{legacyPanelAction(family+".control",a);}
@@ -1007,6 +1011,9 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
         if(available("pqviewerFeaturesFileInput"))ops.set("source.files",{files:true,validate:a=>exact(a,["files"])&&Array.isArray(a.files)&&a.files.length>0&&a.files.every(f=>/\.(cube|cub|fieldcube|pqfield|pqcube)$/i.test(f.name)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.files",a,alive,expected)});
         ops.set("source.setting",{validate:a=>exact(a,["id","value"])&&localSourceSetting(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("source.setting",a,alive,expected)});
         ops.set("crop.setting",{validate:a=>exact(a,["id","value"])&&structureCropSetting(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("crop.setting",a,alive,expected)});
+        ops.set("reciprocal.control",{validate:a=>exact(a,["action"])&&Object.entries(reciprocalButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("reciprocal.control",a,alive,expected)});
+        ops.set("unfolding.control",{validate:a=>exact(a,["action"])&&Object.entries(unfoldingButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("unfolding.control",a,alive,expected)});
+        ops.set("unfolding.select",{validate:a=>exact(a,["rank"])&&Number.isSafeInteger(a.rank)&&[...panel.querySelectorAll("#pqunfoldCandidateList button[data-pqunfold-rank]")].some(b=>Number(b.dataset.pqunfoldRank)===a.rank),apply:a=>legacyPanelAction("unfolding.select",a)});
         ops.set("lagrange.setting",{validate:a=>exact(a,["id","value"])&&lagrangeFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.setting",a,alive,expected)});
         ops.set("lagrange.control",{validate:a=>exact(a,["action"])&&Object.entries(lagrangeButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.control",a,alive,expected)});
         ops.set("source.control",{validate:a=>exact(a,["action"])&&Object.entries(sourceButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.control",a,alive,expected)});
@@ -1135,7 +1142,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
       if(a&&b){if(id==="pqcaMdFrame"){b.max=a.max;if(b!==b.ownerDocument.activeElement)b.value=a.value;}else if(a.textContent!==b.textContent)b.textContent=a.textContent;}
     }
     // Reconcile parent-generated dynamic regions without overwriting editor drafts.
-    for(const id of ["pqcaObjectList","pqcaObjTransformEditor","surfaceSiteList","ibCandidates","ibRegistryBox"]){
+    for(const id of ["pqcaObjectList","pqcaObjTransformEditor","surfaceSiteList","ibCandidates","ibRegistryBox","pqunfoldCandidateList"]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(!a||!b)continue;
       if(b.contains(b.ownerDocument.activeElement)&&b.ownerDocument.activeElement.matches("input,textarea,select")||id==="pqcaObjTransformEditor"&&root.dataset.pqcaObjectDraft)continue;
       const sig=n=>JSON.stringify([n.innerHTML,n.dataset.objectId,[...n.querySelectorAll("input,select,textarea")].map(e=>[e.value,e.checked])]);
@@ -1147,14 +1154,16 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         state["extension:"+id]=signature;
       }
     }
-    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor","lagrangeFieldSelect","lagrangeClipVolumeSelect","lagrangePairSelect","lagrangeIntegralSourceSelect"]){
-      const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a?.tagName==="SELECT"&&b?.tagName==="SELECT"&&!b.dataset.pqcaSettingDraft&&a.innerHTML!==b.innerHTML){b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));b.value=a.value;}
+    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor","lagrangeFieldSelect","lagrangeClipVolumeSelect","lagrangePairSelect","lagrangeIntegralSourceSelect","lagrangeIntegralQuantity"]){
+      const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a?.tagName==="SELECT"&&b?.tagName==="SELECT"&&!b.dataset.pqcaSettingDraft){if(a.innerHTML!==b.innerHTML)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));if(a.value!==b.value)b.value=a.value;}
     }
     for(const id of ["ibSourceBlockA","ibSourceBlockB","ibPatternWrapA","ibPatternWrapB","adsMolBox"]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(!a||!b)continue;
       for(const cl of ["ibShowSourceCurrent","ibShowSourcePaste","ibShowSourceFile","ibShowSourcePreset","ibShowCustomPattern","atomMode"])b.classList.toggle(cl,a.classList.contains(cl));
     }
-    for(const id of ["ibFileStatusA","ibFileStatusB","ibStatus","ibNegfStatus","adsMolStatus","surfaceBuilderStatus","surfaceTerminationTable","pqcaObjStatus"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&a.textContent!==b.textContent)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));}
+    for(const id of ["ibFileStatusA","ibFileStatusB","ibStatus","ibNegfStatus","adsMolStatus","surfaceBuilderStatus","surfaceTerminationTable","pqcaObjStatus","ngStatus","ngHistogram","ngSelectionInfo","lslStatus","lslOutput","reciprocalUnifiedStatus","pqseekpathStatus","twoDDetectedStatus","twoDBZStatus","threeDBZStatus","twoDKPathPreview","twoDMeshStatus","pqunfoldStatus","lagrangeStatus","lagrangeIntegralStatus"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&a.textContent!==b.textContent)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));}
+    for(const id of ["pqseekpathOutput","reciprocalUnifiedOutput","pqunfoldOutput"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&b!==b.ownerDocument.activeElement&&a.value!==b.value)b.value=a.value;}
+    for(const b of state.clone.querySelectorAll("#pqunfoldCandidateList button[data-pqunfold-rank]"))b.dataset.pqcaRevision=rev;
     for(const cl of Object.keys(objectClassButtons)){const a=srcPanel.querySelector("."+cl),b=state.clone?.querySelector("."+cl);if(a&&b)b.disabled=a.disabled;}
     const pivotButton=srcPanel.querySelector("#togglePivotMarkerBtn"),clonePivot=state.clone?.querySelector("#togglePivotMarkerBtn");
     if(pivotButton&&clonePivot&&clonePivot.textContent!==pivotButton.textContent)clonePivot.textContent=pivotButton.textContent;
@@ -1241,7 +1250,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
   }});
   operations.set("panel.refresh",{validate:a=>exact(a,[])&&initialized&&samePage(),apply:()=>{renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();}});
   host=createPopoutHost({local,peer,origin,kind,token,operations,readRevision:owner.readRevision,
-    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
+    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.cropActive()||owner.sourceActive())&&!owner.sourceBusy()&&["reciprocal.control","unfolding.control","unfolding.select","analysis.localSymmetry","extension.setting"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
   timer=local.setInterval(()=>{
     if(peer.closed){host.dispose();return;}
     if(!host.ready)return;
@@ -1314,7 +1323,7 @@ export function startLegacyPanelClient(local=window){
     Promise.resolve(write).catch(async()=>{
       try{
         const value=await blob;
-        if(action==="clipboard.network"){local.alert("Copy failed; select the report text manually.");return;}
+        if(action==="clipboard.network"||action==="clipboard.localSymmetry"){local.alert("Copy failed; select the report text manually.");return;}
         const url=local.URL.createObjectURL(value),a=local.document.createElement("a");
         a.href=url;a.download=action==="clipboard.xyz"?"pqviewer_structure.xyz":action==="clipboard.interface"?"interface_report.txt":action==="clipboard.negf"?"negf_report.txt":"openmx_MD.Fixed.XYZ.dat";
         local.document.body.append(a);a.click();a.remove();local.setTimeout(()=>local.URL.revokeObjectURL(url),1000);
@@ -1468,6 +1477,9 @@ export function startLegacyPanelClient(local=window){
     if(kind==="control"&&b?.id==="controlSearchClear"&&root.contains(b)){e.preventDefault();const el=root.querySelector("#controlSearchInput");el.value="";submitSearch();el.focus();return;}
     if(kind==="control"&&b&&root.contains(b)&&["loadXYZBtn","fpOpenFilesBtn"].includes(b.id)){e.preventDefault();root.querySelector("#loadXYZ")?.click();return;}
     if(kind==="control"){
+      if(b?.matches("#pqunfoldCandidateList button[data-pqunfold-rank]")&&root.contains(b)){e.preventDefault();submit("unfolding.select",{rank:Number(b.dataset.pqunfoldRank)},b);return;}
+      if(b&&root.contains(b)&&own(reciprocalButtons,b.id)){e.preventDefault();if(!beginAsync("reciprocal.control",{action:reciprocalButtons[b.id]}))local.alert("Reciprocal operation unavailable");return;}
+      if(b&&root.contains(b)&&own(unfoldingButtons,b.id)){e.preventDefault();if(!beginAsync("unfolding.control",{action:unfoldingButtons[b.id]}))local.alert("Unfolding operation unavailable");return;}
       const site=e.target.closest(".surfaceSiteRow");if(site&&root.contains(site)){submit("surface.control",{action:"selectMove",value:site.dataset.id},root);return;}
       const row=e.target.closest(".pqcaObjectRow");if(row&&!e.target.closest("input,select,textarea")&&root.contains(row)){submit("objects.control",{action:"select",id:row.dataset.id,field:null,value:e.shiftKey},root);return;}
       if(b&&root.contains(b)){

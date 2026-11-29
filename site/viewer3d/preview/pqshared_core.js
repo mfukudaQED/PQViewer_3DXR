@@ -208,7 +208,7 @@ function exportPNG(){
     const frame=pqcaConfirmedFrame;
     if(frame.revision<=before||frame.exportScale!==scale||frame.width!==canvas.width||frame.height!==canvas.height||gl.isContextLost())throw Error('PNG draw not confirmed');
     // Capture this bitmap synchronously; the encoding callback owns no viewer state.
-    pqcaCaptureLabelBitmap().toBlob(b=>{if(b)downloadBlob(`pqviewer_webgl2_scale${scale}.png`,b);else msg('PNG export failed.');});
+    const bitmap=pqcaCaptureAnalysisBitmap(),encode=image=>image.toBlob(b=>{if(b)downloadBlob(`pqviewer_webgl2_scale${scale}.png`,b);else msg('PNG export failed.');});if(typeof bitmap.then==='function')bitmap.then(encode).catch(e=>msg(e.message));else encode(bitmap);
   }catch(e){msg(e.message);}
   finally{S.config.exportScale=oldScale;pqcaRequestRender();}
 }

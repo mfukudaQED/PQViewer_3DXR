@@ -37,6 +37,8 @@ const state = {
   lastSelectionKey:'',
   lastHash:'',
   lastResult:null,
+  reportHash:null,
+  reportGeometry:null,
   poll:null,
   svg:null,
   ui:{},
@@ -92,7 +94,7 @@ function selectedKey(S){ return selectedBaseIndices(S).join(','); }
 function atomLabel(atom, index){ return `${atom.symbol || 'X'}_${index+1}`; }
 function cellShift(cell, i,j,k){ return add(add(mul(cell[0],i), mul(cell[1],j)), mul(cell[2],k)); }
 function structureHash(S){
-  return JSON.stringify({n:S.atoms.length, sel:selectedKey(S), cell:S.cell, cutoff:val('lslCutoff'), lig:val('lslLigands'), max:val('lslMaxLigands')});
+  return JSON.stringify({n:S.atoms.length, sel:selectedKey(S), cell:S.cell, cutoff:val('lslCutoff'), lig:val('lslLigands'), max:val('lslMaxLigands'),periodic:checked('lslPeriodic')});
 }
 function val(id){ const el=$(id); return el ? el.value : ''; }
 function checked(id){ const el=$(id); return !!(el && el.checked); }
@@ -207,21 +209,26 @@ function estimatePointGroup(geom, inv, polarAbs, polarRel, bondRelStd){
   if(n === 8) return inv.has && goodAngle ? 'Oh-like / cubic' : 'distorted cubic-like';
   return polarRel > 0.03 ? 'C1-like polar' : 'C1/Cs-like';
 }
-function analyzeCurrent(){
-  const S = getBridgeState();
-  if(!S || !S.atoms || !S.cell){ return fail('Local Symmetry Lens: viewer state is not available.'); }
-  const bases = selectedBaseIndices(S);
-  if(!bases.length){ clearOverlay(); return fail('Select one atom to inspect local symmetry.'); }
-  const centerIndex = bases[bases.length-1];
-  const options = {
-    cutoff:num(val('lslCutoff'), 2.6),
-    ligands:val('lslLigands'),
-    maxLigands:Math.max(1, Math.floor(num(val('lslMaxLigands'), 8))),
-    periodic:checked('lslPeriodic')
-  };
+function geometryHash(S){return JSON.stringify([S.atoms.map(a=>[a.symbol,a.position]),S.cell,S.origin]);}
+function invalidateReport(){
+  if(!state.reportHash)return;
+  const S=getBridgeState();
+  if(!S||state.reportHash!==structureHash(S)||state.reportGeometry!==geometryHash(S)){
+    state.reportHash=null;state.reportGeometry=null;state.lastHash='';state.lastResult=null;
+    clearOverlay();writeOutput('Structure or settings changed. Analyze selected atom again.');
+  }
+}
+function reportText(){invalidateReport();return state.reportHash?$('lslOutput').textContent:null;}
+function panelSetting(id){
+  if(id==='lslEnabled')state.enabled=checked('lslEnabled');
+  if(id==='lslShowGhost'&&!checked(id))clearOverlay();
+  state.lastHash='';invalidateReport();tick();
+}
+function prepareAnalysis(S,centerIndex,options){
+  if(!S?.atoms?.[centerIndex]||!S.cell)throw Error('Local Symmetry Lens: invalid center');
   const center = S.atoms[centerIndex];
   const ligands = collectLigands(S, centerIndex, options);
-  if(ligands.length < 2){ clearOverlay(); return fail(`Selected ${atomLabel(center, centerIndex)}\nCoordination: ${ligands.length}\nNot enough ligands inside cutoff ${fmt(options.cutoff,2)} Å.`); }
+  if(ligands.length < 2){ throw Error(`Selected ${atomLabel(center, centerIndex)}\nCoordination: ${ligands.length}\nNot enough ligands inside cutoff ${fmt(options.cutoff,2)} Å.`); }
   const geom = chooseGeometry(ligands);
   const dists = ligands.map(l=>l.distance);
   const dMean = mean(dists), dStd = std(dists), relStd = dStd/Math.max(dMean,1e-9);
@@ -242,12 +249,23 @@ function analyzeCurrent(){
     `Note: point-group labels are heuristic and local-shell based, not a global spglib result.`
   ];
   const result = {S, centerIndex, center, ligands, geom, inv, polar:pvec, meanBond:dMean, text:lines.join('\n')};
-  state.lastResult = result;
+  return result;
+}
+function commitAnalysis(result){
+  const S=getBridgeState();result.S=S;result.center=S.atoms[result.centerIndex];state.enabled=checked('lslEnabled');state.lastHash=structureHash(S);state.lastSelectionKey=selectedKey(S);
+  state.lastResult = result;state.reportHash=structureHash(S);state.reportGeometry=geometryHash(S);
   writeOutput(result.text);
   drawOverlay(result);
   return result;
 }
-function fail(text){ writeOutput(text); state.lastResult=null; return null; }
+function analyzeCurrent(){
+  const S=getBridgeState(),bases=S?selectedBaseIndices(S):[];
+  if(!bases.length){clearOverlay();return fail('Select one atom to inspect local symmetry.');}
+  try{return commitAnalysis(prepareAnalysis(S,bases.at(-1),{cutoff:num(val('lslCutoff'),2.6),ligands:val('lslLigands'),maxLigands:Math.max(1,Math.floor(num(val('lslMaxLigands'),8))),periodic:checked('lslPeriodic')}));}
+  catch(e){clearOverlay();return fail(e.message);}
+}
+function clearResult(){clearOverlay();state.lastResult=null;state.reportHash=null;state.reportGeometry=null;state.lastHash='';writeOutput('Analyze selected atom.');}
+function fail(text){ writeOutput(text); state.lastResult=null;state.reportHash=null;state.reportGeometry=null; return null; }
 function writeOutput(text){ const out=$('lslOutput'); if(out) out.textContent = text; const st=$('lslStatus'); if(st) st.textContent = text.split('\n')[0] || 'Local Symmetry Lens'; }
 
 function basisFromLigands(ligands){
@@ -363,6 +381,7 @@ function drawOverlay(result){
   svg.classList.remove('hidden');
 }
 function tick(){
+  const current=getBridgeState();if(state.reportHash&&current&&state.reportHash!==structureHash(current))invalidateReport();
   if(!state.enabled || !checked('lslEnabled')){
     if(state.lastResult || (state.svg && !state.svg.classList.contains('hidden'))) clearOverlay();
     state.lastResult = null;
@@ -433,14 +452,14 @@ function installUI(){
   }
   $('lslAnalyzeBtn').addEventListener('click', ()=>{ analyzeCurrent(); requestRender(); });
   $('lslCopyBtn').addEventListener('click', async()=>{
-    const text = ($('lslOutput') && $('lslOutput').textContent) || '';
+    const text=reportText();if(text===null){setMsg('Analyze selected atom first.');return;}
     try{ await navigator.clipboard.writeText(text); setMsg('Local Symmetry Lens report copied.'); }
     catch(_){ setMsg('Copy failed; select text in the Local Symmetry Lens box manually.'); }
   });
   const enableEl = $('lslEnabled');
-  if(enableEl) enableEl.addEventListener('change', ()=>{ state.enabled = !!enableEl.checked; state.lastHash=''; tick(); });
-  for(const id of ['lslCutoff','lslLigands','lslMaxLigands','lslPeriodic','lslShowGhost']){
-    const el=$(id); if(el) el.addEventListener('change', ()=>{ state.lastHash=''; tick(); });
+  if(enableEl) enableEl.addEventListener('change', ()=>panelSetting('lslEnabled'));
+  for(const id of ['lslCutoff','lslLigands','lslMaxLigands','lslPeriodic','lslShowGhost','lslAuto']){
+    const el=$(id); if(el) el.addEventListener('change', ()=>panelSetting(id));
   }
 }
 function install(){
@@ -459,7 +478,7 @@ function install(){
   tick();
 }
 
-PQCA.LocalSymmetryLens = {version:VERSION, install, analyze:analyzeCurrent, drawOverlay, clearOverlay, state};
+PQCA.LocalSymmetryLens = {version:VERSION, install, analyze:analyzeCurrent, prepareAnalysis, commitAnalysis, clearResult, drawOverlay, clearOverlay, panelSetting, invalidateReport, reportText, state};
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
 else install();
 

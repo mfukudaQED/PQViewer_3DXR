@@ -552,6 +552,8 @@
   }
 
   function getSceneSnapshot() {
+    const live=global.PQCA?.LegacyBridge?.getState();
+    if(live?.cell&&live?.atoms)return {cell:live.cell,origin:live.origin,atoms:live.atoms,source:'LegacyBridge'};
     if (global.S && Array.isArray(global.S.cell) && Array.isArray(global.S.atoms)) {
       return { cell: global.S.cell, atoms: global.S.atoms, origin: global.S.origin || [0, 0, 0], source: 'window.S' };
     }
@@ -586,8 +588,7 @@
     return [0, 0, 0];
   }
 
-  function structureFromCurrentScene() {
-    const snapshot = getSceneSnapshot();
+  function structureFromCurrentScene(snapshot=getSceneSnapshot()) {
     const cell = matrix3(snapshot.cell);
     assert(cell.length === 3, 'PQCrystalAnalyzer scene cell is invalid.');
     const atoms = snapshot.atoms.map((a) => ({
@@ -824,18 +825,14 @@
     if (output) output.value = global.PQSeekPathJS.exportKPathMarkdown(kp);
   }
 
-  async function generate() {
-    if (!global.PQSeekPathJS || !global.PQSeekPathSpglibBridge) {
-      msg('PQSeekPathJS or PQSeekPathSpglibBridge is not loaded.');
-      return null;
-    }
-    try {
-      msg('Generating k-path...');
+  async function preparePath(dimension,snapshot=null){
+    if(!global.PQSeekPathJS||!global.PQSeekPathSpglibBridge)throw Error('k-path backend unavailable');
       const opts = optionsFromUI();
+      if(dimension){opts.dimension=dimension;opts.dimensionality=dimension;}
       // Pre-resolve UI "auto" before bridge dispatch.
       if (String(opts.dimension || opts.dimensionality || 'auto').toLowerCase() === 'auto') {
         try {
-          const structure = global.PQSeekPathSpglibBridge.structureFromCurrentScene();
+          const structure = global.PQSeekPathSpglibBridge.structureFromCurrentScene(snapshot||undefined);
           const dim = global.PQSeekPathJS.detectDimensionality(structure, opts);
           const resolved = (dim && dim.dimensionality) || '3D';
           opts.dimension = resolved;
@@ -845,17 +842,21 @@
           opts.dimensionality = '3D';
         }
       }
-      const kp = await global.PQSeekPathSpglibBridge.analyzeCurrentScene(opts);
-      state.last = kp;
-      PQCA.lastKPathState = kp;
-      updateSummary(kp);
-      msg(`k-path generated: ${kp.dimensionality}, ${kp.explicit ? kp.explicit.kpoints_rel.length : 0} explicit points.`);
-      return kp;
-    } catch (e) {
-      console.error(e);
-      msg(`k-path generation failed: ${e.message || e}`);
-      return null;
-    }
+    return snapshot?global.PQSeekPathSpglibBridge.getExplicitKPath(global.PQSeekPathSpglibBridge.structureFromCurrentScene(snapshot),opts):global.PQSeekPathSpglibBridge.analyzeCurrentScene(opts);
+  }
+  function commitPath(kp){
+    state.last=kp;PQCA.lastKPathState=kp;updateSummary(kp);
+    msg(`k-path generated: ${kp.dimensionality}, ${kp.explicit?kp.explicit.kpoints_rel.length:0} explicit points.`);
+    return kp;
+  }
+  async function generate(){
+    const owner=global.pqcaValidatedOwner,revision=owner&&JSON.stringify(owner.readRevision());
+    try{
+      msg('Generating k-path...');
+      const kp=await preparePath();
+      if(owner&&(owner.isBlocked()||revision!==JSON.stringify(owner.readRevision())))return null;
+      return commitPath(kp);
+    }catch(e){console.error(e);msg('k-path generation failed: '+e.message);return null;}
   }
 
   function downloadText(filename, text, mime) {
@@ -941,7 +942,7 @@
     $('pqseekpathExportQeBtn','pqseekpathExportOpenMXBtn').addEventListener('click', () => exportCurrent('qe'));
   }
 
-  const api = PQCA.SeekPathKPathUI = { version: '0.2.0', state, installPanel, generate, exportCurrent };
+  const api = PQCA.SeekPathKPathUI = { version: '0.2.0', state, installPanel, generate, preparePath, commitPath, exportCurrent };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installPanel);
   else installPanel();
 })(window);
@@ -1604,19 +1605,21 @@
     function opts(){return {Diff_len:Number(($('twoDDiffLen')||{}).value||1e-5),Diff_angle:Number(($('twoDDiffAngle')||{}).value||1e-5),planeAxes:(($('twoDPlaneAxes')||{}).value||'ab'),overrideLattice:(($('twoDOverrideLattice')||{}).value||'auto'),includeAuxiliaryValues:true,referenceDistance:Number(($('twoDReferenceDistance')||{}).value||0.05),pointsPerSegment:Number(($('twoDPointsPerSegment')||{}).value||40)};}
     function preview(d){if(!d)return 'No k-path generated.'; const c=core(); const lines=['Detected lattice: '+(d.bravais_lattice_detected||d.bravais_lattice),'Used lattice: '+d.bravais_lattice,'Plane axes: '+(d.plane_axes||'n/a'),'Path: '+d.path.map(s=>c.formatKLabel(s[0],'greek')+'-'+c.formatKLabel(s[1],'greek')).join(', ')]; if(d.explicit)lines.push('Explicit k-points: '+d.explicit.kpoints_rel.length); if(d.bz_2d)lines.push('2D BZ vertices: '+d.bz_2d.vertices.length+', area='+num(d.bz_2d.area)); lines.push('','High-symmetry points:'); Object.keys(d.point_coords).forEach(l=>lines.push('  '+c.formatKLabel(l,'greek')+': ['+d.point_coords[l].map(num).join(', ')+']')); if(d.warnings&&d.warnings.length){lines.push('','Warnings:'); d.warnings.forEach(w=>lines.push('  - '+w));} return lines.join('\n');}
     function analyze(){const c=core(), S=state(); if(!c||!S||!S.cell){msg('2D analysis failed: core or state is unavailable.');return null;} try{const cell=c.makeTwoDCellFromSCell(S.cell,opts()), det=c.classifyTwoDBravais(cell,opts()); S.twoDBravaisCell=cell; S.twoDBravaisDetected=det; const s=$('twoDDetectedStatus'); if(s)s.textContent='Detected lattice: '+det+' / plane: '+cell.plane_axes; msg('2D lattice analysis completed: '+det+'.'); return {cell,detected:det};}catch(e){msg('2D analysis failed: '+e.message);return null;}}
-    function generate(){const c=core(), S=state(); if(!c||!S||!S.cell){msg('2D k-path generation failed: core or state is unavailable.');return null;} try{const d=c.enrichTwoDKPathFromSCell(S.cell,opts()); S.twoDKPathData=d; const p=$('twoDKPathPreview'); if(p)p.textContent=preview(d); const s=$('twoDDetectedStatus'); if(s)s.textContent='Detected lattice: '+d.bravais_lattice_detected+' / used: '+d.bravais_lattice+' / plane: '+d.plane_axes; msg('2D explicit k-path generated: '+d.explicit.kpoints_rel.length+' k-points.'); setTimeout(drawDetachedLayer,0); return d;}catch(e){msg('2D k-path generation failed: '+e.message);return null;}}
-    function getData(){const S=state(); return S&&S.twoDKPathData?S.twoDKPathData:generate();}
-    function buildBZ(){const c=core(), S=state(); if(!c||!S)return null; const d=getData(); if(!d)return null; try{const bz=c.buildBZ2DFromKPathData(d,{neighborRange:2}); S.twoDBZData=bz; const p=$('twoDKPathPreview'); if(p)p.textContent=preview(d); const s=$('twoDBZStatus'); if(s)s.textContent='2D BZ generated: '+bz.vertices.length+' vertices, area='+num(bz.area)+' Å^-2.'; msg('2D Brillouin zone generated.'); setTimeout(drawDetachedLayer,0); return bz;}catch(e){msg('2D BZ generation failed: '+e.message);return null;}}
+    function prepare2D(){const c=core(),S=state();if(!c||!S||!S.cell)throw Error('2D core or state unavailable');return c.enrichTwoDKPathFromSCell(S.cell,opts());}
+    function commit2D(d){const S=state();S.twoDKPathData=d;S.twoDBZData=d.bz_2d||null;window.PQCA?.ReciprocalState?.mark2D?.();const p=$('twoDKPathPreview');if(p)p.textContent=preview(d);const st=$('twoDDetectedStatus');if(st)st.textContent='Detected lattice: '+d.bravais_lattice_detected+' / used: '+d.bravais_lattice+' / plane: '+d.plane_axes;const b=$('twoDBZStatus');if(b&&d.bz_2d)b.textContent='2D BZ generated: '+d.bz_2d.vertices.length+' vertices, area='+num(d.bz_2d.area)+' Å^-2.';return d;}
+    function generate(){try{const d=commit2D(prepare2D());msg('2D explicit k-path generated: '+d.explicit.kpoints_rel.length+' k-points.');drawDetachedLayer();return d;}catch(e){msg('2D k-path generation failed: '+e.message);return null;}}
+    function getData(){const S=state(); return S?.twoDKPathData||null;}
+    function buildBZ(){const c=core(), S=state(); if(!c||!S)return null; const d=getData()||generate(); if(!d)return null; try{const bz=c.buildBZ2DFromKPathData(d,{neighborRange:2}); S.twoDBZData=bz; const p=$('twoDKPathPreview'); if(p)p.textContent=preview(d); const s=$('twoDBZStatus'); if(s)s.textContent='2D BZ generated: '+bz.vertices.length+' vertices, area='+num(bz.area)+' Å^-2.'; msg('2D Brillouin zone generated.'); drawDetachedLayer(); return bz;}catch(e){msg('2D BZ generation failed: '+e.message);return null;}}
     let glState=null;
     function ensureGL(){return null;}
     function clearWebGL(){const canvas=$('twoDBZWebGLOverlay'); if(canvas){const gl=canvas.getContext('webgl2')||canvas.getContext('webgl'); if(gl){gl.viewport(0,0,canvas.width,canvas.height); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);} canvas.remove();} glState=null;}
     function drawArray(gs,mode,arr,color,pointSize){const gl=gs.gl; gl.useProgram(gs.program); gl.bindBuffer(gl.ARRAY_BUFFER,gs.buf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr.flat()),gl.STREAM_DRAW); gl.enableVertexAttribArray(gs.aPos); gl.vertexAttribPointer(gs.aPos,2,gl.FLOAT,false,0,0); gl.uniform4fv(gs.uColor,color); gl.uniform1f(gs.uPointSize,pointSize||6); gl.drawArrays(mode,0,arr.length);}
     function toClipPayload(payload){const all=[...payload.bz_vertices_2d,...payload.kpath_segments_2d,...payload.high_symmetry_points_2d.map(p=>p.position)]; const fixedMax=Number(payload.fit_max||0); const max=fixedMax>0?fixedMax:all.reduce((m,p)=>Math.max(m,Math.abs(p[0]),Math.abs(p[1])),1); const s=0.86/Math.max(max,1e-12); const cv=p=>[p[0]*s,p[1]*s]; return {bz:payload.bz_vertices_2d.map(cv), path:payload.kpath_segments_2d.map(cv), points:payload.high_symmetry_points_2d.map(p=>({label:p.label,position:cv(p.position)}))};}
     function drawWebGL(){clearWebGL(); clearReciprocalLabels(); return drawDetachedLayer();}
-    function expJson(){const d=getData(); if(d)dl('twoD_kpath_full.json',JSON.stringify(d,null,2),'application/json');} function expMd(){const c=core(), d=getData(); if(c&&d)dl('twoD_kpath.md',c.exportTwoDKPathMarkdown(d,{labelMode:'greek'}),'text/markdown');} function expCsv(){const c=core(), d=getData(); if(c&&d)dl('twoD_kpoints_explicit.csv',c.exportExplicitKPointsCSV(d),'text/csv');} function expVasp(){const c=core(), d=getData(); if(c&&d)dl('KPOINTS',c.exportVaspKpointsLineMode(d,{pointsPerSegment:Number(($('twoDPointsPerSegment')||{}).value||40)}),'text/plain');} function expQE(){const c=core(), d=getData(); if(c&&d)dl('bands_kpoints.in',c.exportQEKPointsCrystalB(d,{pointsPerSegment:Number(($('twoDPointsPerSegment')||{}).value||40)}),'text/plain');} function expBZ(){const c=core(), S=state(); if(c&&S){const bz=S.twoDBZData||buildBZ(); if(bz)dl('twoD_bz.json',c.exportBZ2DJSON(bz),'application/json');}}
+    function expJson(){const d=getData(); if(d)dl('twoD_kpath_full.json',JSON.stringify(d,null,2),'application/json');} function expMd(){const c=core(), d=getData(); if(c&&d)dl('twoD_kpath.md',c.exportTwoDKPathMarkdown(d,{labelMode:'greek'}),'text/markdown');} function expCsv(){const c=core(), d=getData(); if(c&&d)dl('twoD_kpoints_explicit.csv',c.exportExplicitKPointsCSV(d),'text/csv');} function expVasp(){const c=core(), d=getData(); if(c&&d)dl('KPOINTS',c.exportVaspKpointsLineMode(d,{pointsPerSegment:Number(($('twoDPointsPerSegment')||{}).value||40)}),'text/plain');} function expQE(){const c=core(), d=getData(); if(c&&d)dl('bands_kpoints.in',c.exportQEKPointsCrystalB(d,{pointsPerSegment:Number(($('twoDPointsPerSegment')||{}).value||40)}),'text/plain');} function expBZ(){const c=core(), S=state(); if(c&&S){const bz=S.twoDBZData; if(bz)dl('twoD_bz.json',c.exportBZ2DJSON(bz),'application/json');}}
     function pngScale(){const e=$('pngScale'); const v=Math.max(1,Math.min(12,Number((e||{}).value||1))); return Number.isFinite(v)?v:1;}
     function exportDetachedBZPNG(){const use=$('twoDUseDetachedLayer'); if(use&&!use.checked)use.checked=true; drawDetachedLayer(); window.requestAnimationFrame(function(){const panel=$('twoDDetachedBZPanel'); if(!panel||panel.style.display==='none'){msg('BZ PNG export failed: detached BZ layer is not available.');return;} const canvas=panel.querySelector('#twoDDetachedBZCanvas'); const labels=panel.querySelector('#twoDDetachedBZLabels'); if(!canvas){msg('BZ PNG export failed: BZ canvas is not available.');return;} const rect=canvas.getBoundingClientRect(); const scale=pngScale(); const out=document.createElement('canvas'); out.width=Math.max(1,Math.round(rect.width*scale)); out.height=Math.max(1,Math.round(rect.height*scale)); const ctx=out.getContext('2d'); ctx.save(); ctx.scale(scale,scale); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,rect.width,rect.height); try{ctx.drawImage(canvas,0,0,rect.width,rect.height);}catch(e){msg('BZ PNG export failed: could not capture WebGL canvas.'); ctx.restore(); return;} if(labels){Array.from(labels.children).forEach(function(el){const er=el.getBoundingClientRect(); const cs=window.getComputedStyle(el); const x=er.left-rect.left; const y=er.top-rect.top; ctx.font=[cs.fontStyle,cs.fontWeight,cs.fontSize,cs.fontFamily].filter(Boolean).join(' '); ctx.fillStyle=cs.color||'#000000'; ctx.textBaseline='top'; ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,0.95)'; ctx.strokeText(el.textContent,x,y); ctx.fillText(el.textContent,x,y);});} ctx.restore(); out.toBlob(function(blob){if(!blob){msg('BZ PNG export failed: PNG blob could not be created.');return;} const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='twoD_bz_scale'+scale+'.png'; document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},300); msg('BZ PNG exported at scale '+scale+' ('+out.width+' x '+out.height+' px).');},'image/png');});}
-    function mesh(){const c=core(), S=state(); if(!c||!S)return null; const m=c.generateUniformMesh([Number(($('twoDMeshN1')||{}).value||1),Number(($('twoDMeshN2')||{}).value||1),Number(($('twoDMeshN3')||{}).value||1)],{centering:(($('twoDMeshCentering')||{}).value||'gamma')}); S.twoDUniformMesh=m; const s=$('twoDMeshStatus'); if(s)s.textContent='Mesh generated: '+m.dimensions.join(' x ')+', '+m.points.length+' points.'; msg('Uniform k-mesh generated.'); return m;} function expMesh(){const c=core(), S=state(); if(c&&S){const m=S.twoDUniformMesh||mesh(); if(m)dl('twoD_kmesh.csv',c.exportUniformMeshCSV(m),'text/csv');}}
+    function mesh(){const c=core(), S=state(); if(!c||!S)return null; const m=c.generateUniformMesh([Number(($('twoDMeshN1')||{}).value||1),Number(($('twoDMeshN2')||{}).value||1),Number(($('twoDMeshN3')||{}).value||1)],{centering:(($('twoDMeshCentering')||{}).value||'gamma')}); S.twoDUniformMesh=m;window.PQCA?.ReciprocalState?.markMesh?.(); const s=$('twoDMeshStatus'); if(s)s.textContent='Mesh generated: '+m.dimensions.join(' x ')+', '+m.points.length+' points.'; msg('Uniform k-mesh generated.'); return m;} function expMesh(){const c=core(), S=state(); if(c&&S){const m=S.twoDUniformMesh||mesh(); if(m)dl('twoD_kmesh.csv',c.exportUniformMeshCSV(m),'text/csv');}}
     
     let legacyGLState = null;
     function cellCenter(S){
@@ -1922,7 +1925,7 @@
     }
     function bind(){ensurePanel(); makeReciprocalPanelCollapsible(); clearWebGL(); clearReciprocalLabels(); [['twoDAnalyzeBtn',analyze],['twoDGenerateBtn',generate],['twoDBuildBZBtn',buildBZ],['twoDDrawWebGLBtn',drawDetachedLayer],['twoDClearWebGLBtn',clearAllBZLayers],['twoDResetDetachedLayerBtn',resetDetachedLayer],['twoDExportJsonBtn',expJson],['twoDExportMarkdownBtn',expMd],['twoDExportExplicitCsvBtn',expCsv],['twoDExportVaspBtn',expVasp],['twoDExportQeBtn',expQE],['twoDExportBZJsonBtn',expBZ],['twoDExportBZPngBtn',exportDetachedBZPNG],['twoDGenerateMeshBtn',mesh],['twoDExportMeshCsvBtn',expMesh],['twoDShowBZWebGL',drawDetachedLayer],['twoDShowKPathWebGL',drawDetachedLayer],['twoDShowKPointWebGL',drawDetachedLayer],['twoDBZOpacity',drawDetachedLayer],['twoDShowKLabels',drawDetachedLayer],['twoDKLabelSize',drawDetachedLayer],['twoDSyncRotation',drawDetachedLayer],['twoDBZDragRotateStructure',drawDetachedLayer],['twoDDepthCue',drawDetachedLayer],['twoDShowAxes',drawDetachedLayer],['twoDDetachedZoom',drawDetachedLayer],['twoDResetZoomBtn',function(){setDetachedZoom(1.0);}],['twoDResetLabelPositionsBtn',resetLabelPositions],['twoDUseDetachedLayer',function(){if(($('twoDUseDetachedLayer')||{}).checked)drawDetachedLayer(); else clearDetachedLayer({hide:true});}]].forEach(p=>{const e=$(p[0]); if(e&&!e.dataset.twoDKPathBound){e.addEventListener('click',p[1]); e.addEventListener('change',p[1]); e.dataset.twoDKPathBound='1';}}); window.addEventListener('resize',()=>{const S=state(); if(S&&S.twoDKPathData&&S.twoDKPathData.bz_2d)drawDetachedLayer();}); msg('2D k-path/BZ plugin loaded in detached depth/axes/zoom/label-edit mode.');}
     function install(){if(!core())console.warn('PQCA.ReciprocalCore is not available.'); if(!bridge())console.warn('PQCA.LegacyBridge is not available.'); bind();}
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install); else install(); window.PQCA=window.PQCA||{}; window.PQCA.ReciprocalIntegrationPlugin={version:PLUGIN_VERSION,install,analyzeOnly:analyze,generatePath:generate,buildBZ:buildBZ,drawWebGL:drawWebGL,drawLegacyWebGL:drawLegacyWebGL,drawDetachedLayer:drawDetachedLayer,resetDetachedLayer:resetDetachedLayer,clearDetachedLayer:clearDetachedLayer,resetLabelPositions:resetLabelPositions,setDetachedZoom:setDetachedZoom,exportDetachedBZPNG:exportDetachedBZPNG,rotateStructureFromBZDrag:rotateStructureFromBZDrag,generateMesh:mesh};
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install); else install(); window.PQCA=window.PQCA||{}; window.PQCA.ReciprocalIntegrationPlugin={version:PLUGIN_VERSION,install,analyzeOnly:analyze,generatePath:generate,prepare2D,commit2D,buildBZ:buildBZ,clearAllBZLayers,exportData:kind=>({json:expJson,md:expMd,csv:expCsv,vasp:expVasp,qe:expQE,bzjson:expBZ,meshcsv:expMesh}[kind]?.()),drawWebGL:drawWebGL,drawLegacyWebGL:drawLegacyWebGL,drawDetachedLayer:drawDetachedLayer,resetDetachedLayer:resetDetachedLayer,clearDetachedLayer:clearDetachedLayer,resetLabelPositions:resetLabelPositions,setDetachedZoom:setDetachedZoom,exportDetachedBZPNG:exportDetachedBZPNG,rotateStructureFromBZDrag:rotateStructureFromBZDrag,generateMesh:mesh};
     }());
   }
 
@@ -1980,7 +1983,7 @@ function solve3(n1,o1,n2,o2,n3,o3){const c23=cross(n2,n3),c31=cross(n3,n1),c12=c
 function pushUnique(vs,p,tol){for(let i=0;i<vs.length;i++)if(norm(sub(vs[i],p))<=tol)return i;vs.push(p);return vs.length-1;}
 function faceBasis(n){const w=unit(n),seed=Math.abs(w[0])<.8?[1,0,0]:[0,1,0],u=unit(cross(w,seed)),v=cross(w,u);return{u,v,w};}
 function buildBZ3D(rv,opts){opts=opts||{};if(!Array.isArray(rv)||rv.length!==3)throw new Error('reciprocal_primitive_lattice must be a 3x3 array.');rv=rv.map(v=>[Number(v[0])||0,Number(v[1])||0,Number(v[2])||0]);const range=Math.max(1,Math.floor(Number(opts.neighborRange||2))),planes=[];for(let h=-range;h<=range;h++)for(let k=-range;k<=range;k++)for(let l=-range;l<=range;l++){if(!h&&!k&&!l)continue;const g=add(add(scale(rv[0],h),scale(rv[1],k)),scale(rv[2],l)),len=norm(g);if(len>EPS)planes.push({h,k,l,n:g,off:.5*dot(g,g),len});}planes.sort((a,b)=>a.len-b.len);const maxLen=planes.length?planes[planes.length-1].len:1,halfTol=Math.max(1e-8,1e-8*maxLen*maxLen),vertexTol=Math.max(1e-7,1e-7*maxLen),faceTol=Math.max(5e-7,5e-7*maxLen*maxLen),vertices=[];for(let i=0;i<planes.length-2;i++)for(let j=i+1;j<planes.length-1;j++)for(let k=j+1;k<planes.length;k++){const p=solve3(planes[i].n,planes[i].off,planes[j].n,planes[j].off,planes[k].n,planes[k].off);if(!p||!p.every(Number.isFinite))continue;let inside=true;for(let m=0;m<planes.length;m++){if(dot(p,planes[m].n)-planes[m].off>halfTol){inside=false;break;}}if(inside)pushUnique(vertices,p,vertexTol);}if(vertices.length<4)throw new Error('3D BZ construction failed: too few vertices. Try neighborRange=3.');const faces=[],keys=new Set();planes.forEach(pl=>{const ids=[];vertices.forEach((v,i)=>{if(Math.abs(dot(v,pl.n)-pl.off)<=faceTol)ids.push(i);});if(ids.length<3)return;const c=ids.reduce((a,i)=>add(a,vertices[i]),[0,0,0]).map(x=>x/ids.length),b=faceBasis(pl.n);ids.sort((ia,ib)=>{const a=sub(vertices[ia],c),d=sub(vertices[ib],c);return Math.atan2(dot(a,b.v),dot(a,b.u))-Math.atan2(dot(d,b.v),dot(d,b.u));});const clean=[];ids.forEach(i=>{if(clean.indexOf(i)<0)clean.push(i);});const key=clean.slice().sort((a,d)=>a-d).join(',');if(clean.length>=3&&!keys.has(key)){keys.add(key);faces.push(clean);}});const edges=[],es=new Set();faces.forEach(f=>{for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],key=a<b?a+':'+b:b+':'+a;if(!es.has(key)){es.add(key);edges.push([a,b]);}}});return{dimensionality:'3D',algorithm:'wigner-seitz-bisector-intersections',reciprocal_vectors:rv,vertices,faces,edges,neighbor_range:range,warnings:range<3?['If a highly skewed BZ looks incomplete, rebuild with neighborRange=3.']:[]};}
-function currentKPath(){const S=state(),C=pqca();return C.lastKPathState||(S&&S.threeDBZKPathState)||null;}
+function currentKPath(){const S=state(),C=pqca();return S?.threeDBZKPathState||(C.lastKPathState?.dimensionality==='3D'?C.lastKPathState:null);}
 function kpayload(kp,bz){const rv=kp.reciprocal_primitive_lattice||kp.reciprocalPrimitiveLattice||bz.reciprocal_vectors,points=[],segs=[];Object.keys(kp.point_coords||{}).forEach(l=>points.push({label:l,position:fracToCart(kp.point_coords[l],rv)}));(kp.path||[]).forEach(s=>{const a=kp.point_coords&&kp.point_coords[s[0]],b=kp.point_coords&&kp.point_coords[s[1]];if(a&&b)segs.push([fracToCart(a,rv),fracToCart(b,rv),s[0],s[1]]);});return{points,segments:segs};}
 async function generate3DBZ(){const C=pqca();let kp=currentKPath();if((!kp||String(kp.dimensionality).toUpperCase()!=='3D')&&C.SeekPathKPathUI&&typeof C.SeekPathKPathUI.generate==='function')kp=await C.SeekPathKPathUI.generate();if(!kp)throw new Error('Generate a 3D k-path first.');if(String(kp.dimensionality||'').toUpperCase()!=='3D')throw new Error('The current k-path is not 3D. Set dimension to 3D and generate again.');const rv=kp.reciprocal_primitive_lattice||kp.reciprocalPrimitiveLattice;if(!rv)throw new Error('The k-path state does not contain reciprocal_primitive_lattice.');const range=Math.max(1,Math.round(Number(($('threeDBZNeighborRange')||{}).value||2))),bz=buildBZ3D(rv,{neighborRange:range});kp.bz_3d=bz;const S=state();if(S){S.threeDBZData=bz;S.threeDBZKPathState=kp;}C.lastKPathState=kp;return{kp,bz};}
 function ensurePanel(){if($('threeDBZPanel'))return;const html=`<div class="grp tone6" id="threeDBZPanel"><h4>3D detached BZ layer</h4><div class="grid"><details class="foldTab" open><summary>3D Brillouin-zone detached view</summary><div class="foldTabBody"><button id="threeDBZGenerateBtn" type="button">Generate 3D k-path + BZ</button><button id="threeDBZDrawBtn" type="button">Draw/update 3D BZ layer</button><button id="threeDBZClearBtn" type="button">Clear 3D BZ layer</button><button id="threeDBZResetBtn" type="button">Reset layer</button><button id="threeDBZExportJsonBtn" type="button">Export BZ JSON</button><button id="threeDBZExportPngBtn" type="button">Export BZ PNG</button><label><input id="threeDBZUseDetachedLayer" type="checkbox" checked> show detached 3D BZ layer</label><label><input id="threeDBZSyncRotation" type="checkbox" checked> sync with structure rotation</label><label><input id="threeDBZDragRotateStructure" type="checkbox" checked> BZ drag rotates structure</label><label><input id="threeDBZDepthCue" type="checkbox" checked> depth cue</label><label><input id="threeDBZShowAxes" type="checkbox" checked> reciprocal axes</label><label><input id="threeDBZShowFaces" type="checkbox" checked> BZ faces</label><label><input id="threeDBZShowEdges" type="checkbox" checked> BZ edges</label><label><input id="threeDBZShowKPath" type="checkbox" checked> k-path</label><label><input id="threeDBZShowPoints" type="checkbox" checked> high-symmetry points</label><label><input id="threeDBZShowLabels" type="checkbox" checked> labels</label><label>neighbors <input class="miniNum" id="threeDBZNeighborRange" min="1" max="4" step="1" type="number" value="2"></label><label>BZ opacity <input class="miniNum" id="threeDBZOpacity" min="0" max="1" step="0.05" type="number" value="0.16"></label><label>zoom <input class="miniNum" id="threeDBZZoom" min="0.2" max="10" step="0.05" type="number" value="1.0"></label><label>label size <input class="miniNum" id="threeDBZLabelSize" min="8" max="48" step="1" type="number" value="15"></label><button id="threeDBZResetLabelsBtn" type="button">Reset label positions</button><span class="small">The detached layer follows the structure camera without refitting its scale during rotation. Labels can be dragged.</span><span class="status" id="threeDBZStatus">3D detached BZ layer is ready.</span></div></details></div></div>`;const anchor=$('pqseekpathPanel')||$('twoDKPathPanel')||$('spglibAnalyzerPanel')||document.querySelector('#controlPanel .grp:last-of-type')||$('controlPanel');if(anchor&&anchor.insertAdjacentHTML)anchor.insertAdjacentHTML('afterend',html);}
@@ -1999,7 +2002,7 @@ function updateLabels(payload,proj,w,h,minZ,maxZ){const layer=$('threeDDetachedB
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},250);}function expJSON(){const kp=currentKPath(),S=state(),bz=(kp&&kp.bz_3d)||(S&&S.threeDBZData);if(!bz){msg('No 3D BZ to export.');return;}download('bz3d.json',JSON.stringify({bz_3d:bz,kpath:kp||null},null,2),'application/json');}
 function expPNG(){drawLayer();root.requestAnimationFrame(()=>{const c=$('threeDDetachedBZCanvas');if(!c){msg('No 3D BZ canvas to export.');return;}const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='bz3d_detached.png';document.body.appendChild(a);a.click();a.remove();});}
 let pending=false,lastKey='';function schedule(){if(pending)return;pending=true;root.requestAnimationFrame(()=>{pending=false;drawLayer();});}function syncLoop(){const use=$('threeDBZUseDetachedLayer'),sync=$('threeDBZSyncRotation');if(use&&use.checked&&sync&&sync.checked){const S=state(),q=S&&S.camera&&Array.isArray(S.camera.quat)?S.camera.quat:null,key=q?q.map(x=>Number(x).toFixed(7)).join(','):'';if(key!==lastKey){lastKey=key;schedule();}}root.requestAnimationFrame(syncLoop);}async function generateDraw(){try{msg('Generating 3D BZ...');await generate3DBZ();drawLayer();msg('3D BZ detached layer updated.');}catch(e){console.error(e);msg('3D BZ generation failed: '+(e&&e.message?e.message:e));}}
-function bindUI(){const bind=(id,ev,fn)=>{const el=$(id);if(el)el.addEventListener(ev,fn);};bind('threeDBZGenerateBtn','click',generateDraw);bind('threeDBZDrawBtn','click',()=>{const kp=currentKPath();if(!kp||!kp.bz_3d)generateDraw();else drawLayer();});bind('threeDBZClearBtn','click',()=>{clearLayer(true);msg('3D BZ layer cleared.');});bind('threeDBZResetBtn','click',resetLayer);bind('threeDBZExportJsonBtn','click',expJSON);bind('threeDBZExportPngBtn','click',expPNG);bind('threeDBZResetLabelsBtn','click',resetLabels);['threeDBZUseDetachedLayer','threeDBZSyncRotation','threeDBZDepthCue','threeDBZShowAxes','threeDBZShowFaces','threeDBZShowEdges','threeDBZShowKPath','threeDBZShowPoints','threeDBZShowLabels','threeDBZOpacity','threeDBZZoom','threeDBZLabelSize'].forEach(id=>{bind(id,'input',drawLayer);bind(id,'change',drawLayer);});bind('threeDBZNeighborRange','change',generateDraw);}function install(){if(pqca().BZ3DDetachedLayer&&pqca().BZ3DDetachedLayer.__installed)return;ensurePanel();bindUI();syncLoop();pqca().BZ3DDetachedLayer={version:VERSION,__installed:true,buildBZ3D,generate3DBZ,drawLayer,clearLayer,resetLayer};}
+function bindUI(){const bind=(id,ev,fn)=>{const el=$(id);if(el)el.addEventListener(ev,fn);};bind('threeDBZGenerateBtn','click',generateDraw);bind('threeDBZDrawBtn','click',()=>{const kp=currentKPath();if(!kp||!kp.bz_3d)generateDraw();else drawLayer();});bind('threeDBZClearBtn','click',()=>{clearLayer(true);msg('3D BZ layer cleared.');});bind('threeDBZResetBtn','click',resetLayer);bind('threeDBZExportJsonBtn','click',expJSON);bind('threeDBZExportPngBtn','click',expPNG);bind('threeDBZResetLabelsBtn','click',resetLabels);['threeDBZUseDetachedLayer','threeDBZSyncRotation','threeDBZDepthCue','threeDBZShowAxes','threeDBZShowFaces','threeDBZShowEdges','threeDBZShowKPath','threeDBZShowPoints','threeDBZShowLabels','threeDBZOpacity','threeDBZZoom','threeDBZLabelSize'].forEach(id=>{bind(id,'input',drawLayer);bind(id,'change',drawLayer);});bind('threeDBZNeighborRange','change',()=>{pqca().ReciprocalState?.invalidate?.();const kp=currentKPath();if(kp?.dimensionality==='3D'){try{const bz=buildBZ3D(kp.reciprocal_primitive_lattice||kp.reciprocalPrimitiveLattice,{neighborRange:Number($('threeDBZNeighborRange').value)});kp.bz_3d=bz;state().threeDBZData=bz;state().threeDBZKPathState=kp;pqca().ReciprocalState?.mark3D?.();drawLayer();}catch(e){msg(e.message);}}});}function install(){if(pqca().BZ3DDetachedLayer&&pqca().BZ3DDetachedLayer.__installed)return;ensurePanel();bindUI();syncLoop();pqca().BZ3DDetachedLayer={version:VERSION,__installed:true,buildBZ3D,generate3DBZ,drawLayer,clearLayer,resetLayer,resetLabels};}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -2037,9 +2040,13 @@ function syncFromDOM(){const s=state(); s.options={seekpath:{dimension:val('pqse
 function currentKPath(){const C=root.PQCA||{},s=state(); return s.lastKPathState||C.lastKPathState||(C.SeekPathKPathUI&&C.SeekPathKPathUI.state&&C.SeekPathKPathUI.state.last)||null;}
 function updateStatus(){const s=syncFromDOM(),kp=currentKPath(),dim=kp?String(kp.dimensionality||'unknown'):'none',el=$('reciprocalUnifiedStatus'); if(el)el.textContent=['ReciprocalState: ready','active dimension: '+(s.activeDimension||'auto'),'last k-path: '+dim,'BZ layer: '+(s.lastLayerUpdate||'not updated yet'),'Export / Report is synchronized with PQCA.ReciprocalState.lastKPathState.','2D BZ visible: '+(s.bz2dVisible?'yes':'no'),'3D BZ visible: '+(s.bz3dVisible?'yes':'no')].join('\n');}
 function previewExport(kind){kind=kind||val('reciprocalExportKind','md'); const kp=currentKPath(); const out=$('reciprocalUnifiedOutput')||$('pqseekpathOutput'); if(!kp||!out||!root.PQSeekPathJS)return; try{const n=Math.max(2,Math.round(Number(val('reciprocalExportLinePoints',val('pqseekpathLinePoints',20)))||20)); let txt=''; if(kind==='json')txt=root.PQSeekPathJS.exportKPathJSON(kp); else if(kind==='csv')txt=root.PQSeekPathJS.exportKPathCSV(kp); else if(kind==='vasp')txt=root.PQSeekPathJS.exportVaspKpoints(kp,n); else if(kind==='qe')txt=root.PQSeekPathJS.exportQEKpoints(kp,n); else if(kind==='openmx')txt=root.PQSeekPathJS.exportOpenMXKpath(kp,n); else txt=root.PQSeekPathJS.exportKPathMarkdown(kp); out.value=txt;}catch(e){console.warn(e);}}
-function showBZLayerForKPath(kp){if(!kp)return; const dim=String(kp.dimensionality||'').toUpperCase(); const s=state(); if(dim==='2D'){setChecked('twoDUseDetachedLayer',true); setChecked('twoDShowBZWebGL',true); setChecked('twoDShowKPathWebGL',true); setChecked('twoDShowKPointWebGL',true); setChecked('twoDShowKLabels',true); setOpen('reciprocalBZ2DTab',true); setOpen('reciprocalBZ3DTab',false); root.setTimeout(()=>{click('twoDGenerateBtn'); root.setTimeout(()=>{click('twoDBuildBZBtn'); root.setTimeout(()=>{click('twoDDrawWebGLBtn'); s.lastLayerUpdate='2D BZ layer requested'; updateStatus();},180);},180);},60);}
-else if(dim==='3D'){setChecked('threeDBZUseDetachedLayer',true); setChecked('threeDBZShowFaces',true); setChecked('threeDBZShowEdges',true); setChecked('threeDBZShowAxes',true); setChecked('threeDBZShowKPath',true); setChecked('threeDBZShowPoints',true); setChecked('threeDBZShowLabels',true); setOpen('reciprocalBZ3DTab',true); setOpen('reciprocalBZ2DTab',false); root.setTimeout(()=>{click('threeDBZGenerateBtn')||click('threeDBZDrawBtn'); s.lastLayerUpdate='3D BZ layer requested'; updateStatus();},80);} }
-function setKPathState(kp,source){const s=syncFromDOM(); if(!kp)return s; s.lastKPathState=kp; s.lastGeneratedAt=new Date().toISOString(); s.lastSource=source||'unknown'; const dim=String(kp.dimensionality||s.activeDimension||'').toUpperCase(); if(dim==='2D'){s.activeDimension='2D';setOpen('reciprocalBZ2DTab',true);setOpen('reciprocalBZ3DTab',false);} else if(dim==='3D'){s.activeDimension='3D';setOpen('reciprocalBZ3DTab',true);setOpen('reciprocalBZ2DTab',false);} setOpen('reciprocalKPathTab',true); const C=root.PQCA||{}; C.lastKPathState=kp; if(C.SeekPathKPathUI&&C.SeekPathKPathUI.state)C.SeekPathKPathUI.state.last=kp; previewExport(); showBZLayerForKPath(kp); updateStatus(); return s;}
+function showBZLayerForKPath(kp){
+  if(!kp||kp!==currentKPath())return;
+  const dim=String(kp.dimensionality).toUpperCase();
+  if(dim==='3D'&&kp.bz_3d){$('threeDBZUseDetachedLayer').checked=true;root.PQCA.BZ3DDetachedLayer.drawLayer();}
+  else if(dim==='2D'&&root.PQCA.LegacyBridge.getState().twoDKPathData){$('twoDUseDetachedLayer').checked=true;root.PQCA.ReciprocalIntegrationPlugin.drawDetachedLayer();}
+}
+function setKPathState(kp,source,show=true){const s=syncFromDOM(); if(!kp)return s; s.lastKPathState=kp; s.lastGeneratedAt=new Date().toISOString(); s.lastSource=source||'unknown'; const dim=String(kp.dimensionality||s.activeDimension||'').toUpperCase(); if(dim==='2D'){s.activeDimension='2D';setOpen('reciprocalBZ2DTab',true);setOpen('reciprocalBZ3DTab',false);} else if(dim==='3D'){s.activeDimension='3D';setOpen('reciprocalBZ3DTab',true);setOpen('reciprocalBZ2DTab',false);} setOpen('reciprocalKPathTab',true); const C=root.PQCA||{}; C.lastKPathState=kp; if(C.SeekPathKPathUI&&C.SeekPathKPathUI.state)C.SeekPathKPathUI.state.last=kp; previewExport(); if(show)showBZLayerForKPath(kp); updateStatus(); return s;}
 function installBaseTabs(){const p=ensurePanel(); if(!p)return false; const g=$('reciprocalUnifiedGrid'); if(!g)return false; const tabs=[detail('reciprocalUsageTab','Usage',false),detail('reciprocalSetupTab','Setup',true),detail('reciprocalKPathTab','k-path',true),detail('reciprocalBZ2DTab','2D Brillouin zone',false),detail('reciprocalBZ3DTab','3D Brillouin zone',false),detail('reciprocalExportTab','Export / Report',false)]; tabs.forEach(d=>{if(d.parentNode!==g)g.appendChild(d);}); const adv=$('reciprocalAdvancedTab'); if(adv)adv.remove(); p.setAttribute('data-generation-mode','unified-first'); return true;}
 function adoptLegacyPanels(){moveIds(['pqseekpathVacuumAxis','pqseekpathSymprec','pqseekpathAngleTolerance','pqseekpathReferenceDistance','pqseekpathVacuumThreshold','pqseekpathThicknessRatio','pqseekpathLengthOutlierRatio','pqseekpathAmbiguousSpan','pqseekpathUseInputCell','pqseekpathWith2Pi'],tabBody('reciprocalSetupTab'));
 const sp=$('pqseekpathPanel'); if(sp){qa(':scope > .grid > details.foldTab, :scope details.foldTab',sp).forEach(d=>{if(d.__ruMoved)return; d.__ruMoved=true; const t=((q(':scope > summary',d)||q('summary',d)||{}).textContent||'').trim(); bodyOf(/export/i.test(t)?$('reciprocalExportTab'):$('reciprocalKPathTab')).appendChild(d);}); sp.style.display='none'; sp.setAttribute('data-superseded-by','reciprocalUnifiedPanel');}
@@ -2064,12 +2071,12 @@ if(!$('reciprocal2DExportKind')){const lab=document.createElement('label'); lab.
 if(!$('reciprocal3DExportKind')){const lab=document.createElement('label'); lab.textContent='format '; lab.appendChild(select('reciprocal3DExportKind',[['json','k-path JSON'],['md','k-path Markdown'],['csv','explicit CSV'],['vasp','VASP KPOINTS'],['qe','QE K_POINTS'],['openmx','OpenMX Band.kpath'],['bzjson','BZ JSON'],['meshcsv','BZ mesh CSV']])); specific3.appendChild(lab); specific3.appendChild(button('reciprocal3DExportSelectedBtn','Export selected 3D',()=>export3DSpecific(val('reciprocal3DExportKind','json'))));} else {moveIds(['reciprocal3DExportKind','reciprocal3DExportSelectedBtn'],specific3);}
 if(!$('reciprocalPngTarget')){let lab=document.createElement('label'); lab.textContent='target '; lab.appendChild(select('reciprocalPngTarget',[['auto','auto/current BZ'],['2d','2D BZ'],['3d','3D BZ']])); png.appendChild(lab); lab=document.createElement('label'); lab.textContent='PNG scale '; lab.appendChild(select('reciprocalPngScale',[['1','1'],['2','2'],['3','3'],['4','4'],['6','6']])); png.appendChild(lab); png.appendChild(button('reciprocalExportPngBtn','Export PNG',exportPng));} else {moveIds(['reciprocalPngTarget','reciprocalPngScale','reciprocalExportPngBtn'],png);}
 hideIds(['pqseekpathLinePoints','pqseekpathExportJsonBtn','pqseekpathExportCsvBtn','pqseekpathExportMdBtn','pqseekpathExportVaspBtn','pqseekpathExportQeBtn','twoDExportJsonBtn','twoDExportMarkdownBtn','twoDExportExplicitCsvBtn','twoDExportVaspBtn','twoDExportQeBtn','twoDExportBZJsonBtn','twoDExportMeshCsvBtn','twoDExportBZPngBtn','threeDBZExportJsonBtn','threeDBZExportPngBtn']); qa(':scope > details.foldTab',b).forEach(d=>{d.setAttribute('data-legacy-export-detail','true'); d.style.display='none';});}
-function exportCurrent(kind){const kp=currentKPath(); if(!kp){msg('Generate a k-path first.'); return;} if(!root.PQSeekPathJS){msg('PQSeekPathJS is not loaded.');return;} const n=Math.max(2,Math.round(Number(val('reciprocalExportLinePoints',val('pqseekpathLinePoints',20)))||20)); let fn='kpath.txt',mime='text/plain',txt=''; if(kind==='json'){fn='kpath.json';mime='application/json';txt=root.PQSeekPathJS.exportKPathJSON(kp);} else if(kind==='csv'){fn='kpoints.csv';mime='text/csv';txt=root.PQSeekPathJS.exportKPathCSV(kp);} else if(kind==='md'){fn='kpath.md';mime='text/markdown';txt=root.PQSeekPathJS.exportKPathMarkdown(kp);} else if(kind==='vasp'){fn='KPOINTS.vasp';txt=root.PQSeekPathJS.exportVaspKpoints(kp,n);} else if(kind==='qe'){fn='bands.in.qe_kpoints';txt=root.PQSeekPathJS.exportQEKpoints(kp,n);} else if(kind==='openmx'){fn='Band.kpath.openmx';txt=root.PQSeekPathJS.exportOpenMXKpath(kp,n);} const out=$('reciprocalUnifiedOutput')||$('pqseekpathOutput'); if(out)out.value=txt; state().lastExportKind=kind; download(fn,txt,mime); msg('Exported '+fn+' from PQCA.ReciprocalState.lastKPathState.');}
+function exportCurrent(kind,kp=currentKPath()){ if(!kp){msg('Generate a k-path first.'); return;} if(!root.PQSeekPathJS){msg('PQSeekPathJS is not loaded.');return;} const n=Math.max(2,Math.round(Number(val('reciprocalExportLinePoints',val('pqseekpathLinePoints',20)))||20)); let fn='kpath.txt',mime='text/plain',txt=''; if(kind==='json'){fn='kpath.json';mime='application/json';txt=root.PQSeekPathJS.exportKPathJSON(kp);} else if(kind==='csv'){fn='kpoints.csv';mime='text/csv';txt=root.PQSeekPathJS.exportKPathCSV(kp);} else if(kind==='md'){fn='kpath.md';mime='text/markdown';txt=root.PQSeekPathJS.exportKPathMarkdown(kp);} else if(kind==='vasp'){fn='KPOINTS.vasp';txt=root.PQSeekPathJS.exportVaspKpoints(kp,n);} else if(kind==='qe'){fn='bands.in.qe_kpoints';txt=root.PQSeekPathJS.exportQEKpoints(kp,n);} else if(kind==='openmx'){fn='Band.kpath.openmx';txt=root.PQSeekPathJS.exportOpenMXKpath(kp,n);} const out=$('reciprocalUnifiedOutput')||$('pqseekpathOutput'); if(out)out.value=txt; state().lastExportKind=kind; download(fn,txt,mime); msg('Exported '+fn+' from PQCA.ReciprocalState.lastKPathState.');}
 function export2DSpecific(kind){if(kind==='openmx')return exportCurrent('openmx'); const map={json:'twoDExportJsonBtn',md:'twoDExportMarkdownBtn',csv:'twoDExportExplicitCsvBtn',vasp:'twoDExportVaspBtn',qe:'twoDExportQeBtn',bzjson:'twoDExportBZJsonBtn',meshcsv:'twoDExportMeshCsvBtn'}; if(click(map[kind]))return; msg('2D export is not available yet. Generate the 2D k-path/BZ first.');}
-function bz3d(){const kp=currentKPath(); const S=(root.PQCA&&root.PQCA.LegacyBridge&&root.PQCA.LegacyBridge.getState)?root.PQCA.LegacyBridge.getState():null; return (kp&&kp.bz_3d)||(S&&S.threeDBZData)||null;}
+function bz3d(){const S=(root.PQCA&&root.PQCA.LegacyBridge&&root.PQCA.LegacyBridge.getState)?root.PQCA.LegacyBridge.getState():null; return S?.threeDBZData||null;}
 function csvEscape(x){const s=String(x??''); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function export3DMeshCSV(){const bz=bz3d(); if(!bz){msg('No 3D BZ data. Generate 3D BZ first.');return;} const rows=['type,index,x,y,z,indices']; (bz.vertices||[]).forEach((v,i)=>rows.push(['vertex',i,v[0],v[1],v[2],''].map(csvEscape).join(','))); (bz.edges||[]).forEach((e,i)=>rows.push(['edge',i,'','','',e.join(' ')].map(csvEscape).join(','))); (bz.faces||[]).forEach((f,i)=>rows.push(['face',i,'','','',f.join(' ')].map(csvEscape).join(','))); download('bz3d_mesh.csv',rows.join('\n')+'\n','text/csv'); msg('Exported bz3d_mesh.csv.');}
-function export3DSpecific(kind){const kp=currentKPath(); if(['json','md','csv','vasp','qe'].indexOf(kind)>=0){exportCurrent(kind);return;} if(kind==='bzjson'){const bz=bz3d(); if(!bz){msg('No 3D BZ data. Generate 3D BZ first.');return;} download('bz3d.json',JSON.stringify({bz_3d:bz,kpath:kp||null},null,2),'application/json'); msg('Exported bz3d.json.'); return;} if(kind==='meshcsv'){export3DMeshCSV(); return;}}
+function export3DSpecific(kind){const kp=root.PQCA.LegacyBridge.getState().threeDBZKPathState; if(['json','md','csv','vasp','qe'].indexOf(kind)>=0){exportCurrent(kind,kp);return;} if(kind==='bzjson'){const bz=bz3d(); if(!bz){msg('No 3D BZ data. Generate 3D BZ first.');return;} download('bz3d.json',JSON.stringify({bz_3d:bz,kpath:kp||null},null,2),'application/json'); msg('Exported bz3d.json.'); return;} if(kind==='meshcsv'){export3DMeshCSV(); return;}}
 function scaledCanvasDownload(canvas,name,scale){const w=canvas.width,h=canvas.height,tmp=document.createElement('canvas'); tmp.width=Math.max(1,Math.round(w*scale)); tmp.height=Math.max(1,Math.round(h*scale)); const ctx=tmp.getContext('2d'); ctx.imageSmoothingEnabled=true; ctx.drawImage(canvas,0,0,tmp.width,tmp.height); const a=document.createElement('a'); a.href=tmp.toDataURL('image/png'); a.download=name; document.body.appendChild(a); a.click(); a.remove();}
 function exportPng(){let target=val('reciprocalPngTarget','auto'); const scale=Math.max(1,Number(val('reciprocalPngScale',2))||2); if(target==='auto'){const kp=currentKPath(); const dim=kp?String(kp.dimensionality||'').toUpperCase():''; target=dim==='3D'?'3d':'2d';} const btn=target==='3d'?'threeDBZDrawBtn':'twoDDrawWebGLBtn'; click(btn); root.requestAnimationFrame(()=>{const c=$(target==='3d'?'threeDDetachedBZCanvas':'twoDDetachedBZCanvas')||$('plot'); if(!c){msg('No PNG canvas found. Draw the BZ first.'); return;} scaledCanvasDownload(c,target==='3d'?'bz3d.png':'bz2d.png',scale); msg('Exported '+(target==='3d'?'bz3d.png':'bz2d.png')+' at scale '+scale+'.');});}
 function svgPngIcon(){return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 16l3-3 2 2 2-3 3 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/></svg>';}
@@ -2078,10 +2085,143 @@ function enhanceLayerHeaders(){addHeaderPngControls('2d'); addHeaderPngControls(
 const HELP={pqseekpathDimension:'auto: structure and vacuum heuristics choose 2D/3D. Choose 2D for slabs and 3D for bulk crystals.',pqseekpathVacuumAxis:'For 2D slabs, this is the non-periodic direction. auto tries to infer it from the longest cell direction.',pqseekpathSymprec:'Distance tolerance in Å used by spglib symmetry detection. Smaller is stricter; 1e-5 is a typical starting value.',pqseekpathAngleTolerance:'Angle tolerance in degrees for symmetry detection. -1 means spglib automatic angle tolerance.',pqseekpathReferenceDistance:'Approximate spacing in Å⁻¹ for explicit interpolated k-points along path segments.',pqseekpathVacuumThreshold:'Cell length threshold in Å used to identify vacuum directions for low-dimensional systems.',pqseekpathThicknessRatio:'Heuristic slab compactness ratio. Smaller values require atoms to occupy a thinner fraction of the cell.',pqseekpathLengthOutlierRatio:'Heuristic for detecting an unusually long lattice vector as a vacuum direction.',pqseekpathAmbiguousSpan:'If wrapped atomic span is below this value, an axis may be considered compact/non-periodic.',pqseekpathUseInputCell:'For 3D, use the current input cell rather than a primitive/standardized cell when available.',pqseekpathWith2Pi:'Include the conventional 2π factor in reciprocal lattice vectors.'};
 function helpPopover(anchor,text){let p=$('reciprocalSetupHelpPopover'); if(!p){p=document.createElement('div');p.id='reciprocalSetupHelpPopover';p.className='helpPopover';p.innerHTML='<button class="helpClose" type="button">×</button><div class="helpText"></div>';document.body.appendChild(p); q('.helpClose',p).addEventListener('click',()=>p.style.display='none');} q('.helpText',p).textContent=text; const r=anchor.getBoundingClientRect(); p.style.display='block'; p.style.left=Math.min(root.innerWidth-420,Math.max(12,r.left))+'px'; p.style.top=Math.min(root.innerHeight-120,Math.max(12,r.bottom+6))+'px';}
 function addSetupHelp(){Object.keys(HELP).forEach(id=>{const el=$(id); if(!el)return; const label=el.closest&&el.closest('label'); if(!label||label.querySelector('.reciprocalSetupHelpBtn'))return; const b=document.createElement('button'); b.type='button'; b.className='helpBtn reciprocalSetupHelpBtn'; b.textContent='?'; b.title=HELP[id]; b.setAttribute('aria-label','Help: '+(label.textContent||id).trim()); b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();helpPopover(b,HELP[id]);}); label.appendChild(b);});}
-function wrap(){const C=root.PQCA||{},ui=C.SeekPathKPathUI; if(ui&&typeof ui.generate==='function'&&!ui.__reciprocalStateWrapped){const g=ui.generate; ui.generate=async function(){const kp=await g.apply(this,arguments); if(kp)setKPathState(kp,'PQCA.SeekPathKPathUI.generate'); return kp;}; ui.__reciprocalStateWrapped=true;} if(ui&&typeof ui.exportCurrent==='function'&&!ui.__reciprocalExportWrapped){const e=ui.exportCurrent; ui.exportCurrent=function(k){const kp=currentKPath(); if(kp){if(ui.state)ui.state.last=kp; C.lastKPathState=kp;} return e.apply(this,arguments);}; ui.__reciprocalExportWrapped=true;}}
-function bind(){['pqseekpathDimension','pqseekpathVacuumAxis','pqseekpathSymprec','pqseekpathAngleTolerance','pqseekpathReferenceDistance','pqseekpathVacuumThreshold','pqseekpathThicknessRatio','pqseekpathLengthOutlierRatio','pqseekpathAmbiguousSpan','pqseekpathUseInputCell','pqseekpathWith2Pi','twoDDiffLen','twoDDiffAngle','twoDPlaneAxes','twoDOverrideLattice','twoDReferenceDistance','twoDPointsPerSegment','twoDShowBZWebGL','twoDShowKPathWebGL','twoDShowKPointWebGL','twoDShowKLabels','twoDUseDetachedLayer','threeDBZNeighborRange','threeDBZUseDetachedLayer','threeDBZSyncRotation','threeDBZShowFaces','threeDBZShowEdges','threeDBZShowAxes','threeDBZShowKPath','threeDBZShowPoints','threeDBZShowLabels','threeDBZDepthCue','threeDBZOpacity','threeDBZZoom','threeDBZLabelSize','reciprocalExportKind'].forEach(id=>{const e=$(id); if(e&&!e.__rsBound){e.addEventListener('input',()=>{updateStatus(); if(id==='reciprocalExportKind')previewExport(val('reciprocalExportKind','md'));});e.addEventListener('change',()=>{updateStatus(); if(id==='reciprocalExportKind')previewExport(val('reciprocalExportKind','md'));});e.__rsBound=true;}}); const g=$('pqseekpathGenerateBtn'); if(g&&!g.__rsAuto){g.addEventListener('click',()=>setTimeout(()=>{const kp=(root.PQCA||{}).lastKPathState||currentKPath(); if(kp)setKPathState(kp,'pqseekpathGenerateBtn');},450));g.__rsAuto=true;} const t=$('twoDGenerateBtn'); if(t&&!t.__rsAuto){t.addEventListener('click',()=>setTimeout(()=>{state().last2DState=(root.PQCA||{}).lastTwoDKPathState||null;setOpen('reciprocalBZ2DTab',true);setOpen('reciprocalBZ3DTab',false);updateStatus();enhanceLayerHeaders();},300));t.__rsAuto=true;} const z=$('threeDBZGenerateBtn'); if(z&&!z.__rsAuto){z.addEventListener('click',()=>setTimeout(()=>{const C=root.PQCA||{};state().last3DBZState=C.lastKPathState&&C.lastKPathState.bz_3d?C.lastKPathState.bz_3d:null;setOpen('reciprocalBZ3DTab',true);setOpen('reciprocalBZ2DTab',false);updateStatus();enhanceLayerHeaders();},300));z.__rsAuto=true;}}
+const pathInputs=['pqseekpathDimension','pqseekpathVacuumAxis','pqseekpathSymprec','pqseekpathAngleTolerance','pqseekpathReferenceDistance','pqseekpathVacuumThreshold','pqseekpathThicknessRatio','pqseekpathLengthOutlierRatio','pqseekpathAmbiguousSpan','pqseekpathUseInputCell','pqseekpathWith2Pi'];
+const planeInputs=['twoDDiffLen','twoDDiffAngle','twoDPlaneAxes','twoDOverrideLattice','twoDReferenceDistance','twoDPointsPerSegment'];
+const meshInputs=['twoDMeshN1','twoDMeshN2','twoDMeshN3','twoDMeshCentering'];
+const geometryKey=()=>{const S=root.PQCA.LegacyBridge.getState();return JSON.stringify([S.cell,S.origin,S.atoms.map(a=>[a.symbol,a.position])]);};
+const inputsKey=ids=>JSON.stringify(ids.map(id=>val(id,null)));
+let pathSource=null,planeSource=null,meshSource=null,bzRangeSource=null,request=0;
+const pathKey=()=>geometryKey()+inputsKey(pathInputs.filter(id=>id!=='pqseekpathDimension'));
+const planeKey=()=>geometryKey()+inputsKey(planeInputs);
+const meshKey=()=>inputsKey(meshInputs);
+function mark2D(){planeSource=planeKey();}
+function markPath(){pathSource=pathKey();}
+function markMesh(){meshSource=meshKey();}
+function mark3D(){bzRangeSource=val('threeDBZNeighborRange',2);state().last3DBZState=root.PQCA.LegacyBridge.getState().threeDBZData;}
+function invalidate(){
+  const C=root.PQCA,S=C.LegacyBridge?.getState();if(!S)return;
+  let changed=false;
+  if(pathSource!==null&&pathSource!==pathKey()){
+    pathSource=null;bzRangeSource=null;S.twoDBZKPathState=null;C.lastKPathState=null;C.SeekPathKPathUI.state.last=null;state().lastKPathState=null;
+    S.threeDBZData=null;S.threeDBZKPathState=null;state().last3DBZState=null;
+    C.BZ3DDetachedLayer.clearLayer(true);
+    for(const id of ['pqseekpathOutput','reciprocalUnifiedOutput'])if($(id))$(id).value='';
+    for(const id of ['pqseekpathStatus','threeDBZStatus'])if($(id))$(id).textContent='Generate k-path again.';
+    changed=true;
+  }
+  if(bzRangeSource!==null&&bzRangeSource!==val('threeDBZNeighborRange',2)){
+    bzRangeSource=null;const kp=S.threeDBZKPathState;if(kp)delete kp.bz_3d;
+    S.threeDBZData=null;state().last3DBZState=null;
+    C.BZ3DDetachedLayer.clearLayer(true);if($('threeDBZStatus'))$('threeDBZStatus').textContent='Generate 3D BZ again.';changed=true;
+  }
+  if(planeSource!==null&&planeSource!==planeKey()){
+    planeSource=null;S.twoDBZKPathState=null;S.twoDKPathData=null;S.twoDBZData=null;S.twoDBravaisCell=null;S.twoDBravaisDetected=null;state().last2DState=null;
+    C.ReciprocalIntegrationPlugin.clearDetachedLayer({hide:true});
+    for(const id of ['twoDKPathPreview','twoDDetectedStatus','twoDBZStatus'])if($(id))$(id).textContent='Generate 2D k-path again.';
+    changed=true;
+  }
+  if(meshSource!==null&&meshSource!==meshKey()){meshSource=null;S.twoDUniformMesh=null;if($('twoDMeshStatus'))$('twoDMeshStatus').textContent='Generate mesh again.';changed=true;}
+  if(changed){state().lastLayerUpdate='Results invalidated';previewExport();updateStatus();}
+}
+function wrap(){const ui=root.PQCA.SeekPathKPathUI;if(ui&&!ui.__reciprocalStateWrapped){ui.generate=()=>mainGenerate(null);ui.__reciprocalStateWrapped=true;}}
+async function mainGenerate(dim){
+  const owner=root.pqcaValidatedOwner,revision=owner&&JSON.stringify(owner.readRevision());
+  const available=()=>!owner||(!owner.isBlocked()||(owner.cropActive()||owner.sourceActive())&&!owner.selectionBlocked()&&!owner.sourceBusy());
+  if(!available())return null;
+  try{return await panelGenerate(dim,()=>available()&&(!owner||revision===JSON.stringify(owner.readRevision())));}
+  catch(e){msg(e.message);return null;}
+}
+function bind(){
+  const buttons={pqseekpathGenerateBtn:'generate',reciprocalShow2DBZBtn:'generate2',reciprocalShow3DBZBtn:'generate3',twoDGenerateBtn:'generatePlane',threeDBZGenerateBtn:'generate3',twoDDrawWebGLBtn:'draw2',threeDBZDrawBtn:'draw3',twoDClearWebGLBtn:'clear2',threeDBZClearBtn:'clear3',twoDAnalyzeBtn:'analyze2',twoDBuildBZBtn:'build2',twoDResetDetachedLayerBtn:'reset2',twoDResetZoomBtn:'resetZoom2',twoDResetLabelPositionsBtn:'resetLabels2',twoDGenerateMeshBtn:'mesh2',threeDBZResetBtn:'reset3',threeDBZResetLabelsBtn:'resetLabels3',reciprocalExportSelectedBtn:'export',reciprocal2DExportSelectedBtn:'export2',reciprocal3DExportSelectedBtn:'export3',reciprocalExportPngBtn:'png'};
+  for(const [id,action] of Object.entries(buttons)){
+    const e=$(id);if(!e||e.__rsBound)continue;e.__rsBound=true;
+    e.addEventListener('click',ev=>{ev.preventDefault();ev.stopImmediatePropagation();if(['generate','generate2','generate3'].includes(action)){mainGenerate(action==='generate'?null:action==='generate2'?'2D':'3D');return;}if(root.pqcaValidatedOwner?.isBlocked()&&!((root.pqcaValidatedOwner.cropActive()||root.pqcaValidatedOwner.sourceActive())&&!root.pqcaValidatedOwner.selectionBlocked()&&!root.pqcaValidatedOwner.sourceBusy()))return;try{invalidate();const S=root.PQCA.LegacyBridge.getState();if(action==='draw3'&&!S.threeDBZData){mainGenerate('3D');return;}panelAction(action);}catch(e){msg(e.message);}},true);
+  }
+  for(const id of [...pathInputs,...planeInputs,...meshInputs,'threeDBZNeighborRange','reciprocalExportKind']){
+    const e=$(id);if(!e||e.__rsBound)continue;e.__rsBound=true;
+    e.addEventListener('change',()=>{invalidate();updateStatus();if(id==='reciprocalExportKind')previewExport();});
+  }
+}
 function suppress(){['pqseekpathPanel','twoDKPathPanel','threeDBZPanel'].forEach(id=>{const e=$(id); if(e){e.style.display='none';e.setAttribute('data-superseded-by','reciprocalUnifiedPanel');}}); root.PQCA=root.PQCA||{}; root.PQCA.RECIPROCAL_USE_UNIFIED_PANEL_ONLY=true; state().sourcePanelsSuppressed=true;}
-function install(){state(); if(!installBaseTabs())return; adoptLegacyPanels(); organizeKPathTab(); installUsageBox(); installExportBox(); addSetupHelp(); enhanceLayerHeaders(); wrap(); bind(); syncFromDOM(); suppress(); updateStatus(); const s=state(); s.syncFromDOM=syncFromDOM; s.currentKPath=currentKPath; s.setKPathState=setKPathState; s.exportCurrent=exportCurrent; s.previewExport=previewExport; s.showBZLayerForKPath=showBZLayerForKPath; s.enhanceLayerHeaders=enhanceLayerHeaders; root.PQCA.ReciprocalUnifiedPanel={version:VERSION,install};}
+// The detached Control requests only named operations, never DOM click replay.
+async function panelGenerate(dimension,valid){
+  const ticket=++request,key=pathKey(),plane=planeKey(),range=val('threeDBZNeighborRange',2),requested=val('pqseekpathDimension','auto');
+  const current=()=>ticket===request&&valid()&&key===pathKey()&&plane===planeKey()&&range===val('threeDBZNeighborRange',2)&&requested===val('pqseekpathDimension','auto');
+  const C=root.PQCA,A=C.ReciprocalIntegrationPlugin,B=C.BZ3DDetachedLayer,U=C.SeekPathKPathUI,S=C.LegacyBridge.getState();
+  const kp=await U.preparePath(dimension);
+  if(!current())throw Error('Stale reciprocal preparation');
+  const dim=String(kp.dimensionality).toUpperCase();
+  if(dimension&&dim!==dimension)throw Error('Unexpected k-path dimension');
+  let d,bz;
+  if(dim==='3D')bz=B.buildBZ3D(kp.reciprocal_primitive_lattice||kp.reciprocalPrimitiveLattice,{neighborRange:Number(val('threeDBZNeighborRange',2))});
+  else if(dim==='2D'){d=A.prepare2D();C.ReciprocalCore.buildBZ2DFromKPathData(d,{neighborRange:2});}
+  else throw Error('Unsupported reciprocal dimension');
+  if(!current())throw Error('Stale reciprocal preparation');
+  if(dimension)$('pqseekpathDimension').value=dimension;
+  invalidate();U.commitPath(kp);markPath();
+  if(dim==='3D'){
+    kp.bz_3d=bz;S.threeDBZData=bz;S.threeDBZKPathState=kp;
+    $('threeDBZUseDetachedLayer').checked=true;
+    for(const id of ['threeDBZShowFaces','threeDBZShowEdges','threeDBZShowAxes','threeDBZShowKPath','threeDBZShowPoints','threeDBZShowLabels'])$(id).checked=true;
+    B.drawLayer();mark3D();
+  }else{
+    S.twoDBZKPathState=kp;A.commit2D(d);
+    for(const id of ['twoDUseDetachedLayer','twoDShowBZWebGL','twoDShowKPathWebGL','twoDShowKPointWebGL','twoDShowKLabels'])$(id).checked=true;
+    A.drawDetachedLayer();state().last2DState=d;
+  }
+  state().lastLayerUpdate=dim+' BZ layer updated';
+  setKPathState(kp,'Control',false);enhanceLayerHeaders();
+  return kp;
+}
+function prepareView(dim,unified=true,snapshot=null){
+  const C=root.PQCA,A=C.ReciprocalIntegrationPlugin,U=C.SeekPathKPathUI,B=C.BZ3DDetachedLayer;
+  // The path backend captures its input synchronously before returning its promise.
+  const path=unified?U.preparePath(dim,snapshot):null;
+  const d=dim==='2D'?A.prepare2D():null,range=Number(val('threeDBZNeighborRange',2));
+  return Promise.resolve(path).then(kp=>{
+    if(unified&&String(kp?.dimensionality).toUpperCase()!==dim)throw Error('Saved reciprocal dimension differs');
+    const bz=dim==='3D'?B.buildBZ3D(kp.reciprocal_primitive_lattice||kp.reciprocalPrimitiveLattice,{neighborRange:range}):C.ReciprocalCore.buildBZ2DFromKPathData(d,{neighborRange:2});
+    return {dim,kp,d,bz};
+  });
+}
+function clearView(){
+  const C=root.PQCA,S=C.LegacyBridge.getState();
+  $('twoDUseDetachedLayer').checked=false;$('threeDBZUseDetachedLayer').checked=false;
+  C.ReciprocalIntegrationPlugin.clearDetachedLayer({hide:true});C.BZ3DDetachedLayer.clearLayer(true);
+  pathSource=planeSource=bzRangeSource=null;C.lastKPathState=null;C.SeekPathKPathUI.state.last=null;state().lastKPathState=null;
+  S.twoDKPathData=S.twoDBZData=S.threeDBZData=S.threeDBZKPathState=S.twoDBZKPathState=null;state().last2DState=state().last3DBZState=null;
+  for(const id of ['pqseekpathOutput','reciprocalUnifiedOutput'])if($(id))$(id).value='';
+}
+function commitView(p){
+  const C=root.PQCA,A=C.ReciprocalIntegrationPlugin,B=C.BZ3DDetachedLayer,S=C.LegacyBridge.getState();
+  if(p.kp){C.SeekPathKPathUI.commitPath(p.kp);markPath();}
+  if(p.dim==='3D'){p.kp.bz_3d=p.bz;S.threeDBZData=p.bz;S.threeDBZKPathState=p.kp;mark3D();B.drawLayer();}
+  else{S.twoDBZKPathState=p.kp;A.commit2D(p.d);S.twoDBZData=p.bz;state().last2DState=p.d;A.drawDetachedLayer();}
+  if(p.kp)setKPathState(p.kp,'View',false);else{setOpen('reciprocalBZ2DTab',true);updateStatus();}enhanceLayerHeaders();
+}
+function panelAction(action){
+  invalidate();
+  const C=root.PQCA,A=C.ReciprocalIntegrationPlugin,B=C.BZ3DDetachedLayer,S=C.LegacyBridge.getState();
+  const kp=currentKPath(),kind=String(val('reciprocalExportKind','md'));
+  const have2=()=>{if(!S.twoDKPathData)throw Error('Generate 2D k-path first');};
+  const have3=()=>{if(!S.threeDBZKPathState||!S.threeDBZData)throw Error('Generate 3D BZ first');};
+  if(action==='export'){if(!kp)throw Error('Generate k-path first');exportCurrent(kind);return;}
+  if(action==='export2'){have2();const k=val('reciprocal2DExportKind','json');if(k==='openmx'){if(!S.twoDBZKPathState)throw Error('Generate 2D k-path first');exportCurrent(k,S.twoDBZKPathState);}else A.exportData(k);return;}
+  if(action==='export3'){have3();const k=val('reciprocal3DExportKind','json');if(k==='openmx')exportCurrent(k,S.threeDBZKPathState);else export3DSpecific(k);return;}
+  if(action==='png'){
+    let target=val('reciprocalPngTarget','auto');if(target==='auto')target=String(kp?.dimensionality).toLowerCase();
+    if(target==='3d'){have3();$('threeDBZUseDetachedLayer').checked=true;B.drawLayer();}
+    else if(target==='2d'){have2();$('twoDUseDetachedLayer').checked=true;A.drawDetachedLayer();}
+    else throw Error('Generate BZ first');
+    const c=$(target==='3d'?'threeDDetachedBZCanvas':'twoDDetachedBZCanvas');if(!c||!c.width||!c.height)throw Error('BZ canvas unavailable');
+    scaledCanvasDownload(c,target==='3d'?'bz3d.png':'bz2d.png',Math.max(1,Number(val('reciprocalPngScale',2))||2));return;
+  }
+  const actions={analyze2:()=>A.analyzeOnly(),generatePlane:()=>{S.twoDBZKPathState=null;return A.generatePath();},build2:()=>A.buildBZ(),draw2:()=>{if(!S.twoDKPathData&&!A.generatePath())throw Error('2D path unavailable');$('twoDUseDetachedLayer').checked=true;A.drawDetachedLayer();},clear2:()=>{$('twoDUseDetachedLayer').checked=false;A.clearAllBZLayers();},reset2:()=>{have2();return A.resetDetachedLayer();},resetZoom2:()=>A.setDetachedZoom(1),resetLabels2:()=>A.resetLabelPositions(),mesh2:()=>A.generateMesh(),draw3:()=>{have3();$('threeDBZUseDetachedLayer').checked=true;B.drawLayer();},clear3:()=>{$('threeDBZUseDetachedLayer').checked=false;B.clearLayer(true);},reset3:()=>{have3();return B.resetLayer();},resetLabels3:()=>B.resetLabels()};
+  if(!Object.hasOwn(actions,action))throw Error('Unknown reciprocal action');
+  if(actions[action]()===null)throw Error('Reciprocal operation unavailable');
+  updateStatus();
+}
+function install(){state(); if(!installBaseTabs())return; adoptLegacyPanels(); organizeKPathTab(); installUsageBox(); installExportBox(); addSetupHelp(); enhanceLayerHeaders(); wrap(); bind(); syncFromDOM(); suppress(); updateStatus(); const s=state(); s.syncFromDOM=syncFromDOM; s.currentKPath=currentKPath; s.setKPathState=setKPathState; s.exportCurrent=exportCurrent; s.previewExport=previewExport; s.showBZLayerForKPath=showBZLayerForKPath; s.enhanceLayerHeaders=enhanceLayerHeaders;s.panelGenerate=panelGenerate;s.panelAction=panelAction;s.invalidate=invalidate;s.mark2D=mark2D;s.markPath=markPath;s.markMesh=markMesh;s.mark3D=mark3D;s.prepareView=prepareView;s.commitView=commitView;s.clearView=clearView; root.PQCA.ReciprocalUnifiedPanel={version:VERSION,install};}
 function schedule(){let n=0; function tick(){n++; install(); if(n<40)root.setTimeout(tick,n<10?80:250);} tick();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule); else schedule();
 })(typeof window!=='undefined'?window:globalThis);
@@ -2130,14 +2270,9 @@ function refineTitleAndGenerateRow(){
   if(br2.parentNode!==gen||br2.nextSibling!==show2)gen.insertBefore(br2,show2);
 }
 function showBZ(dim){
-  setDim(dim);
-  if(dim==='3D'){
-    setOpen('reciprocalBZ3DTab',true);setOpen('reciprocalBZ2DTab',false);setChecked('threeDBZUseDetachedLayer',true);
-    root.setTimeout(()=>{click('pqseekpathGenerateBtn');root.setTimeout(()=>{click('threeDBZGenerateBtn')||click('threeDBZDrawBtn');refineAll();},250);},20);
-  }else{
-    setOpen('reciprocalBZ2DTab',true);setOpen('reciprocalBZ3DTab',false);setChecked('twoDUseDetachedLayer',true);
-    root.setTimeout(()=>{click('pqseekpathGenerateBtn');root.setTimeout(()=>{click('twoDGenerateBtn');click('twoDBuildBZBtn');click('twoDDrawWebGLBtn');refineAll();},250);},20);
-  }
+  const R=root.PQCA?.ReciprocalState,owner=root.pqcaValidatedOwner,rev=owner&&JSON.stringify(owner.readRevision());
+  if(!R?.panelGenerate||owner?.isBlocked())return;
+  R.panelGenerate(dim,()=>!owner||!owner.isBlocked()&&rev===JSON.stringify(owner.readRevision())).catch(e=>msg(e.message));
 }
 function exportLayerPNG(kind,scale){
   const is3d=kind==='3d';

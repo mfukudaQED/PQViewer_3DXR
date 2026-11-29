@@ -515,7 +515,7 @@
     _math: { dot: dot, cross: cross, norm: norm, mat3Det: mat3Det, mat3Inverse: mat3Inverse, matMul: matMul, rowVecMat: rowVecMat, cellMetric: cellMetric, fracDistanceAng: fracDistanceAng }
   };
 
-  const UIState = { candidates: [], selected: null, overlayTimer: null };
+  const UIState = { candidates: [], selected: null, overlayTimer: null, sourceKey:null };
 
   function numberValue(id, fallback) { const el = $(id); return el ? asNumber(el.value, fallback) : fallback; }
   function selectValue(id, fallback) { const el = $(id); return el ? el.value : fallback; }
@@ -790,6 +790,24 @@
       + ' cell=(' + formatNumber(m.a, 4) + ', ' + formatNumber(m.b, 4) + ', ' + formatNumber(m.c, 4) + ') M=' + matrixToInline(c.transform);
   }
 
+  function sourceKey(structure=structureFromScene(),opts=optionsFromUI()){
+    const {digits,...scientific}=opts;return JSON.stringify([structure.cell,structure.atoms,scientific]);
+  }
+  function invalidate(){
+    if(!UIState.sourceKey)return;
+    let current=null;try{current=sourceKey();}catch{}
+    if(current===UIState.sourceKey)return;
+    UIState.sourceKey=null;UIState.candidates=[];UIState.selected=null;
+    PQCA.lastUnfoldingReferenceCandidates=[];PQCA.lastUnfoldingReferenceCandidate=null;
+    renderCandidateList();clearViewerOverlay();updatePreview('openmx');
+    msg('Structure or options changed. Find unfolding reference candidates again.');
+  }
+  function selectCandidate(rank){
+    invalidate();const c=UIState.candidates.find(c=>c.rank===rank);
+    if(!c)return false;
+    UIState.selected=c;PQCA.lastUnfoldingReferenceCandidate=c;renderCandidateList();updatePreview('openmx');updateViewerOverlay();
+    msg('Selected unfolding reference candidate #'+c.rank+' with det(M)='+c.det+'.');return true;
+  }
   function updatePreview(kind) {
     const out = $('pqunfoldOutput'), c = UIState.selected;
     if (!out) return;
@@ -811,10 +829,8 @@
       row.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:start;border-bottom:1px solid #e5e5e5;padding:4px 0;font-size:12px;';
       const btn = global.document.createElement('button');
       btn.type = 'button'; btn.textContent = UIState.selected === c ? 'Selected' : 'Select';
-      btn.addEventListener('click', function () {
-        UIState.selected = c; PQCA.lastUnfoldingReferenceCandidate = c; renderCandidateList(); updatePreview('openmx'); updateViewerOverlay();
-        msg('Selected unfolding reference candidate #' + c.rank + ' with det(M)=' + c.det + '.');
-      });
+      btn.dataset.pqunfoldRank=String(c.rank);
+      btn.addEventListener('click', function () {selectCandidate(c.rank);});
       const desc = global.document.createElement('div');
       const warn = c.warnings && c.warnings.length ? '<br><span style="color:#9a6700;">Warning: ' + c.warnings.map(escapeHTML).join(' | ') + '</span>' : '';
       desc.innerHTML = '<b>' + escapeHTML(candidateSummaryLine(c)) + '</b>' + warn;
@@ -824,11 +840,24 @@
 
   function setBusy(flag) { const btn = $('pqunfoldFindBtn'); if (btn) btn.disabled = !!flag; }
 
-  async function findCandidates() {
+  function prepareView(rank,snapshot=null){const structure=snapshot?normalizeStructure(global.PQSeekPathSpglibBridge.structureFromCurrentScene(snapshot)):structureFromScene(),opts=optionsFromUI(),candidates=rankCandidates(structure,opts);if(!candidates.some(c=>c.rank===rank))throw Error('Saved unfolding rank unavailable');return {candidates,rank};}
+  function commitView(prepared){
+    UIState.sourceKey=sourceKey();UIState.candidates=prepared.candidates;UIState.selected=prepared.candidates.find(c=>c.rank===prepared.rank);
+    PQCA.lastUnfoldingReferenceCandidates=UIState.candidates;PQCA.lastUnfoldingReferenceCandidate=UIState.selected;
+    renderCandidateList();updatePreview('openmx');updateViewerOverlay();ensureOverlayLoop();
+  }
+  function clearView(){UIState.sourceKey=null;UIState.candidates=[];UIState.selected=null;PQCA.lastUnfoldingReferenceCandidates=[];PQCA.lastUnfoldingReferenceCandidate=null;renderCandidateList();clearViewerOverlay();updatePreview('openmx');}
+  async function findCandidates(valid=null) {
     try {
+      const owner=global.pqcaValidatedOwner;
+      const revision=owner&&JSON.stringify(owner.readRevision());
+      const check=typeof valid==='function'?valid:()=>!owner||(!owner.isBlocked()||(owner.cropActive()||owner.sourceActive())&&!owner.selectionBlocked()&&!owner.sourceBusy())&&revision===JSON.stringify(owner.readRevision());
+      const structure=structureFromScene(),opts=optionsFromUI(),key=sourceKey(structure,opts);
       setBusy(true); msg('Finding unfolding reference candidates...'); await new Promise(function (resolve) { setTimeout(resolve, 0); });
-      const opts = optionsFromUI();
-      UIState.candidates = rankCandidates(structureFromScene(), opts);
+      if(!check())return null;
+      const candidates=rankCandidates(structure,opts);
+      if(!check()||key!==sourceKey())return null;
+      UIState.sourceKey=key;UIState.candidates=candidates;
       UIState.selected = UIState.candidates[0] || null;
       PQCA.lastUnfoldingReferenceCandidates = UIState.candidates;
       PQCA.lastUnfoldingReferenceCandidate = UIState.selected;
@@ -841,8 +870,8 @@
   }
 
   function exportSelected(kind) {
-    const c = UIState.selected;
-    if (!c) { msg('Select or find a candidate first.'); return; }
+    invalidate();const c = UIState.selected;
+    if (!c) { msg('Select or find a candidate first.'); return false; }
     let text = '', filename = '', mime = 'text/plain';
     if (kind === 'openmx') { text = exportOpenMX(c, optionsFromUI()); filename = 'openmx_unfolding_reference.dat'; }
     else if (kind === 'csv') { text = exportMappingCSV(c); filename = 'openmx_unfolding_map.csv'; mime = 'text/csv'; }
@@ -850,7 +879,7 @@
     else if (kind === 'xyz') { text = exportReferenceXYZ(c); filename = 'unfolding_reference_cell.xyz'; }
     else return;
     const out = $('pqunfoldOutput'); if (out) out.value = text;
-    downloadText(filename, text, mime); msg('Exported ' + filename + '.');
+    downloadText(filename, text, mime); msg('Exported ' + filename + '.');return true;
   }
 
   function usageHTML() {
@@ -949,11 +978,12 @@
     const showRef = $('pqunfoldShowRefCell'), showMap = $('pqunfoldShowMapLabels');
     if (showRef) showRef.addEventListener('change', function () { ensureOverlayLoop(); updateViewerOverlay(); });
     if (showMap) showMap.addEventListener('change', function () { ensureOverlayLoop(); updateViewerOverlay(); });
+    for(const id of ['pqunfoldMode','pqunfoldVacuumAxis','pqunfoldSizeMode','pqunfoldSupercellSize','pqunfoldMaxDet','pqunfoldTopN','pqunfoldMaxCandidates','pqunfoldPositionTol','pqunfoldSpeciesMode','pqunfoldSpeciesAlias'])$(id)?.addEventListener('change',invalidate);
     bindHelpButtons(panel); bindOverlayEvents();
   }
 
   PQCA.UnfoldingReferenceMapper = Core;
-  PQCA.UnfoldingReferenceUI = { version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
+  PQCA.UnfoldingReferenceUI = { version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, prepareView, commitView, clearView, selectCandidate, invalidate, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
 
   if (global.document) {
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', installPanel);

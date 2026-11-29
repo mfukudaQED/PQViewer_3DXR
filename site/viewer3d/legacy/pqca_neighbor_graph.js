@@ -99,7 +99,6 @@
   function imageRange(cut,c){const lens=(S.cell||[]).map(norm).filter(x=>x>1e-8);const m=lens.length?Math.min(...lens):cut;return c.periodic?Math.min(c.maxImageRange,Math.ceil(cut/Math.max(m,1e-8))+1):0;}
   function candidateEdges(c){
     const cut=maxCut(c), ir=imageRange(cut,c), atoms=S.atoms, out=[], seen=new Set();
-    for(let i=0;i<atoms.length;i++)atoms[i].__ngIndex=i;
     for(let i=0;i<atoms.length;i++)for(let j=0;j<atoms.length;j++){
       if(!c.selfImages&&i===j)continue;
       for(let a=-ir;a<=ir;a++)for(let b=-ir;b<=ir;b++)for(let d=-ir;d<=ir;d++){
@@ -128,13 +127,21 @@
   }
   function adjacency(edges,n){const a=Array.from({length:n},()=>new Set());for(const e of edges){a[e.source].add(e.target);a[e.target].add(e.source);}return a;}
   function histogram(edges,n){const adj=adjacency(edges,n), counts=adj.map(s=>s.size), bins={};for(const c of counts)bins[c]=(bins[c]||0)+1;return {counts,bins};}
+  let graphSource=null;
+  function sourceKey(){return JSON.stringify([S.atoms.map(a=>[sym(a),a.position]),S.cell,S.origin,cfg()]);}
+  function invalidate(){const state=PQCA.neighborGraph.state;
+    if(state.graph&&(!hasState()||graphSource!==sourceKey())){
+      state.graph=null;graphSource=null;updateGraphViews();say('Structure or parameters changed. Press Build neighbor graph.');
+    }
+  }
+  function currentGraph(){invalidate();return PQCA.neighborGraph.state.graph;}
   function buildGraph(){
     if(!hasState()||!S.atoms.length){say('No atoms.');return null;}
     const c=cfg(), cand=candidateEdges(c), near=nearest(cand); let edges=cand.filter(e=>accept(e,c,near));
     if(c.method==='gabriel')edges=edges.filter(e=>gabriel(e,S.atoms.map(a=>a.position)));
     const nodes=S.atoms.map((a,i)=>({index:i+1,zeroIndex:i,symbol:sym(a),position:a.position.slice(),fractional:typeof cartToFrac==='function'?cartToFrac(a.position):null}));
     const graph={createdAt:new Date().toISOString(),plugin:PLUGIN_ID,config:c,nodes,edges,histogram:histogram(edges,nodes.length)};
-    PQCA.neighborGraph.state.graph=graph; updateGraphViews(); say(summary(graph)); return graph;
+    graphSource=sourceKey();PQCA.neighborGraph.state.graph=graph; updateGraphViews(); say(summary(graph)); return graph;
   }
   function summary(g){return `Neighbor graph built: ${g.nodes.length} nodes, ${g.edges.length} edges. CN histogram ${JSON.stringify(g.histogram.bins)}.`;}
   function updateGraphViews(){
@@ -155,19 +162,21 @@
   }
   function displayedForBase(i){if(typeof displayedAtomForBase==='function')return displayedAtomForBase(i);return (S.displayAtoms||[]).find(a=>a.baseIndex===i)||null;}
   function selectBaseSet(arr,label){
-    S.selectedAtoms=[]; for(const i of Array.from(new Set(arr)).sort((a,b)=>a-b)){const a=displayedForBase(i); if(a)S.selectedAtoms.push({key:a.selKey,baseIndex:a.baseIndex,repKey:a.repKey});}
+    const indices=Array.from(new Set(arr)).sort((a,b)=>a-b);
+    if(window.pqcaValidatedOwner){window.pqcaValidatedOwner.legacyViewEdit('neighborSelection',{indices});if(label)msg(label);return;}
+    S.selectedAtoms=[]; for(const i of indices){const a=displayedForBase(i); if(a)S.selectedAtoms.push({key:a.selKey,baseIndex:a.baseIndex,repKey:a.repKey});}
     S.primarySelection=S.selectedAtoms[S.selectedAtoms.length-1]||null; if(typeof updateHighlightBuffer==='function')updateHighlightBuffer(); if(typeof updateSelectionPanel==='function')updateSelectionPanel(); if(typeof pqcaRequestRender==='function')pqcaRequestRender(); else if(typeof render==='function')render(); if(label)msg(label);
   }
   function shell(order,includeSeed){
-    const g=PQCA.neighborGraph.state.graph||buildGraph(); if(!g)return;
-    const seed=selectedBaseIndices(); if(!seed.length){msg('Select seed atom(s) first.');return;}
+    const g=currentGraph()||buildGraph(); if(!g)return false;
+    const seed=selectedBaseIndices(); if(!seed.length){msg('Select seed atom(s) first.');return false;}
     const adj=adjacency(g.edges,g.nodes.length); let frontier=new Set(seed), visited=new Set(seed), layer=new Set(seed);
     for(let depth=1;depth<=order;depth++){const next=new Set();for(const i of frontier)for(const j of adj[i])if(!visited.has(j))next.add(j);for(const j of next)visited.add(j);frontier=next;layer=next;}
-    const picked=includeSeed?Array.from(visited):Array.from(layer); selectBaseSet(picked,`Neighbor shell selection: ${picked.length} atom(s).`);
+    const picked=includeSeed?Array.from(visited):Array.from(layer); selectBaseSet(picked,`Neighbor shell selection: ${picked.length} atom(s).`);return true;
   }
   function edgeCSV(g){const rows=[['source','target','source_symbol','target_symbol','distance_A','image_a','image_b','image_c','dx_A','dy_A','dz_A','method'].join(',')];for(const e of g.edges)rows.push([e.source+1,e.target+1,e.sourceSymbol,e.targetSymbol,e.distance.toFixed(10),e.shift[0],e.shift[1],e.shift[2],e.vector[0].toFixed(10),e.vector[1].toFixed(10),e.vector[2].toFixed(10),e.method].map(esc).join(','));return rows.join('\n')+'\n';}
-  function exportCSV(){const g=PQCA.neighborGraph.state.graph||buildGraph();if(g)downloadBlob('pqca_neighbor_graph_edges.csv',new Blob([edgeCSV(g)],{type:'text/csv'}));}
-  function exportJSON(){const g=PQCA.neighborGraph.state.graph||buildGraph();if(g)downloadBlob('pqca_neighbor_graph.json',new Blob([JSON.stringify(g,null,2)],{type:'application/json'}));}
+  function exportCSV(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob('pqca_neighbor_graph_edges.csv',new Blob([edgeCSV(g)],{type:'text/csv'}));return true;}
+  function exportJSON(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob('pqca_neighbor_graph.json',new Blob([JSON.stringify(g,null,2)],{type:'application/json'}));return true;}
 
   function injectUI(){
     if(q('neighborGraphPanel'))return; const control=q('controlPanel'); if(!control)return;
@@ -224,10 +233,10 @@
     ['ngMethod','ngCutoff','ngCovalentScale','ngCovalentSkin','ngMaxCutoff','ngCrystalTol','ngPeriodic','ngSelfImages','ngMaxImageRange'].forEach(id=>{const e=q(id);if(e)e.addEventListener('change',()=>{PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph parameters changed. Press Build neighbor graph.');});});
   }
   function wrapSelectionUpdate(){
-    if(typeof window.updateSelectionPanel==='function'&&!window.updateSelectionPanel.__ngV2Wrapped){const old=window.updateSelectionPanel;window.updateSelectionPanel=function(){old.apply(this,arguments);try{updateGraphViews();}catch(e){}};window.updateSelectionPanel.__ngV2Wrapped=true;}
+    if(typeof window.updateSelectionPanel==='function'&&!window.updateSelectionPanel.__ngV2Wrapped){const old=window.updateSelectionPanel;window.updateSelectionPanel=function(){old.apply(this,arguments);try{invalidate();updateGraphViews();}catch(e){}};window.updateSelectionPanel.__ngV2Wrapped=true;}
   }
   function init(){bindColorFix();bindGraphUI();wrapSelectionUpdate();syncColorInputsFromHex(q('selectedAtomColor')&&q('selectedAtomColor').value||'#ffcc00');}
 
-  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null},buildGraph,exportCSV,exportJSON,applySelectedAtomColor,clearSelectedAtomColor,histogram};
+  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null},buildGraph,exportCSV,exportJSON,shell,invalidate,applySelectedAtomColor,clearSelectedAtomColor,histogram};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0)); else setTimeout(init,0);
 })();
