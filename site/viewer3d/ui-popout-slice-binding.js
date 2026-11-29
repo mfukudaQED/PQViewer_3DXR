@@ -1,6 +1,16 @@
 // Legacy Slice bulk transfer is separate from the bounded semantic command channel.
 import {createPopoutHost,createPopoutClient,newPopoutToken} from "./ui-popout-channel.js";
-import {slicePopoutOperations,validSlicePlane} from "./ui-popout-slice.js";
+import {slicePopoutOperations,validSlicePlane,validSliceStyle} from "./ui-popout-slice.js";
+import {sliceViewControlIds,validSliceControlRecord} from "../plugins/slice/parameters.js";
+export {sliceViewControlIds};
+export function validSliceView(v){
+ const controls=v?.controls,layout=v?.layout,plane=v?.plane;
+ return exact(v,["mode","controls","layout","plane","showPlane3D","planeStyle"])&&["live","frozen"].includes(v.mode)&&
+ validSliceControlRecord(controls)&&["srcVol","srcField","planeMode","maxPx","showPlane3D"].every(k=>own(controls,k))&&
+ exact(layout,["map","scalarBar","glyphBar"])&&exact(layout.map,["scale","tx","ty"])&&Number.isFinite(layout.map.scale)&&layout.map.scale>=.15&&layout.map.scale<=32&&[layout.map.tx,layout.map.ty].every(x=>Number.isFinite(x)&&Math.abs(x)<=1e6)&&
+ [layout.scalarBar,layout.glyphBar].every(x=>exact(x,["left","top","right","width","height"])&&Object.values(x).every(y=>typeof y==="string"&&/^(?:|auto|-?\d{1,5}(?:\.\d{1,6})?px)$/.test(y)))&&
+ validSlicePlane(plane)&&typeof v.showPlane3D==="boolean"&&v.showPlane3D===controls.showPlane3D&&validSliceStyle(v.planeStyle)&&JSON.stringify(v).length<=32768;
+}
 const MAX_BYTES=64*1024*1024; // Existing src/compute/slice/source.js source budget.
 const MAX_ATOMS=2000, MAX_GRID_POINTS=1200000; // Existing structure and legacy Slice limits.
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -105,7 +115,7 @@ export function sliceCapacity(surfaces){
  }
  return bytes;
 }
-export function openLegacySlice({local=window,revision,blocked,serialize,live,setPlane,requestSelection,onClose,status,workerMode=null}){
+export function openLegacySlice({local=window,revision,blocked,serialize,live,setPlane,requestSelection,onClose,status,workerMode=null,initialView=null}){
   if(blocked())return null;
   const origin=local.location.origin,token=newPopoutToken(),url=new URL("slice-window.html",local.location.href);
   url.hash=token;
@@ -147,7 +157,7 @@ export function openLegacySlice({local=window,revision,blocked,serialize,live,se
   function samePage(){try{return !peer.closed&&peer.location.origin===origin&&peer.location.pathname===url.pathname&&peer.location.hash===url.hash;}catch(_){return false;}}
   function dispose(){if(closed)return;closed=true;invalidateCompute();local.clearInterval(timer);local.removeEventListener("message",receive);if(pending?.ack)pending.ack.reject(Error("Slice window closed"));pending=null;if(workerMode)workerMode.stop().catch(()=>{});onClose(peer);}
   function fail(reason){host.dispose();status(reason);}
-  function requestData(){force=true;invalidateCompute();}
+  function requestData(){workerMode?.useMainSource?.();force=true;invalidateCompute();}
   const operations=slicePopoutOperations({setPlane,requestSelection,requestSource:()=>{requestData();}});
   host=createPopoutHost({local,peer,origin,kind:"slice",token,operations,readRevision:revision.readRevision,isBlocked:()=>blocked()||!samePage(),onClose:dispose});
   function send(type,r,data,transfer=[],ack=null){
@@ -174,9 +184,14 @@ export function openLegacySlice({local=window,revision,blocked,serialize,live,se
       if(!sameParts(p.revision,ackedParts)||p.generation<=lastGeneration)return;
       lastGeneration=p.generation;queuedCompute=p;session?.cancel();processCompute();return;
     }
-    if(!exact(d,[...base,"accepted"])||d.type!=="SLICE_ACK"||!pending||d.bulkSeq!==pending.seq||
+    if(!pending||!exact(d,pending.type==="SLICE_VIEW_SETTINGS"&&d.accepted?[...base,"accepted","viewSettings"]:[...base,"accepted"])||d.type!=="SLICE_ACK"||d.bulkSeq!==pending.seq||
         !revOK(d.revision)||!same(d.revision,pending.revision)||typeof d.accepted!=="boolean")return;
     const p=pending;pending=null;
+    if(p.type==="SLICE_VIEW_SETTINGS"){
+      if(!d.accepted||!validSliceView(d.viewSettings)||blocked()||live()&&!sameParts(ackedParts,revision.readParts())||!session?.hasCommitted(ackedParts,Number(d.viewSettings.controls.srcVol),(()=>{const i=Number(d.viewSettings.controls.srcField),f=metadata?.data?.fields?.[i];return f&&f.fieldType!=="scalar"&&f.components!==1?i:-1;})()))p.ack.reject(Error("Slice source or Full presentation is not current"));
+      else p.ack.resolve({view:{...d.viewSettings,mode:live()?"live":"frozen"},current:sameParts(ackedParts,revision.readParts())});
+      processCompute();return;
+    }
     if(!d.accepted){p.ack?.reject(Error("Slice transfer rejected"));fail("Slice transfer rejected.");return;}
     p.ack?.resolve();
     if(p.type==="SLICE_DATA"||p.type==="SLICE_METADATA")acked=p.revision;
@@ -190,6 +205,7 @@ export function openLegacySlice({local=window,revision,blocked,serialize,live,se
     if(!samePage()){host.dispose();return;}
     if(pending){if(performance.now()-pending.start>10000)fail("Slice transfer acknowledgement timed out.");return;}
     if(blocked())return;
+    if(live())workerMode?.useMainSource?.();
     const r=revision.readRevision();
     if(workerMode){
       const parts=revision.readParts();
@@ -198,7 +214,7 @@ export function openLegacySlice({local=window,revision,blocked,serialize,live,se
         try{
           metadata=workerMode.metadata(parts);
           if(!sameParts(metadata.revision,parts)||!validateSliceMetadata(metadata.data)||!sameParts(parts,revision.readParts()))throw Error("Invalid or changed Slice metadata");
-          force=false;send("SLICE_METADATA",r,metadata);
+          force=false;send("SLICE_METADATA",r,initialView?{...metadata,viewSettings:initialView}:metadata);initialView=null;
         }catch(e){fail("Slice metadata rejected: "+e.message);}return;
       }
       if(exportPending&&acked&&!computing&&!queuedCompute){exportPending=false;send("SLICE_EXPORT",acked);return;}
@@ -212,9 +228,12 @@ export function openLegacySlice({local=window,revision,blocked,serialize,live,se
     if(force&&same(r,acked)){force=false;send("SLICE_RENDER",r);}
   }
   local.addEventListener("message",receive);timer=local.setInterval(poll,350);
-  return {win:peer,requestData,requestExport:()=>{exportPending=true;},close:()=>{host.dispose();if(!peer.closed)peer.close();}};
+  return {win:peer,requestData,captureView:()=>new Promise((resolve,reject)=>{
+    if(!workerMode||closed||pending||computing||queuedCompute||force||blocked()||!samePage()||live()&&!sameParts(ackedParts,revision.readParts())){reject(Error("Slice source changed or Full presentation is busy; refresh or re-provide the frozen source"));return;}
+    send("SLICE_VIEW_SETTINGS",acked,null,[],{resolve,reject});
+  }),requestExport:()=>{exportPending=true;},close:()=>{host.dispose();if(!peer.closed)peer.close();}};
 }
-export function startLegacySliceClient({local=window,onData,onRender,onExport,status,onMetadata,onResult,onComputeError,onStream}){
+export function startLegacySliceClient({local=window,onData,onRender,onExport,status,onMetadata,onResult,onComputeError,onStream,onViewSettings}){
   const peer=local.opener,origin=local.location.origin,token=local.location.hash.slice(1);
   if(!peer)return null;
   let client,closed=false,lastSeq=0,dataRev=null,queued=[],syncFor=null,computeSeq=0,metadataParts=null;
@@ -249,13 +268,13 @@ export function startLegacySliceClient({local=window,onData,onRender,onExport,st
     if(closed||!matching(e,peer,origin,token))return;
     const d=e.data,base=["protocol","kind","token","type","bulkSeq","revision"];
     const payloadTypes=["SLICE_DATA","SLICE_METADATA","SLICE_RESULT","SLICE_COMPUTE_ERROR","SLICE_STREAM"];
-    if(d.bulkSeq!==lastSeq+1||!revOK(d.revision)||![...payloadTypes,"SLICE_RENDER","SLICE_EXPORT"].includes(d.type)||
+    if(d.bulkSeq!==lastSeq+1||!revOK(d.revision)||![...payloadTypes,"SLICE_RENDER","SLICE_EXPORT","SLICE_VIEW_SETTINGS"].includes(d.type)||
        !exact(d,payloadTypes.includes(d.type)?[...base,"payload"]:base))return;
     lastSeq=d.bulkSeq;
-    let accepted=false;
+    let accepted=false,viewSettings;
     try{
       if(d.type==="SLICE_METADATA"){
-        if(typeof onMetadata!=="function"||!exact(d.payload,["revision","data"])||!validateSliceParts(d.payload.revision)||!same(d.revision,revisionCore(d.payload.revision))||!validateSliceMetadata(d.payload.data)||dataRev&&(d.revision.structureId!==dataRev.structureId||d.revision.revision<dataRev.revision||d.revision.stateEpoch<dataRev.stateEpoch))throw Error("Invalid Slice metadata");
+        if(typeof onMetadata!=="function"||!(exact(d.payload,["revision","data"])||exact(d.payload,["revision","data","viewSettings"])&&validSliceView(d.payload.viewSettings))||!validateSliceParts(d.payload.revision)||!same(d.revision,revisionCore(d.payload.revision))||!validateSliceMetadata(d.payload.data)||dataRev&&(d.revision.structureId!==dataRev.structureId||d.revision.revision<dataRev.revision||d.revision.stateEpoch<dataRev.stateEpoch))throw Error("Invalid Slice metadata");
         queued=[];dataRev={...d.revision};metadataParts=d.payload.revision;onMetadata(d.payload);accepted=true;
       }else if(d.type==="SLICE_STREAM"){
         if(!metadataParts||!same(d.revision,dataRev)||!exact(d.payload,["generation","chunkSeq","requestId","packet"])||![d.payload.generation,d.payload.chunkSeq,d.payload.requestId].every(posInt)||typeof onStream!=="function")throw Error("Invalid Slice stream envelope");
@@ -275,11 +294,12 @@ export function startLegacySliceClient({local=window,onData,onRender,onExport,st
         queued=[];dataRev={...d.revision};onData(d.payload);accepted=true;
       }else{
         if(!same(d.revision,dataRev))throw Error("Stale render/export request");
-        if(d.type==="SLICE_RENDER")onRender();else onExport();
+        if(d.type==="SLICE_VIEW_SETTINGS"){viewSettings=onViewSettings?.();if(!validSliceView(viewSettings))throw Error("Finish Full Slice rendering first");}
+        else if(d.type==="SLICE_RENDER")onRender();else onExport();
         accepted=true;
       }
-    }catch(e){status("Slice snapshot rejected: "+e.message);queued=[];dataRev=null;}
-    peer.postMessage({protocol:1,kind:"slice",token,type:"SLICE_ACK",bulkSeq:d.bulkSeq,revision:d.revision,accepted},origin);
+    }catch(e){status("Slice snapshot rejected: "+e.message);if(d.type!=="SLICE_VIEW_SETTINGS"){queued=[];dataRev=null;}}
+    peer.postMessage({protocol:1,kind:"slice",token,type:"SLICE_ACK",bulkSeq:d.bulkSeq,revision:d.revision,accepted,...(accepted&&d.type==="SLICE_VIEW_SETTINGS"?{viewSettings}:{})},origin);
     if(accepted){pump();if(d.type==="SLICE_METADATA")onRender();}
   }
   local.addEventListener("message",receive);client.start();

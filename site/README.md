@@ -1,43 +1,28 @@
-# PQViewer 3DXR — Development Preview
+# PQViewer 3DXR — U1 Plugin UI Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-03**
+**DEVELOPMENT TEST VERSION · plugin-preview-u1-01**
 
-This deployment is intended for developer-side testing and device verification during ongoing development, not general use or a stable release.
+This is an independent UI evaluation build, not a stable release or formal scientific acceptance.
 
 ## Start
 
-Open the [project root](https://mfukudaqed.github.io/PQViewer_3DXR/) over HTTPS, or serve this directory over HTTP on localhost. The root opens the inherited [3D viewer](viewer3d/preview/index.html). No application server or external CDN is required for the tested workflows. Do not open the files with file://.
+Open this deployment's own root over HTTPS, or serve this directory on localhost with `python3 -m http.server 8000 --bind 127.0.0.1`.
+The root opens the inherited [3D viewer](viewer3d/preview/index.html). Do not use file://.
 
-From this directory:
+## What's new in U1
 
-```bash
-python3 -m http.server 8000 --bind 127.0.0.1
-```
+- Expand **Plugins** in Control Panel. Check Isosurface and Slice independently, or use Show all / Hide all.
+- Basic, Advanced and Expert progressively disclose the existing settings. All checked + Expert gives access to the inherited controls.
+- These switches affect settings visibility only; they do not clear data, change a mesh, alter a calculation or stop an active Slice session.
+- Control popout inherits the Main visibility preferences when opened, then has its own presentation preferences. Slice has its own detail selector.
+- Standard Builder, Selection, shared source loading and the other inherited controls remain available.
 
-## Workflows
+Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows through Main. Retain original scientific data and check units and results independently. For Slice, wait for Full before exporting PNG.
 
-- Drop local XYZ/CIF structures or supported field data into the viewer.
-- Use the existing camera, labels and standard Builder controls for supported atom selection, addition, movement and Undo/Redo.
-- Open Control and Selection from the Main viewer; they share its committed editing state.
-- Open Slice for scalar field sections and supported vector/tensor glyphs. Preview and Full use a single Worker; wait for Full before exporting PNG. Capacity limits may reject a request without replacing the previous committed image.
-- Keep original scientific input files and independently verify physical units, coordinates and results.
+## Status
 
-The earlier beta's standalone plot and legacy structure URLs are not included; use the project root instead.
+Representative U1 Chromium checks passed: independent visibility, progressive detail, search, Control popout and Slice presentation preservation. Desktop and tablet/phone portrait/landscape screenshots are emulated viewports, not physical-device acceptance. Further R2 and plugin work remains. Speck external transfer is unavailable; the Speck rendering engine is not distributed.
 
-## Changes in Development Preview 03
+## License and source
 
-Corrected element/number labels, per-atom sphere radii, mouse Grab cursor tracking and the main viewer title. Touch-relative movement and cancellation remain. Real-device verification is still pending.
-
-## Development test status
-
-Representative structure editing, Slice, static delivery, and initial desktop/mobile-emulated UI checks have been completed. MathJax SVG remains the default; selected TeX extensions, accessibility text-generation callbacks and CommonHTML switching have local dependency evidence. Safari/device checks, native color picker, actual speech audio, all language/menu interactions, general MD integration, every legacy operation and formal scientific/performance acceptance are not certified. The Speck engine is not included; external transfer is unavailable.
-
-## GitHub Pages
-
-The existing public repository uses a manually triggered GitHub Actions workflow, **Deploy PQViewer test beta**, to validate the exact manifest and deploy only `site/`. Select GitHub Actions in Settings → Pages, and run the workflow on the approved main branch only after explicit deployment approval. Pushing alone does not initiate deployment. Do not select branch-root publishing. Keep relative paths and .nojekyll intact. No custom HTTP response headers are assumed; the prepared HTML includes its own CSP meta policy. Do not upload research data or development history.
-
-For the feature overview, actual illustrations, local usage and roadmap, see the [repository README](https://github.com/mfukudaQED/PQViewer_3DXR/blob/main/README.md).
-
-## License and corresponding source
-
-Project-owned editable files are MPL-2.0 ([LICENSE](LICENSE)). The distributed HTML, JavaScript, CSS, plugin manifests and catalog generator are corresponding editable source. Third-party terms remain separate: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES/README.md](LICENSES/README.md). See [CITATION.cff](CITATION.cff) and [manifest.json](manifest.json).
+Project-owned editable files are MPL-2.0 ([LICENSE](LICENSE)). The distributed source and catalog generator are included. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [LICENSES/README.md](LICENSES/README.md), [CITATION.cff](CITATION.cff) and [manifest.json](manifest.json).

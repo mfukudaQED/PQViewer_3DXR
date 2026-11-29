@@ -9,10 +9,8 @@
   'use strict';
 
   const rawApi = factory();
-  const unavailable=()=>{const e=globalScope.document?.getElementById('pqcaMdStatus');if(e)e.textContent='MD unavailable in this preview (future plugin).';};
-  const deny=function(){unavailable();throw Error('MD unavailable in this preview (future plugin).');};
-  const denyAsync=async function(){deny();};
-  const api=Object.freeze({...rawApi,ViewerAdapter:deny,PlaybackController:deny,attachViewer:deny,loadText:denyAsync,loadFile:denyAsync,setFrame:deny,stop:deny,play:deny,pause:deny,dispose:deny,configurePhysicalVisualization:deny,clearPhysicalVisualization:deny,installRenderHook:()=>{unavailable();return false;},drawLegacyWebGL:()=>{},updateAtomValueLabels:()=>{},augmentSelectionPanel:()=>{}});
+  const deny=function(){throw Error('Use the owned MD runtime instead of constructing an independent viewer adapter.');};
+  const api=Object.freeze({...rawApi,ViewerAdapter:deny,PlaybackController:deny,attachViewer:deny,dispose:deny,installRenderHook:()=>false});
 
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
@@ -24,7 +22,7 @@
     if (globalScope.document && typeof api.installUi === 'function') {
       const install = () => {
         api.installUi();
-        // MD drawing hooks are intentionally not installed in the preview.
+        // Main owns the frame session and the single draw hook.
       };
       if (globalScope.document.readyState === 'loading') globalScope.document.addEventListener('DOMContentLoaded', install, { once: true });
       else install();
@@ -528,6 +526,7 @@
       this.currentFrame = -1;
       this.committed = false;
       this.historyPushed = false;
+      this.sessionToken = null;
       this.metrics = { appliedFrames: 0, totalApplyMs: 0, maxApplyMs: 0, lastApplyMs: 0 };
     }
 
@@ -565,6 +564,17 @@
     }
 
     applyFrame(frame, options = {}) {
+      if(typeof document!=='undefined'){
+        const owner=globalThis.pqcaValidatedOwner;
+        if(!owner||!this.sessionToken||!this.trajectory)throw Error('No owned MD frame session');
+        const started=performance.now(),old=physicalVisualization.frame;
+        physicalVisualization.frame=frame;physicalVisualization.dirty=true;
+        try{owner.applyStructureFrame(this.sessionToken,frame,frameChargeColors(frame),!this.committed&&options.fit!==false);}
+        catch(e){physicalVisualization.frame=old;physicalVisualization.dirty=true;throw e;}
+        this.currentFrame=frame.index;this.committed=true;
+        const elapsed=performance.now()-started;this.metrics.appliedFrames++;this.metrics.totalApplyMs+=elapsed;this.metrics.lastApplyMs=elapsed;this.metrics.maxApplyMs=Math.max(this.metrics.maxApplyMs,elapsed);
+        return frame;
+      }
       const startedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
       if (!this.trajectory) throw new Error('No OpenMX MD trajectory is loaded.');
       const state = this.requireState();
@@ -616,6 +626,15 @@
         error.issues = validation.issues;
         throw error;
       }
+      if(typeof document!=='undefined'){
+        const owner=globalThis.pqcaValidatedOwner;
+        if(!owner||trajectory.atomCount>2000||trajectory.frameCount>500||trajectory.atomCount*trajectory.frameCount>100000)throw Error('MD preview capacity exceeded or owner unavailable');
+        if(this.sessionToken)this.stop({restore:true});
+        this.sessionToken=owner.beginFrameSession(owner.readRevision());
+        this.trajectory=trajectory;this.currentFrame=-1;this.committed=false;
+        try{return this.applyFrame(trajectory.frames[0],{fit:options.fitOnLoad!==false});}
+        catch(e){try{owner.endFrameSession(this.sessionToken,false);}catch(_){}this.sessionToken=null;this.trajectory=null;this.currentFrame=-1;releasePhysical();throw e;}
+      }
       if (this.snapshot) {
         const oldSnapshot = this.snapshot;
         this.restoreScene(oldSnapshot);
@@ -644,6 +663,15 @@
     }
 
     stop(options = {}) {
+      if(typeof document!=='undefined'){
+        if(this.sessionToken){
+          const owner=globalThis.pqcaValidatedOwner,token=this.sessionToken;
+          releasePhysical();
+          try{owner.endFrameSession(token,options.restore===false);}
+          finally{this.sessionToken=null;this.trajectory=null;this.currentFrame=-1;this.committed=false;}
+        }
+        return;
+      }
       const restore = options.restore !== false;
       if (restore && this.snapshot) this.restoreScene(this.snapshot);
       this.snapshot = null;
@@ -659,7 +687,7 @@
       return Object.freeze({
         loaded: !!this.trajectory, sourceName: this.trajectory ? this.trajectory.sourceName : null,
         currentFrame: this.currentFrame, frameCount: this.trajectory ? this.trajectory.frameCount : 0,
-        hasSnapshot: !!this.snapshot,
+        hasSnapshot: !!this.snapshot||!!this.sessionToken,
         performance: Object.freeze({ appliedFrames: this.metrics.appliedFrames, lastApplyMs: this.metrics.lastApplyMs,
           averageApplyMs: this.metrics.appliedFrames ? this.metrics.totalApplyMs / this.metrics.appliedFrames : 0, maxApplyMs: this.metrics.maxApplyMs })
       });
@@ -669,22 +697,37 @@
   let activeAdapter = null;
   function attachViewer(hooks = {}) { activeAdapter = new ViewerAdapter(hooks); return activeAdapter; }
   function getAdapter() { if (!activeAdapter) activeAdapter = new ViewerAdapter(); return activeAdapter; }
-  async function loadText(input, sourceName = 'loaded.md', options = {}) {
-    const parseOptions = Object.assign({}, options, { sourceName });
-    const trajectory = options.asyncParse === false ? parseOpenMXMD(input, parseOptions) : await parseOpenMXMDAsync(input, parseOptions);
-    getAdapter().load(trajectory, options);
+  let loadGeneration=0;
+  function prepareLoad(){
+    if(typeof document==='undefined')return null;
+    const owner=globalThis.pqcaValidatedOwner;
+    if(!owner||owner.isBlocked()&&!getAdapter().sessionToken)throw Error('Viewer busy');
+    return {revision:owner.readRevision(),generation:++loadGeneration};
+  }
+  async function loadPreparedText(input,sourceName,options,expected){
+    if(typeof document!=='undefined'&&new TextEncoder().encode(String(input)).byteLength>2*1024*1024)throw Error('MD preview file capacity exceeded');
+    const parseOptions=Object.assign({},options,{sourceName});
+    const trajectory=options.asyncParse===false?parseOpenMXMD(input,parseOptions):await parseOpenMXMDAsync(input,parseOptions);
+    if(expected&&(expected.generation!==loadGeneration||JSON.stringify(expected.revision)!==JSON.stringify(globalThis.pqcaValidatedOwner.readRevision())))throw Error('Stale MD load');
+    if(options.alive&&!options.alive())throw Error('MD request cancelled');
+    if(typeof document!=='undefined')ensurePlaybackController().pause();
+    getAdapter().load(trajectory,options);
+    if(typeof document!=='undefined'){const c=ensurePlaybackController();c.setTrajectory(trajectory);c.configure(readPlaybackOptions());}
     return trajectory;
   }
+  async function loadText(input, sourceName = 'loaded.md', options = {}) {return loadPreparedText(input,sourceName,options,prepareLoad());}
   async function loadFile(file, options = {}) {
     if (!file) throw new TypeError('A File object is required.');
+    const expected=prepareLoad();
+    if(typeof document!=='undefined'&&file.size>2*1024*1024)throw Error('MD preview file capacity exceeded');
     let text;
-    if (typeof file.text === 'function') text = await file.text();
-    else if (typeof options.readFileText === 'function') text = await options.readFileText(file);
+    if(typeof file.text==='function')text=await file.text();
+    else if(typeof options.readFileText==='function')text=await options.readFileText(file);
     else throw new TypeError('The supplied file cannot be read as text.');
-    return loadText(text, file.name || 'loaded.md', options);
+    return loadPreparedText(text,file.name||'loaded.md',options,expected);
   }
-  function setFrame(index) { return getAdapter().setFrame(index); }
-  function stop(options = {}) { return getAdapter().stop(options); }
+  function setFrame(index) { return typeof document==='undefined'?getAdapter().setFrame(index):ensurePlaybackController().seek(index); }
+  function stop(options = {}) { loadGeneration++;return typeof document==='undefined'?getAdapter().stop(options):ensurePlaybackController().stop(options); }
   function getViewerAdapterState() { return getAdapter().getPlaybackState(); }
 
 
@@ -807,7 +850,7 @@
       while (this.accumulatorMs >= interval && steps < this.maxStepsPerTick && this.status === 'playing') {
         this.accumulatorMs -= interval;
         steps += 1;
-        if (!this.advance()) break;
+        try{if(!this.advance())break;}catch(error){this.cancelLoop();this.status='paused';this.emit();showUiError(error);break;}
       }
       if (steps === this.maxStepsPerTick) this.accumulatorMs = Math.min(this.accumulatorMs, interval);
       if (this.status === 'playing') this.requestId = this.raf(this.boundTick);
@@ -875,7 +918,18 @@
     return t >= 0 ? `rgb(255,${q},${q})` : `rgb(${q},${q},255)`;
   }
 
+  function frameChargeColors(frame){
+    if(!physicalVisualization.enabled.charge)return null;
+    return frame.atoms.map(a=>{
+      if(!Number.isFinite(a.netCharge))return null;
+      const rgb=scalarColor(a.netCharge,physicalVisualization.chargeRange).match(/\d+/g).map(Number);
+      return '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+    });
+  }
   function applyChargeColors(frame) {
+    if(typeof document!=='undefined'){
+      const a=getAdapter();if(a.sessionToken)globalThis.pqcaValidatedOwner.setFrameColors(a.sessionToken,frameChargeColors(frame));return;
+    }
     const state = getAdapter().hooks.getState && getAdapter().hooks.getState();
     if (!state || !Array.isArray(state.atoms) || !frame) return;
     if (!physicalVisualization.originalColors || physicalVisualization.originalColors.length !== state.atoms.length) {
@@ -1014,14 +1068,15 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
   function sig3(value) { return Number.isFinite(value) ? Number(value).toPrecision(3) : 'n/a'; }
   function vectorText(v) { return v && v.every(Number.isFinite) ? `(${v.map(sig3).join(', ')})` : 'n/a'; }
   function ensureLabelLayer() { let layer=document.getElementById('pqcaMdValueLabels'); if(!layer){layer=document.createElement('div');layer.id='pqcaMdValueLabels';layer.className='labelOverlay';layer.style.zIndex='16';(document.querySelector('.plotBox')||document.body).appendChild(layer);} physicalVisualization.labelLayer=layer; return layer; }
-  function updateAtomValueLabels() { if(typeof document==='undefined')return; const frame=physicalVisualization.frame,layer=ensureLabelLayer(); layer.textContent=''; if(!frame||(!physicalVisualization.enabled.chargeLabels&&!physicalVisualization.enabled.spinLabels))return; const project=getAdapter().hooks.worldToScreen; if(typeof project!=='function')return; frame.atoms.forEach((atom,i)=>{const sp=project(atom.position);if(!sp||sp.depth<=0)return;const parts=[];if(physicalVisualization.enabled.chargeLabels&&Number.isFinite(atom.netCharge))parts.push(sig3(atom.netCharge));if(physicalVisualization.enabled.spinLabels){const sv=spinVector(atom);if(sv)parts.push(sig3(Math.hypot(...sv)));}if(!parts.length)return;const d=document.createElement('div');d.className='atomLabel';d.style.fontSize='13px';d.style.left=`${sp.x-(document.querySelector('.plotBox')?.getBoundingClientRect().left||0)}px`;d.style.top=`${sp.y-(document.querySelector('.plotBox')?.getBoundingClientRect().top||0)-18}px`;d.textContent=parts.join(' ');layer.appendChild(d);}); }
+  function updateAtomValueLabels() { if(typeof document==='undefined')return; const frame=physicalVisualization.frame;if(!frame||(!physicalVisualization.enabled.chargeLabels&&!physicalVisualization.enabled.spinLabels)){if(physicalVisualization.labelLayer)physicalVisualization.labelLayer.textContent='';return;}const layer=ensureLabelLayer();layer.textContent=''; const project=getAdapter().hooks.worldToScreen; if(typeof project!=='function')return; frame.atoms.forEach((atom,i)=>{const sp=project(atom.position);if(!sp||sp.depth<=0)return;const parts=[];if(physicalVisualization.enabled.chargeLabels&&Number.isFinite(atom.netCharge))parts.push(sig3(atom.netCharge));if(physicalVisualization.enabled.spinLabels){const sv=spinVector(atom);if(sv)parts.push(sig3(Math.hypot(...sv)));}if(!parts.length)return;const d=document.createElement('div');d.className='atomLabel';d.style.fontSize='13px';d.style.left=`${sp.x-(document.querySelector('.plotBox')?.getBoundingClientRect().left||0)}px`;d.style.top=`${sp.y-(document.querySelector('.plotBox')?.getBoundingClientRect().top||0)-18}px`;d.textContent=parts.join(' ');layer.appendChild(d);}); }
   function augmentSelectionPanel() { const box=document.getElementById('selectionCoordBox'),state=getAdapter().hooks.getState&&getAdapter().hooks.getState(),frame=physicalVisualization.frame;if(!box||!state||!frame)return;let old=document.getElementById('pqcaMdSelectionPhysical');if(old)old.remove();const ids=Array.from(new Set((state.selectedAtoms||[]).map(x=>x.baseIndex).filter(Number.isInteger)));if(!ids.length)return;const div=document.createElement('div');div.id='pqcaMdSelectionPhysical';div.className='measureBlock';let html='<b>OpenMX MD physical quantities</b><table class="selectionTable"><thead><tr><th>atom</th><th>Q</th><th>m</th><th>theta</th><th>phi</th><th>spin (x,y,z)</th></tr></thead><tbody>';ids.forEach(i=>{const a=frame.atoms[i];if(!a)return;html+=`<tr><td>${i+1} ${a.symbol}</td><td>${sig3(a.netCharge)}</td><td>${sig3(a.magneticMoment)}</td><td>${a.spinAnglesDeg?sig3(a.spinAnglesDeg[0]):'n/a'}</td><td>${a.spinAnglesDeg?sig3(a.spinAnglesDeg[1]):'n/a'}</td><td>${vectorText(spinVector(a))}</td></tr>`;});div.innerHTML=html+'</tbody></table>';box.appendChild(div); }
 
   function getPhysicalVisualizationDiagnostics() { const frame=physicalVisualization.frame; return {version:VERSION,hasFrame:!!frame,atomCount:frame&&frame.atoms?frame.atoms.length:0,enabled:Object.assign({},physicalVisualization.enabled),instanceCount:physicalVisualization.instanceCount,dirty:physicalVisualization.dirty,hasGL:!!physicalVisualization.gl,hasProgram:!!physicalVisualization.program,forceFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>a.force&&a.force.every(Number.isFinite))),velocityFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>a.velocity&&a.velocity.every(Number.isFinite))),spinFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>spinVector(a))) }; }
 
-  function configurePhysicalVisualization(options = {}) { ['force','velocity','spin','charge','chargeLabels','spinLabels'].forEach(key=>{if(key in options)physicalVisualization.enabled[key]=!!options[key];}); ['forceScale','velocityScale','spinScale'].forEach(key=>{if(Number.isFinite(Number(options[key])))physicalVisualization.scales[key.replace('Scale','')]=Number(options[key]);}); ['forceConeScale','velocityConeScale','spinConeScale'].forEach(key=>{const value=Number(options[key]);if(Number.isFinite(value)&&value>0)physicalVisualization.coneScales[key.replace('ConeScale','')]=Math.max(0.05,Math.min(20,value));}); ['forceOrigin','velocityOrigin','spinOrigin'].forEach(key=>{const value=options[key];if(['head','tail','center'].includes(value))physicalVisualization.origins[key.replace('Origin','')]=value;});if(Number.isFinite(Number(options.chargeRange))&&Number(options.chargeRange)>0)physicalVisualization.chargeRange=Number(options.chargeRange);const a=getAdapter(),f=a.trajectory&&a.currentFrame>=0?a.trajectory.frames[a.currentFrame]:null;if(f){physicalVisualization.frame=f;applyChargeColors(f);physicalVisualization.dirty=true;if(a.hooks.requestRebuild)a.hooks.requestRebuild();if(a.hooks.requestRender)a.hooks.requestRender();}augmentSelectionPanel();updateAtomValueLabels();return getPhysicalVisualizationState(); }
+  function configurePhysicalVisualization(options = {}) { ['force','velocity','spin','charge','chargeLabels','spinLabels'].forEach(key=>{if(key in options)physicalVisualization.enabled[key]=!!options[key];}); ['forceScale','velocityScale','spinScale'].forEach(key=>{if(Number.isFinite(Number(options[key])))physicalVisualization.scales[key.replace('Scale','')]=Number(options[key]);}); ['forceConeScale','velocityConeScale','spinConeScale'].forEach(key=>{const value=Number(options[key]);if(Number.isFinite(value)&&value>0)physicalVisualization.coneScales[key.replace('ConeScale','')]=Math.max(0.05,Math.min(20,value));}); ['forceOrigin','velocityOrigin','spinOrigin'].forEach(key=>{const value=options[key];if(['head','tail','center'].includes(value))physicalVisualization.origins[key.replace('Origin','')]=value;});if(Number.isFinite(Number(options.chargeRange))&&Number(options.chargeRange)>0)physicalVisualization.chargeRange=Number(options.chargeRange);const a=getAdapter(),f=a.trajectory&&a.currentFrame>=0?a.trajectory.frames[a.currentFrame]:null;if(f){physicalVisualization.frame=f;physicalVisualization.dirty=true;applyChargeColors(f);if(typeof document==='undefined'){if(a.hooks.requestRebuild)a.hooks.requestRebuild();if(a.hooks.requestRender)a.hooks.requestRender();}}augmentSelectionPanel();updateAtomValueLabels();return getPhysicalVisualizationState(); }
   function getPhysicalVisualizationState(){return Object.freeze({enabled:Object.freeze(Object.assign({},physicalVisualization.enabled)),scales:Object.freeze(Object.assign({},physicalVisualization.scales)),coneScales:Object.freeze(Object.assign({},physicalVisualization.coneScales)),origins:Object.freeze(Object.assign({},physicalVisualization.origins)),chargeRange:physicalVisualization.chargeRange});}
-  function clearPhysicalVisualization(){const f=physicalVisualization.frame;physicalVisualization.enabled={force:false,velocity:false,spin:false,charge:false,chargeLabels:false,spinLabels:false};if(f)applyChargeColors(f);if(physicalVisualization.gl){if(physicalVisualization.buffer)physicalVisualization.gl.deleteBuffer(physicalVisualization.buffer);if(physicalVisualization.program)physicalVisualization.gl.deleteProgram(physicalVisualization.program);}if(physicalVisualization.labelLayer)physicalVisualization.labelLayer.remove();Object.assign(physicalVisualization,{frame:null,originalColors:null,gl:null,program:null,buffer:null,instanceCount:0,dirty:true,labelLayer:null});}
+  function clearPhysicalVisualization(){const f=physicalVisualization.frame;physicalVisualization.enabled={force:false,velocity:false,spin:false,charge:false,chargeLabels:false,spinLabels:false};if(f)applyChargeColors(f);releasePhysical();}
+  function releasePhysical(){if(physicalVisualization.gl){if(physicalVisualization.buffer)physicalVisualization.gl.deleteBuffer(physicalVisualization.buffer);if(physicalVisualization.program)physicalVisualization.gl.deleteProgram(physicalVisualization.program);}if(physicalVisualization.labelLayer)physicalVisualization.labelLayer.remove();Object.assign(physicalVisualization,{frame:null,originalColors:null,gl:null,program:null,buffer:null,instanceCount:0,dirty:true,labelLayer:null});}
 
   function ensurePlaybackController(options = {}) {
     if (!playbackController || playbackController.adapter !== getAdapter()) {
@@ -1069,7 +1124,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     if (metadata) metadata.textContent = current
       ? `time ${formatMetadata(current.metadata.timeFs)} fs | energy ${formatMetadata(current.metadata.energyHartree)} Hartree | temperature ${formatMetadata(current.metadata.temperatureK)} K | SCF ${current.scfConverged == null ? 'unknown' : current.scfConverged ? 'converged' : 'not converged'}`
       : 'No frame metadata.';
-    if (current) { physicalVisualization.frame = current; physicalVisualization.dirty = true; applyChargeColors(current); augmentSelectionPanel(); }
+    if(current)augmentSelectionPanel();else document.getElementById('pqcaMdSelectionPhysical')?.remove();
     const status = uiElement('pqcaMdStatus');
     if (status) status.textContent = state.status;
   }
@@ -1121,7 +1176,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     else controlPanel.appendChild(tab);
     const controller = ensurePlaybackController(options);
     const listen = (element, event, handler, capture) => {
-      const safeHandler=element===document?handler:(e)=>{e.preventDefault();const status=uiElement('pqcaMdStatus');if(status)status.textContent='MD unavailable in this preview (future plugin).';if(element.id==='pqcaMdFileInput')element.value='';};
+      const safeHandler=element===document?handler:(e)=>{try{Promise.resolve(handler(e)).catch(showUiError);}catch(error){showUiError(error);}};
       element.addEventListener(event, safeHandler, capture);
       uiDisposers.push(() => element.removeEventListener(event, safeHandler, capture));
     };
@@ -1129,8 +1184,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     listen(uiElement('pqcaMdOpen'), 'click', () => fileInput.click());
     listen(fileInput, 'change', async () => {
       const file = fileInput.files && fileInput.files[0];
-      if (file) await loadFileWithUi(file);
-      fileInput.value = '';
+      try{if(file)await loadFileWithUi(file);}finally{fileInput.value='';}
     });
     listen(uiElement('pqcaMdPlayPause'), 'click', () => {
       if (controller.status === 'playing') controller.pause();
@@ -1138,9 +1192,9 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     });
     listen(uiElement('pqcaMdFirst'), 'click', () => controller.seek(0));
     listen(uiElement('pqcaMdLast'), 'click', () => controller.seek(Math.max(0, getAdapter().trajectory.frameCount - 1)));
-    listen(uiElement('pqcaMdPrev'), 'click', () => { controller.configure({direction:-1}); controller.advance(); controller.status = 'paused'; updateUi(controller.getState()); });
-    listen(uiElement('pqcaMdNext'), 'click', () => { controller.configure({direction:1}); controller.advance(); controller.status = 'paused'; updateUi(controller.getState()); });
-    listen(uiElement('pqcaMdStop'), 'click', () => controller.stop({restore: uiElement('pqcaMdRestore').checked}));
+    listen(uiElement('pqcaMdPrev'), 'click', () => { controller.pause();controller.configure({direction:-1}); controller.advance(); controller.status = 'paused'; updateUi(controller.getState()); });
+    listen(uiElement('pqcaMdNext'), 'click', () => { controller.pause();controller.configure({direction:1}); controller.advance(); controller.status = 'paused'; updateUi(controller.getState()); });
+    listen(uiElement('pqcaMdStop'), 'click', () => stop({restore: uiElement('pqcaMdRestore').checked}));
     listen(uiElement('pqcaMdFrame'), 'input', (event) => controller.seek(Number(event.target.value)));
     ['pqcaMdShowForce','pqcaMdShowVelocity','pqcaMdShowSpin','pqcaMdShowCharge','pqcaMdChargeLabels','pqcaMdSpinLabels','pqcaMdForceScale','pqcaMdVelocityScale','pqcaMdSpinScale','pqcaMdForceConeScale','pqcaMdVelocityConeScale','pqcaMdSpinConeScale','pqcaMdForceOrigin','pqcaMdVelocityOrigin','pqcaMdSpinOrigin','pqcaMdChargeRange'].forEach((id) => listen(uiElement(id), 'change', () => configurePhysicalVisualization(readPhysicalOptions())));
     ['pqcaMdFps','pqcaMdLoop','pqcaMdReverse','pqcaMdSkipScf'].forEach((id) => listen(uiElement(id), 'change', () => controller.configure(readPlaybackOptions())));
@@ -1154,7 +1208,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
         showUiError(new Error('Drop exactly one .md file, separately from other file types.'));
         return;
       }
-      const status=uiElement('pqcaMdStatus');if(status)status.textContent='MD unavailable in this preview (future plugin).';
+      try{await loadFileWithUi(mdFiles[0]);}catch(error){showUiError(error);}
     };
     listen(document, 'drop', dropHandler, true);
     document.querySelectorAll('input[type=file]').forEach((input) => {
@@ -1164,12 +1218,31 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     });
     uiInstalled = true;
     updateUi(controller.getState());
-    uiElement('pqcaMdStatus').textContent='MD unavailable in this preview (future plugin).';
+    uiElement('pqcaMdStatus').textContent='empty';
     return true;
   }
 
   function readPhysicalOptions() { return { force:uiElement('pqcaMdShowForce')?.checked, velocity:uiElement('pqcaMdShowVelocity')?.checked, spin:uiElement('pqcaMdShowSpin')?.checked, charge:uiElement('pqcaMdShowCharge')?.checked, chargeLabels:uiElement('pqcaMdChargeLabels')?.checked, spinLabels:uiElement('pqcaMdSpinLabels')?.checked, forceScale:Number(uiElement('pqcaMdForceScale')?.value), velocityScale:Number(uiElement('pqcaMdVelocityScale')?.value), spinScale:Number(uiElement('pqcaMdSpinScale')?.value), forceConeScale:Number(uiElement('pqcaMdForceConeScale')?.value), velocityConeScale:Number(uiElement('pqcaMdVelocityConeScale')?.value), spinConeScale:Number(uiElement('pqcaMdSpinConeScale')?.value), forceOrigin:uiElement('pqcaMdForceOrigin')?.value, velocityOrigin:uiElement('pqcaMdVelocityOrigin')?.value, spinOrigin:uiElement('pqcaMdSpinOrigin')?.value, chargeRange:Number(uiElement('pqcaMdChargeRange')?.value) }; }
 
+  // The legacy panel and its detached copy share the same playback semantics.
+  function applyPanelControl(id,value){
+    const c=ensurePlaybackController();
+    if(id==='pqcaMdStop'){stop({restore:uiElement('pqcaMdRestore').checked});return;}
+    if(id==='pqcaMdPlayPause'){if(c.status==='playing')c.pause();else c.play(readPlaybackOptions());return;}
+    if(id==='pqcaMdFirst'||id==='pqcaMdLast'){c.seek(id==='pqcaMdFirst'?0:getAdapter().trajectory.frameCount-1);return;}
+    if(id==='pqcaMdPrev'||id==='pqcaMdNext'){c.pause();c.configure({direction:id==='pqcaMdPrev'?-1:1});c.advance();c.status='paused';updateUi(c.getState());return;}
+    if(id==='pqcaMdFrame'){c.seek(value);return;}
+    const playback=['pqcaMdFps','pqcaMdLoop','pqcaMdReverse','pqcaMdSkipScf'];
+    const local=['pqcaMdFitOnLoad','pqcaMdRestore'];
+    const physical=['pqcaMdShowForce','pqcaMdShowVelocity','pqcaMdShowSpin','pqcaMdShowCharge','pqcaMdChargeLabels','pqcaMdSpinLabels','pqcaMdForceScale','pqcaMdVelocityScale','pqcaMdSpinScale','pqcaMdForceConeScale','pqcaMdVelocityConeScale','pqcaMdSpinConeScale','pqcaMdForceOrigin','pqcaMdVelocityOrigin','pqcaMdSpinOrigin','pqcaMdChargeRange'];
+    if(![...playback,...local,...physical].includes(id))throw Error('Unknown MD control');
+    const e=uiElement(id);if(!e)throw Error('MD control unavailable');
+    if(e.type==='checkbox'){if(typeof value!=='boolean')throw Error('Invalid MD checkbox');e.checked=value;}
+    else if(e.tagName==='SELECT'){if(typeof value!=='string'||![...e.options].some(o=>o.value===value))throw Error('Invalid MD choice');e.value=value;}
+    else {if(!Number.isFinite(value)||e.min!==''&&value<Number(e.min)||e.max!==''&&value>Number(e.max))throw Error('Invalid MD numeric setting');e.value=String(value);}
+    if(playback.includes(id))c.configure(readPlaybackOptions());
+    else if(physical.includes(id))configurePhysicalVisualization(readPhysicalOptions());
+  }
   function readPlaybackOptions() {
     return {
       fps: Number(uiElement('pqcaMdFps') ? uiElement('pqcaMdFps').value : 10),
@@ -1270,6 +1343,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     pause,
     dispose,
     configurePhysicalVisualization,
+    applyPanelControl,
     getPhysicalVisualizationState,
     clearPhysicalVisualization,
     installRenderHook,

@@ -1,3 +1,4 @@
 // Generated static catalog.
-export default [{manifest:{"id":"pqviewer.slice","name":"Slice","version":"0.1.0","apiVersion":"^1.0.0","entry":"./index.js","types":["Tool","Analysis"],"activation":{"onStartup":false},"dependencies":[{"id":"pqviewer.spatial2d","version":"0.1.0"}],"license":"MPL-2.0"},load:()=>import("./slice/index.js")},
+export default [{manifest:{"id":"pqviewer.isosurface","name":"Isosurface","version":"0.1.0","apiVersion":"^1.0.0","entry":"./index.js","types":["Representation3D"],"activation":{"onStartup":false},"dependencies":[],"license":"MPL-2.0"},load:()=>import("./isosurface/index.js")},
+{manifest:{"id":"pqviewer.slice","name":"Slice","version":"0.1.0","apiVersion":"^1.0.0","entry":"./index.js","types":["Tool","Analysis"],"activation":{"onStartup":false},"dependencies":[{"id":"pqviewer.spatial2d","version":"0.1.0"}],"license":"MPL-2.0"},load:()=>import("./slice/index.js")},
 {manifest:{"id":"pqviewer.spatial2d","name":"2D Plot","version":"0.1.0","apiVersion":"^1.0.0","entry":"./index.js","types":["SpatialRepresentation2D"],"activation":{"onStartup":true},"dependencies":[],"license":"MPL-2.0"},load:()=>import("./spatial2d/index.js")}];

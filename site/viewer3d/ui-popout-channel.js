@@ -52,15 +52,17 @@ function matches(e,peer,origin,kind,token) {
   return e.source === peer && e.origin === origin && d && d.protocol === PROTOCOL &&
     d.kind === kind && d.token === token && counter(d.seq) && d.seq > 0;
 }
+// Fixed async operations prepare data before the same synchronous owner commit.
+const fileArgs=(args,local)=>exact(args,["files"])&&Array.isArray(args.files)&&args.files.length>=1&&args.files.length<=4&&typeof local.File==="function"&&args.files.every(f=>f instanceof local.File&&f.name.length<=256&&counter(f.size));
+const boundedRequest=(d,local)=>d.type==="FILES"?fileArgs(d.args,local)&&bounded({...d,args:{}}):bounded(d);
 // The supplied registry must contain reviewed semantic operations, never selectors or event names.
-// apply must be synchronous and transactional; the owner provides rollback and revision tracking.
 export function createPopoutHost({local,peer,origin,kind,token,operations,readRevision,isBlocked,onClose=()=>{}}) {
   checkBinding({local,peer,origin,kind,token});
   if (!(operations instanceof Map) || typeof readRevision !== "function" || typeof isBlocked !== "function")
     throw new Error("Missing operation owner");
   const registry = new Map(operations);
   for (const [name, op] of registry)
-    if (typeof name !== "string" || typeof op?.validate !== "function" || typeof op?.apply !== "function")
+    if (typeof name !== "string" || typeof op?.validate !== "function" || (typeof op?.apply !== "function"&&typeof op?.applyAsync !== "function"))
       throw new Error("Invalid operation registry");
   let incoming=0, outgoing=0, ready=false, closed=false, busy=false, timer, handshakeTimer;
   function dispose() {
@@ -76,36 +78,50 @@ export function createPopoutHost({local,peer,origin,kind,token,operations,readRe
     try { peer.postMessage({...envelope(kind,token,type,++outgoing),...data},origin); }
     catch (_) { dispose(); }
   }
-  function ack(request,code) {
+  function ack(request,code,blob) {
     let revision=null;
     try { const r=readRevision(); if (revisionOK(r)) revision={...r}; } catch (_) {}
-    send("ACK",{request,code,revision});
+    send("ACK",blob===undefined?{request,code,revision}:{request,code,revision,blob});
   }
   function receive(e) {
     if (closed || peer.closed) { dispose(); return; }
     if (!matches(e,peer,origin,kind,token)) return;
     const d=e.data, head=["protocol","kind","token","type","seq"];
-    if (d.seq !== incoming+1 || !bounded(d)) return;
+    if (d.seq !== incoming+1 || !boundedRequest(d,local)) return;
     if (d.type === "READY" && exact(d,head) && !ready) {
       incoming=d.seq; ready=true; local.clearTimeout(handshakeTimer); ack(d.seq,"COMMITTED"); return;
     }
     if (!ready) return;
     if (d.type === "CLOSED" && exact(d,head)) { incoming=d.seq; dispose(); return; }
+    if (busy) return;
     if (d.type === "SYNC" && exact(d,head)) { incoming=d.seq; ack(d.seq,"COMMITTED"); return; }
-    if (d.type !== "COMMAND" || !exact(d,[...head,"expected","action","args"])) return;
+    if (!["COMMAND","ASYNC","FILES"].includes(d.type) || !exact(d,[...head,"expected","action","args"])) return;
     incoming=d.seq;
     const op=registry.get(d.action);
-    if (!op || !revisionOK(d.expected)) { ack(d.seq,"INVALID_ARGUMENT"); return; }
+    if (!op || !revisionOK(d.expected) || (d.type==="COMMAND"?typeof op.apply!=="function":typeof op.applyAsync!=="function"||!!op.files!==(d.type==="FILES"))) { ack(d.seq,"INVALID_ARGUMENT"); return; }
     try {
       if (busy || isBlocked(d.action)) { ack(d.seq,"BUSY"); return; }
-      if (!sameRevision(d.expected,readRevision())) { ack(d.seq,"STALE_STATE"); return; }
+      const current=readRevision();
+      if (!(op.matchRevision?op.matchRevision(d.expected,current):sameRevision(d.expected,current))) { ack(d.seq,"STALE_STATE"); return; }
       if (!op.validate(d.args)) { ack(d.seq,"INVALID_ARGUMENT"); return; }
       busy=true;
+      if(d.type!=="COMMAND"){
+        const alive=()=>!closed&&!peer.closed;
+        Promise.resolve().then(()=>{
+          if(!alive()||!sameRevision(d.expected,readRevision()))throw Error("Stale request");
+          return op.applyAsync(d.args,d.expected,alive);
+        }).then(result=>{
+          if(!alive())return;
+          if(op.blob){if(!(result instanceof local.Blob)||result.type!=="text/plain")throw Error("Invalid clipboard result");ack(d.seq,"COMMITTED",result);}
+          else {if(result!==undefined)throw Error("Async commit must not return data");ack(d.seq,"COMMITTED");}
+        }).catch(()=>{if(alive())ack(d.seq,"UNAVAILABLE");}).finally(()=>{busy=false;});
+        return;
+      }
       const result=op.apply(d.args,d.expected);
       if (result !== undefined) throw new Error("Operation must return synchronously without a value");
       ack(d.seq,"COMMITTED");
     } catch (_) { ack(d.seq,"UNAVAILABLE"); }
-    finally { busy=false; }
+    finally { if(d.type==="COMMAND")busy=false; }
   }
   local.addEventListener("message",receive);
   local.addEventListener("pagehide",dispose);
@@ -116,7 +132,7 @@ export function createPopoutHost({local,peer,origin,kind,token,operations,readRe
 // No automatic retries. Timeout means outcome unknown; re-open a session before further commands.
 export function createPopoutClient({local,peer,origin,kind,token,onAck=()=>{},onClose=()=>{}}) {
   checkBinding({local,peer,origin,kind,token});
-  let outgoing=0,incoming=0,pending=null,revision=null,closed=false,ready=false,timeout,timer;
+  let outgoing=0,incoming=0,pending=null,pendingBlob=false,revision=null,closed=false,ready=false,timeout,timer;
   function dispose() {
     if(closed)return;
     closed=true; ready=false; pending=null;
@@ -132,21 +148,24 @@ export function createPopoutClient({local,peer,origin,kind,token,onAck=()=>{},on
   function send(type,extra={}) {
     if(closed || peer.closed || pending!==null)return false;
     const msg={...envelope(kind,token,type,outgoing+1),...extra};
-    if(!bounded(msg))return false;
-    pending=++outgoing;
-    timeout=local.setTimeout(()=>{const request=pending;dispose();onAck({request,code:"TIMEOUT",revision:null});},5000);
+    if(!boundedRequest(msg,local))return false;
+    pending=++outgoing;pendingBlob=type==="ASYNC"&&extra.action.startsWith("clipboard.");
+    timeout=local.setTimeout(()=>{const request=pending;close();onAck({request,code:"TIMEOUT",revision:null});},type==="ASYNC"||type==="FILES"?60000:5000);
     try { peer.postMessage(msg,origin); } catch (_) { dispose(); return false; }
     return true;
   }
   function receive(e) {
     if(closed || !matches(e,peer,origin,kind,token))return;
     const d=e.data;
-    if(!bounded(d) || !exact(d,["protocol","kind","token","type","seq","request","code","revision"]) ||
+    const hasBlob=Object.hasOwn(d,"blob");
+    if(hasBlob&&(!pendingBlob||d.code!=="COMMITTED"||typeof local.Blob!=="function"||!(d.blob instanceof local.Blob)||d.blob.type!=="text/plain"))return;
+    const {blob,...header}=d;
+    if(!bounded(header) || !exact(header,["protocol","kind","token","type","seq","request","code","revision"]) ||
        d.type!=="ACK" || d.seq!==incoming+1 || d.request!==pending || !CODES.has(d.code) ||
        !(d.revision===null || revisionOK(d.revision)))return;
     incoming=d.seq; pending=null; local.clearTimeout(timeout);
     revision=d.revision===null?null:{...d.revision}; ready=revision!==null;
-    onAck({request:d.request,code:d.code,revision:revision&&{...revision}});
+    onAck({request:d.request,code:d.code,revision:revision&&{...revision},...(hasBlob?{blob}:{} )});
   }
   local.addEventListener("message",receive);
   local.addEventListener("pagehide",close);
@@ -157,6 +176,8 @@ export function createPopoutClient({local,peer,origin,kind,token,onAck=()=>{},on
     command:(action,args)=>ready&&typeof action==="string"&&send("COMMAND",{expected:{...revision},action,args}),
     // Bind an action to the actual snapshot displayed by the caller, not a newer SYNC ACK.
     commandAt:(expected,action,args)=>ready&&revisionOK(expected)&&typeof action==="string"&&send("COMMAND",{expected:{...expected},action,args}),
+    asyncAt:(expected,action,args)=>ready&&revisionOK(expected)&&typeof action==="string"&&send("ASYNC",{expected:{...expected},action,args}),
+    filesAt:(expected,action,files)=>ready&&revisionOK(expected)&&typeof action==="string"&&send("FILES",{expected:{...expected},action,args:{files}}),
     close,dispose,get ready(){return ready;},get closed(){return closed;}
   });
 }

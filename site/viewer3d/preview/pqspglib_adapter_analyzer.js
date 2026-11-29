@@ -300,10 +300,14 @@ global.PQCA.SpglibWasmAdapter = api;
     if(adapter && typeof adapter.init==='function') await adapter.init();
     return detectAdapter();
   }
+  function symmetryCurrent(expected,options){
+    const boundary=globalThis.pqcaLegacyWriterBoundary;
+    if(options?.alive&&!options.alive()||boundary.busy()||JSON.stringify(expected)!==JSON.stringify(boundary.revision()))throw Error("Stale symmetry result");
+  }
   async function analyze(options){
-    const adapter=await ensureAdapter();
-    const hooks=state.hooks||{};
+    const expected=globalThis.pqcaLegacyWriterBoundary.prepare(),hooks=state.hooks||{};
     const struct=normalizeStructure(hooks.getStructure?hooks.getStructure():null);
+    const adapter=await ensureAdapter();
     if(!struct || !struct.lattice.length || !struct.positions.length) return failResult('No crystal structure is available.');
     if(!adapter) return failResult('spglib-WASM adapter is not loaded. Load an analyzer-specific adapter module before using symmetry analysis.', {structure:struct});
     const symprec=+(options&&options.symprec||1e-5);
@@ -317,13 +321,14 @@ global.PQCA.SpglibWasmAdapter = api;
       if(sg && typeof sg.then==='function') sg=await sg;
       spacegroup=sg;
     }
+    symmetryCurrent(expected,options);
     state.last=okResult({kind:'dataset', dataset, spacegroup, symprec, angleTolerance});
     return state.last;
   }
   async function transform(kind, options){
-    const expected=globalThis.pqcaLegacyWriterBoundary.prepare();const adapter=await ensureAdapter();
-    const hooks=state.hooks||{};
+    const expected=globalThis.pqcaLegacyWriterBoundary.prepare(),hooks=state.hooks||{};
     const struct=normalizeStructure(hooks.getStructure?hooks.getStructure():null);
+    const adapter=await ensureAdapter();
     if(!struct || !struct.lattice.length || !struct.positions.length) return failResult('No crystal structure is available.');
     if(!adapter) return failResult('spglib-WASM adapter is not loaded.', {structure:struct});
     const symprec=+(options&&options.symprec||1e-5);
@@ -331,14 +336,16 @@ global.PQCA.SpglibWasmAdapter = api;
     let out=callFirst(adapter,names,[struct.lattice,struct.positions,struct.numbers,symprec]);
     if(out && typeof out.then==='function') out=await out;
     const normalized=normalizeReturnedCell(out, struct);
-    if(normalized && hooks.applyStructure){ hooks.applyStructure(normalized, {source:'spglib', kind, symprec, expected}); }
+    if(!normalized||!hooks.applyStructure)return failResult('No transformed cell was returned.');
+    symmetryCurrent(expected,options);
+    hooks.applyStructure(normalized, {source:'spglib', kind, symprec, expected});
     state.last=okResult({kind, transformed:normalized, raw:out, symprec});
     return state.last;
   }
   function normalizeReturnedCell(out, fallback){
     if(!out) return null;
     if(Array.isArray(out) && out.length>=3){
-      return {cell:out[0], atoms:(out[1]||[]).map((frac,i)=>({symbol:(fallback.atoms[i]&&fallback.atoms[i].symbol)||'X', frac, number:(out[2]||[])[i]||0}))};
+      return {cell:out[0], atoms:(out[1]||[]).map((frac,i)=>({symbol:symbolFromZ((out[2]||[])[i])||'X', frac, number:(out[2]||[])[i]||0}))};
     }
     const lattice=out.lattice||out.cell;
     const positions=out.positions||out.fracPositions||out.fracs||out.fractional_positions;

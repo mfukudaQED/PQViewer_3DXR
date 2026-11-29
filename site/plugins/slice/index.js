@@ -1,5 +1,6 @@
 // Thin lifecycle binding for the existing Slice session, not a new compute backend.
 import {definePlugin} from "../../src/sdk/index.js";
+import {sliceParameterSchemas} from "./parameters.js";
 
 let active=null;
 
@@ -25,6 +26,7 @@ export function attachSliceSession(factory){
 export const plugin=definePlugin({
   activate(ctx){
     if(active)throw Error("Slice already active in this document");
+    for(const schema of Object.values(sliceParameterSchemas))ctx.parameters.register("pqviewer.slice."+schema.key,schema);
     const a={ctx,resources:ctx.resources,session:null,mounting:false,closing:false};
     ctx.resources.own(()=>{if(active===a)active=null;});
     active=a;

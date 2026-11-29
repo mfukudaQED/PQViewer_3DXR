@@ -101,7 +101,7 @@
     const scene = safeScene();
     const opts = bridgeOptions();
     if(![opts.repX,opts.repY,opts.repZ].every(Number.isSafeInteger))throw Error('Invalid Speck frame');
-    if(opts.showSubcellLines&&[opts.repX,opts.repY,opts.repZ].some(v=>v!==1))throw Error('Repeated subcell line export unavailable in this preview (work budget not established).');
+    if(opts.showSubcellLines&&opts.repX*opts.repY*opts.repZ>8**3)throw Error('Repeated subcell line export exceeds preview frame capacity.');
     const cell = cloneCell(scene);
     const origin = cloneVec3(scene.origin,[0,0,0]);
     const atoms = atomList(scene, opts);

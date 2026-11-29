@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-ghpOuIA401FeMWia6044FMNGDtBr7LwSflTUhURJ9wA=' 'sha256-M9ksWrPJTY1JUqwEpm8fl5hxR5HUOwJ1pY7TqqQuvTE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><title>PQCA Slice Window</title><script>window.MathJax={loader:{load:["[tex]/unicode"]},tex:{packages:{"[+]": ["unicode"]},macros:{AA:String.fromCharCode(92)+'unicode{x212B}',angstrom:String.fromCharCode(92)+'unicode{x212B}'},inlineMath:[["$","$"],["\(","\)"]]},svg:{fontCache:"global"},startup:{typeset:false}};</script><script defer src="../legacy/assets/mathjax/es5/tex-svg.js"></script><style>
+<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-ghpOuIA401FeMWia6044FMNGDtBr7LwSflTUhURJ9wA=' 'sha256-x5+Hi3ZYjWvS8MVHmSRm6BBW40X4wb9CPjKnP4Id6u0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><title>PQCA Slice Window</title><script>window.MathJax={loader:{load:["[tex]/unicode"]},tex:{packages:{"[+]": ["unicode"]},macros:{AA:String.fromCharCode(92)+'unicode{x212B}',angstrom:String.fromCharCode(92)+'unicode{x212B}'},inlineMath:[["$","$"],["\(","\)"]]},svg:{fontCache:"global"},startup:{typeset:false}};</script><script defer src="../legacy/assets/mathjax/es5/tex-svg.js"></script><style>
 body{--uiFont:"Fredoka",system-ui,Arial,sans-serif;--accent:#1976d2;font-family:var(--uiFont);font-size:14px;margin:0;background:#f6f6f6;color:#222}button,input,select{font-family:var(--uiFont);font-size:13px;padding:4px 7px;border:1px solid #aaa;border-radius:4px;background:#fff;color:#222}button{cursor:pointer}.bar{display:flex;gap:8px;align-items:center;padding:7px 10px;background:rgba(255,255,255,.94);border-bottom:1px solid #ddd;color:#222;box-shadow:0 1px 5px rgba(0,0,0,.08);position:sticky;top:0;z-index:10}.wrap{display:grid;grid-template-columns:minmax(360px,1fr) 340px;height:calc(100vh - 42px);gap:10px;padding:10px;box-sizing:border-box;background:#fff}.side{grid-column:2;grid-row:1;overflow:auto;padding:8px 12px;background:#f9f9f9;border:1px solid #d0d0d0;border-radius:4px;box-sizing:border-box}.view{grid-column:1;grid-row:1;position:relative;overflow:hidden;background:#ffffff;border:1px solid #c9c9c9;border-radius:2px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}canvas#map{max-width:100%;max-height:100%;background:white;border:none;box-sizing:border-box;transform-origin:0 0;cursor:grab;image-rendering:auto}.grp{border:1px solid #d8d8d8;border-radius:4px;margin:0 0 8px;padding:7px 9px;background:#fff;display:flex;gap:7px 10px;align-items:center;flex-wrap:wrap}.grp h3{flex-basis:100%;font-size:13px;margin:0 0 4px;color:#555;font-weight:600;border-bottom:1px solid #eeeeee;padding-bottom:3px}.grp label{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px;margin:2px 0}.grp input[type=text]{width:10em}input[type=number]{width:6em}.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.small{font-size:12px;color:#555}.status{font-size:12px;white-space:pre-wrap;background:#f7f7f7;border:1px solid #ddd;border-radius:6px;padding:6px;flex-basis:100%}.cb{position:absolute;right:14px;top:14px;width:150px;height:230px;background:rgba(255,255,255,.86);border:1px solid rgba(120,120,120,.45);border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:move}.hidden{display:none}</style></head><body>
 <div class="bar"><b>PQCA Slice Window</b><span id="status" class="small">waiting for data...</span><button id="resetZoom">Reset zoom</button><button id="exportPng">Export PNG</button><button id="closeBtn">Close</button></div>
 <div class="wrap"><div class="side">
@@ -184,7 +184,33 @@ let metadataRevision=null,presentationGeneration=0,pendingPresentation=null,expo
 // Bound deferred overlay commands independently of the browser's Canvas backing.
 const OVERLAY_REPLAY_BYTES=32*1024*1024,SLICE_PATH_LIMIT=16384;
 class SlicePacketError extends Error{}
-let exportAuthorized=false;
+let exportAuthorized=false,lastFullView=null;
+function readSliceView(){
+ const controls={};for(const id of sliceBinding.sliceViewControlIds){const e=by(id);if(e)controls[id]=e.type==='checkbox'?e.checked:e.value;}
+ const bar=id=>Object.fromEntries(['left','top','right','width','height'].map(k=>[k,by(id).style[k]]));
+ return {mode:'live',controls,layout:{map:{...state.view},scalarBar:bar('scalarBar'),glyphBar:bar('glyphBar')},
+  plane:payloadPlane(state.volumes[Number(controls.srcVol)||0]),showPlane3D:controls.showPlane3D,
+  planeStyle:{color:controls.planeColor||'#1a8cff',opacity:Number(controls.planeOpacity)||.22,outline:controls.planeOutline!==false,outlineColor:controls.planeOutlineColor||'#003f9e',outlineWidth:Number(controls.planeOutlineWidth)||2,outlineOpacity:.98}};
+}
+function restoreSliceView(v){
+ if(!sliceBinding.validSliceView(v))throw Error('Invalid Slice View');
+ tidyControls();
+ for(const [id,value] of Object.entries(v.controls)){
+  const e=by(id);if(!e||typeof value!==(e.type==='checkbox'?'boolean':'string'))throw Error('Unsupported Slice control: '+id);
+  if(e.tagName==='SELECT'&&![...e.options].some(o=>o.value===value))throw Error('Unavailable Slice option: '+id);
+  if(e.type==='number'&&(!Number.isFinite(Number(value))||e.min!==''&&Number(value)<Number(e.min)||e.max!==''&&Number(value)>Number(e.max)))throw Error('Invalid Slice number: '+id);
+ }
+ for(const [id,value] of Object.entries(v.controls)){const e=by(id);if(e.type==='checkbox')e.checked=value;else e.value=value;}
+ state._planeAutoKey=String(Number(by('srcVol').value)||0)+'|'+by('axis').value;
+ if(typeof syncModeBoxes==='function')syncModeBoxes();if(typeof syncSlider==='function')syncSlider();
+ state.view={...v.layout.map};applyMapView();
+ for(const id of ['scalarBar','glyphBar'])for(const [k,value] of Object.entries(v.layout[id]))by(id).style[k]=value;
+}
+render.captureViewSettings=function(){
+ if(!lastFullView||pendingPresentation||streamPresentation||workerRenderScheduled||previewDragging)throw Error('Finish Full Slice rendering first');
+ const current=readSliceView();if(JSON.stringify(current.controls)!==JSON.stringify(lastFullView.controls))throw Error('Render the changed Slice controls first');
+ return current;
+};
 const surfaceIds=['map','scalarBar','glyphBar'];
 const canvasSize=c=>[c.width,c.height];
 const visibleSurfaces=()=>surfaceIds.map(id=>by(id)).filter(Boolean);
@@ -490,6 +516,7 @@ render.receiveStream=function(envelope){
   paintStreamOverlays(s,q);
   const packet={canvas:s.canvas,w,h,range:header.range,valid:s.valid,glyphCount:s.glyphCount,glyphRange:header.glyphRange,contourCount:s.contourCount};
   commitStreamCanvas(prepared,packet);
+  lastFullView=q.quality==='full'?readSliceView():null;
   const exportNow=exportAfterFull&&exportGeneration===prepared.generation&&q.quality==='full';
   pendingPresentation=null;presentationGeneration++;releaseStream();exportAfterFull=false;exportGeneration=0;
   if(exportNow)exportCommittedFull();
@@ -515,7 +542,7 @@ render.acceptMetadata=function(message){
  if(!sliceBinding||!sliceBinding.validateSliceParts(message?.revision)||message.revision.blocked||!sliceBinding.validateSliceMetadata(message.data))throw Error('Invalid Slice metadata');
  const r=message.revision;
  if(metadataRevision&&(r.structureId!==metadataRevision.structureId||['revision','sourceRevision','selectionRevision','stateEpoch'].some(k=>r[k]<metadataRevision[k])))throw Error('Stale Slice metadata');
- localTilePresentation?.close();cancelPresentation(null,false);metadataRevision=structuredClone(r);presentationGeneration++;clearTimeout(fullTimer);acceptSliceData(structuredClone(message.data),true);
+ localTilePresentation?.close();cancelPresentation(null,false);metadataRevision=structuredClone(r);presentationGeneration++;clearTimeout(fullTimer);acceptSliceData(structuredClone(message.data),true);lastFullView=null;if(message.viewSettings)restoreSliceView(message.viewSettings);
 };
 render.prepareResultRequest=function(quality){
  localTilePresentation?.close();tidyControls();if(typeof syncModeBoxes==='function')syncModeBoxes();if(typeof syncSlider==='function')syncSlider();
@@ -569,5 +596,6 @@ render.capacityDiagnostics=function(){return {pending:pendingPresentation?.gener
 tidyControls();ensureLoading();
 })();
 
-import('../ui-popout-slice-binding.js').then(m=>{sliceBinding=m;sliceSession=m.startLegacySliceClient({onData:d=>{window.pqcaSliceLoadingNotice?.();acceptSliceData(d)},onMetadata:d=>render.acceptMetadata(d),onResult:d=>render.receiveWorkerResult(d),onComputeError:d=>render.receiveWorkerError(d),onStream:d=>render.receiveStream(d),onRender:()=>render(),onExport:()=>$('exportPng').click(),status:s=>{$('log').textContent=s}})});
+import('../plugin-panel.js').then(m=>m.mountSliceDetail(document));
+import('../ui-popout-slice-binding.js').then(m=>{sliceBinding=m;sliceSession=m.startLegacySliceClient({onData:d=>{window.pqcaSliceLoadingNotice?.();acceptSliceData(d)},onMetadata:d=>render.acceptMetadata(d),onViewSettings:()=>render.captureViewSettings(),onResult:d=>render.receiveWorkerResult(d),onComputeError:d=>render.receiveWorkerError(d),onStream:d=>render.receiveStream(d),onRender:()=>render(),onExport:()=>$('exportPng').click(),status:s=>{$('log').textContent=s}})});
 </script></body></html>
