@@ -35,7 +35,23 @@ function localSourceSetting(id){
 const sourceButtons=Object.freeze({pqviewerFeaturesClearDataBtn:"clear",pqviewerBuildIsoBtn:"buildIso",pqviewerClearIsoBtn:"clearIso",pqviewerBuildFieldBtn:"buildField"});
 const surfaceFields=["surfaceH","surfaceK","surfaceL","surfaceOffset","surfacePreviewVisible","surfaceSlabThickness","surfaceSlabLayers","surfaceRepeatU","surfaceRepeatV","surfaceMergeTol","surfaceLayerTol","surfaceTopTermination","surfaceBottomTermination","surfaceCenterSlab","surfaceVacuum","surfaceVacMode","surfaceSide","surfaceSite_top","surfaceSite_bridge","surfaceSite_hollow3","surfaceAdsHeight","surfaceMarkerSize","surfaceBondCutoff","surfaceAdsorbate","surfaceElementFilter","surfaceLayerOnly","surfaceLayerDepth","surfaceSiteTol","surfaceSelectedSite","surfaceShowSiteLabels","surfaceSiteLabelMode","adsMolPreset","adsMolAtomElement","adsMolAnchor","adsMolHeight","adsMolTilt","adsMolAzimuth","adsMolMinDist","adsMolBlockClose","adsMolCoverage","adsMolRandomCount","adsMolSiteMinDist"];
 const interfaceFields=["ibAh","ibAk","ibAl","ibApplyMode","ibBh","ibBk","ibBl","ibContactWarn","ibDistMax","ibDistMin","ibDistSteps","ibDistance","ibLayerGroups","ibMaxAngle","ibMaxArea","ibMaxMat","ibMaxRot","ibMaxStrain","ibMergeTol","ibNegfAxis","ibNegfBuffer","ibNegfCalcName","ibNegfCutoff","ibNegfHksLeft","ibNegfHksRight","ibNegfLeftLen","ibNegfRightLen","ibNeutralize","ibPatternA","ibPatternB","ibRegU","ibRegV","ibRotStep","ibShiftU","ibShiftV","ibSlabA","ibSlabB","ibTermA","ibTermB","ibType","ibVacuum",...["A","B"].flatMap(side=>["ibName","ibPreset","ibSource","ibText"].map(p=>p+side))];
-const extensionFields=[...surfaceFields,...interfaceFields,"pqcaObjType"];
+// Explicit setting routes only; no generic DOM events or remote button execution.
+const u6Settings=[
+  "crystalBuilderPrototype","crystalBuilderElemA","crystalBuilderElemB","crystalBuilderElemX","crystalBuilderA","crystalBuilderB","crystalBuilderC","crystalBuilderAlpha","crystalBuilderBeta","crystalBuilderGamma","crystalBuilderNx","crystalBuilderNy","crystalBuilderNz","crystalBuilderMode","crystalBuilderGroupName",
+  "ngMethod","ngCutoff","ngCovalentScale","ngCovalentSkin","ngMaxCutoff","ngCrystalTol","ngPeriodic","ngSelfImages","ngMaxImageRange",
+  "lslEnabled","lslCutoff","lslLigands","lslMaxLigands","lslPeriodic","lslAuto","lslShowGhost",
+  "pqseekpathDimension","pqseekpathVacuumAxis","pqseekpathSymprec","pqseekpathAngleTolerance","pqseekpathReferenceDistance","pqseekpathVacuumThreshold","pqseekpathThicknessRatio","pqseekpathLengthOutlierRatio","pqseekpathAmbiguousSpan","pqseekpathUseInputCell","pqseekpathWith2Pi","pqseekpathLinePoints",
+  "twoDDiffLen","twoDDiffAngle","twoDPlaneAxes","twoDOverrideLattice","twoDReferenceDistance","twoDPointsPerSegment","twoDMeshN1","twoDMeshN2","twoDMeshN3","twoDMeshCentering",
+  "twoDUseDetachedLayer","twoDSyncRotation","twoDBZDragRotateStructure","twoDDepthCue","twoDShowAxes","twoDShowBZWebGL","twoDShowKPathWebGL","twoDShowKPointWebGL","twoDBZOpacity","twoDDetachedZoom","twoDShowKLabels","twoDKLabelSize",
+  "threeDBZUseDetachedLayer","threeDBZSyncRotation","threeDBZDragRotateStructure","threeDBZDepthCue","threeDBZShowAxes","threeDBZShowFaces","threeDBZShowEdges","threeDBZShowKPath","threeDBZShowPoints","threeDBZShowLabels","threeDBZOpacity","threeDBZZoom","threeDBZLabelSize","threeDBZNeighborRange",
+  "reciprocalExportKind","reciprocalExportLinePoints","reciprocal2DExportKind","reciprocal3DExportKind","reciprocalPngTarget","reciprocalPngScale",
+  "pqunfoldMode","pqunfoldVacuumAxis","pqunfoldSizeMode","pqunfoldSupercellSize","pqunfoldMaxDet","pqunfoldTopN","pqunfoldMaxCandidates","pqunfoldPositionTol","pqunfoldSpeciesMode","pqunfoldSpeciesAlias","pqunfoldShowRefCell","pqunfoldShowMapLabels","pqunfoldDigits",
+  "pqcaSpeckUrl","pqcaSpeckSelectedOnly","pqcaSpeckExplicitBonds","pqcaSpeckSubcellLines","pqcaSpeckRepX","pqcaSpeckRepY","pqcaSpeckRepZ","pqcaSpeckCenterMode","pqcaSpeckSyncCamera"
+];
+const extensionFields=[...surfaceFields,...interfaceFields,"pqcaObjType",...u6Settings];
+const chainedSetting=id=>u6Settings.includes(id)&&id!=="crystalBuilderPrototype";
+const revisionKey=r=>r?JSON.stringify([r.structureId,r.revision,r.stateEpoch]):"";
+
 // Portable analysis inputs only, never source text, filenames or result selectors.
 export const portableAnalysisFields=Object.freeze([
   "spgSymprec","spgAngleTol","polyCenterRecommendMinCN","polyCenterRecommendScale","polyCenterRecommendMaxImage",
@@ -179,7 +195,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       files:[...getControl("fpLoadedList")?.querySelectorAll("input[data-fp-key]")||[]].map(el=>[el.dataset.fpKey,el.checked]),
       undo:s.undoStack.length,redo:s.redoStack.length,source:sourceAccess?sourceStamp():null,blocked:reading||!!gesture||!!typed||!!cropCheckpoint||!!blocked()});
     const current='{"state":'+stateJSON+','+extras.slice(1);
-    const h=[s.undoStack.at(-1),s.redoStack.at(-1)];
+    const h=[s.undoStack.at(-1),s.redoStack.at(-1),globalThis.PQCA?.lastKPathState,s.threeDBZData];
     if(last!==null&&(current!==last||!heads||h.some((v,i)=>v!==heads[i]))){revision++;epoch++;}
     last=current;heads=h;
     return {structureId,revision,stateEpoch:epoch};
@@ -1131,8 +1147,8 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         state["extension:"+id]=signature;
       }
     }
-    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor"]){
-      const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&a.innerHTML!==b.innerHTML){b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));b.value=a.value;}
+    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor","lagrangeFieldSelect","lagrangeClipVolumeSelect","lagrangePairSelect","lagrangeIntegralSourceSelect"]){
+      const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a?.tagName==="SELECT"&&b?.tagName==="SELECT"&&!b.dataset.pqcaSettingDraft&&a.innerHTML!==b.innerHTML){b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));b.value=a.value;}
     }
     for(const id of ["ibSourceBlockA","ibSourceBlockB","ibPatternWrapA","ibPatternWrapB","adsMolBox"]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(!a||!b)continue;
@@ -1186,11 +1202,11 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
     if(kind==="control"&&!root.dataset.pqcaBuilderDraft&&root.dataset.pqcaBuilderRevision!==rev)root.dataset.pqcaBuilderRevision=rev;
     syncAtomRows(rev);
     if(kind==="control")syncDynamicSettings(rev);
-    for(const id of [...Object.keys(displayRules),...(kind==="control"?Object.keys(controlSettings):[])]){
+    for(const id of [...Object.keys(displayRules),...(kind==="control"?[...Object.keys(controlSettings),...u6Settings]:[])]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);
       if(a&&b&&!b.dataset.pqcaSettingDraft){
         // Reconcile a completed or rejected setting even while it still has focus.
-        if(kind==="control"&&own(controlSettings,id)){if(a.type==="checkbox")b.checked=a.checked;else if(b.value!==a.value)b.value=a.value;}
+        if(kind==="control"&&(own(controlSettings,id)||u6Settings.includes(id))){if(a.type==="checkbox")b.checked=a.checked;else if(b.value!==a.value)b.value=a.value;}
         if(b.dataset.pqcaRevision!==rev&&(a.type==="checkbox"?a.checked===b.checked:a.value===b.value))b.dataset.pqcaRevision=rev;
       }
     }
@@ -1255,7 +1271,8 @@ export function startLegacyPanelClient(local=window){
   const token=local.location.hash.slice(1),root=local.document.getElementById("pqcaPopoutRoot");
   if(!root||!local.opener)return;
   let refresh=false,timer=null,client,inFlight=null,pendingModifier=null;const queued=[];
-  const dispose=()=>{inFlight?.reject?.(Error("Panel closed"));local.clearInterval(timer);root.removeEventListener("input",input);root.removeEventListener("change",change);root.removeEventListener("click",click);root.removeEventListener("keydown",keydown);root.removeEventListener("keyup",keyup);local.document.getElementById("pqcaPopoutRefreshBtn")?.removeEventListener("click",refreshClick);local.document.removeEventListener("keydown",searchShortcut);};
+  let ownChain=null;
+  const dispose=()=>{inFlight?.reject?.(Error("Panel closed"));local.clearInterval(timer);root.removeEventListener("focusout",releaseU6Draft);root.removeEventListener("input",input);root.removeEventListener("change",change);root.removeEventListener("click",click);root.removeEventListener("keydown",keydown);root.removeEventListener("keyup",keyup);local.document.getElementById("pqcaPopoutRefreshBtn")?.removeEventListener("click",refreshClick);local.document.removeEventListener("keydown",searchShortcut);};
   client=createPopoutClient({local,peer:local.opener,origin:local.location.origin,kind,token,
     onClose:dispose,onAck:a=>{
       if(inFlight?.action.startsWith("coordinate.")||inFlight?.action==="panel.refresh"){if(a.code==="COMMITTED")delete root.dataset.pqcaCoordDraft;}
@@ -1269,6 +1286,12 @@ export function startLegacyPanelClient(local=window){
       if(inFlight?.resolve){
         if(a.code==="COMMITTED"&&a.blob)inFlight.resolve(a.blob);else inFlight.reject(Error(a.code));
       }else if(inFlight?.async&&a.code!=="COMMITTED")local.alert("Operation failed: "+a.code);
+      if(inFlight?.chain&&a.code==="COMMITTED"&&a.revision&&a.revision.structureId===inFlight.sentRevision.structureId){
+        const keys=new Set(ownChain&&revisionKey(ownChain.latest)===revisionKey(inFlight.sentRevision)?ownChain.keys:[]);
+        keys.add(revisionKey(inFlight.sentRevision));keys.add(revisionKey(inFlight.revision));
+        // Bound the chain to the current visible snapshot and this session's own ACKs.
+        ownChain={keys:new Set([...keys].slice(-64)),latest:a.revision};
+      }else if(inFlight)ownChain=null;
       inFlight=null;
       if(refresh){refresh=false;if(a.code==="COMMITTED")queued.unshift({action:"panel.refresh",args:{},revision:null});}pump();
     }});
@@ -1298,11 +1321,18 @@ export function startLegacyPanelClient(local=window){
       }catch(e){local.alert("Copy failed: "+e.message);}
     });
   }
-  function pump(){if(!queued.length)return;const q=queued[0];if(q.revision?client.commandAt(q.revision,q.action,q.args):client.command(q.action,q.args)){inFlight=q;queued.shift();}}
+  function pump(){
+    if(!queued.length)return;
+    const q=queued[0],expected=q.chain&&ownChain?.keys.has(revisionKey(q.revision))?ownChain.latest:q.revision;
+    if(expected?client.commandAt(expected,q.action,q.args):client.command(q.action,q.args)){
+      q.sentRevision=expected;inFlight=q;queued.shift();
+    }
+  }
   function submit(action,args,node){
     if(queued.length>=32)return false;
     let revision;try{revision=JSON.parse(node.dataset.pqcaRevision);}catch(_){return false;}
-    queued.push({action,args,revision,setting:kind==="control"&&settingAction(node)?node:null});pump();return true;
+    const chain=action==="extension.setting"&&chainedSetting(args.id);
+    queued.push({action,args,revision,chain,setting:kind==="control"&&(settingAction(node)||action==="extension.setting"&&u6Settings.includes(args.id))?node:null});pump();return true;
   }
   function submitSearch(){
     const el=root.querySelector("#controlSearchInput");if(!el)return;
@@ -1320,6 +1350,10 @@ export function startLegacyPanelClient(local=window){
     if(kind==="selection"&&Object.values(coordFields).flat().includes(e.target.id))root.dataset.pqcaCoordDraft="1";
     if(kind==="selection"&&e.target.closest("tr[data-pqca-atom]"))root.dataset.pqcaAtomDraft="1";
     if(kind==="control"&&builderFields.includes(e.target.id))root.dataset.pqcaBuilderDraft="1";
+    if(kind==="control"&&u6Settings.includes(e.target.id)){
+      e.target.dataset.pqcaRevision=e.target.dataset.pqcaRevision||root.dataset.pqcaRevision;
+      e.target.dataset.pqcaSettingDraft="1";
+    }
     if(kind==="control"&&settingAction(e.target)&&e.target.dataset.pqcaRevision)e.target.dataset.pqcaSettingDraft="1";
   }
   async function importKeymap(el){
@@ -1339,7 +1373,14 @@ export function startLegacyPanelClient(local=window){
     if(!root.contains(el))return;
     if(kind==="control"&&el.id==="pqviewerFeaturesFileInput"){const files=Array.from(el.files||[],f=>f instanceof local.File?f:new local.File([f],f.name,{type:f.type,lastModified:f.lastModified}));el.value="";if(files.length&&!beginAsync("source.files",{},files))local.alert("Source file request unavailable");return;}
     if(kind==="control"&&["ibFileA","ibFileB","pqcaObjImportFile"].includes(el.id)){const f=el.files?.[0],action=el.id==="pqcaObjImportFile"?"objects.files":"interface.files"+el.id.at(-1);el.value="";if(f&&!beginAsync(action,{},[f instanceof local.File?f:new local.File([f],f.name,{type:f.type,lastModified:f.lastModified})]))local.alert("File request unavailable");return;}
-    if(kind==="control"&&extensionFields.includes(el.id)){submit("extension.setting",{id:el.id,value:controlSettingValue(el)},root);return;}
+    if(kind==="control"&&extensionFields.includes(el.id)){
+      if(u6Settings.includes(el.id)){
+        el.dataset.pqcaRevision=el.dataset.pqcaRevision||root.dataset.pqcaRevision;
+        el.dataset.pqcaSettingDraft="1";
+        if(!submit("extension.setting",{id:el.id,value:controlSettingValue(el)},el)){delete el.dataset.pqcaSettingDraft;delete el.dataset.pqcaRevision;}
+      }else submit("extension.setting",{id:el.id,value:controlSettingValue(el)},root);
+      return;
+    }
     if(kind==="control"&&el.matches('input[name="ibCandidate"],input[name="ibRegistry"]')){submit("interface.control",{action:el.name==="ibCandidate"?"candidate":"registry",value:el.value},root);return;}
     if(kind==="control"&&el.closest(".pqcaObjectRow")){
       const field=Object.keys(objectRowFields).find(cl=>el.classList.contains(cl));if(field)submit("objects.control",{action:"property",id:el.closest(".pqcaObjectRow").dataset.id,field:objectRowFields[field],value:controlSettingValue(el)},root);return;
@@ -1507,6 +1548,12 @@ export function startLegacyPanelClient(local=window){
   }
   function searchShortcut(e){if(kind==="control"&&e.isTrusted&&(e.ctrlKey||e.metaKey)&&e.key==="/"){const el=root.querySelector("#controlSearchInput");if(el){e.preventDefault();el.focus();el.select();}}}
   function refreshClick(e){if(e.isTrusted&&client.sync())refresh=true;}
+  function releaseU6Draft(e){
+    const el=e.target;
+    if(!u6Settings.includes(el.id)||inFlight?.setting===el||queued.some(q=>q.setting===el))return;
+    delete el.dataset.pqcaSettingDraft;delete el.dataset.pqcaRevision;
+  }
+  root.addEventListener("focusout",releaseU6Draft);
   root.addEventListener("input",input);root.addEventListener("change",change);root.addEventListener("click",click);root.addEventListener("keydown",keydown);root.addEventListener("keyup",keyup);
   local.document.getElementById("pqcaPopoutRefreshBtn")?.addEventListener("click",refreshClick);
   local.document.addEventListener("keydown",searchShortcut);

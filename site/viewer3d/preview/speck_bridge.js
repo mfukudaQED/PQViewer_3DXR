@@ -133,7 +133,7 @@
 
 /* PQCA_SPECK_BRIDGE_APPEARANCE_FOLDTAB_PATCH_V1
  * Moves the existing Phase 4 Speck bridge controls into
- * Appearance / Rendering as a standard collapsible foldTab.
+ * the Speck parent as a standard collapsible foldTab.
  */
 (function(global){
   'use strict';
@@ -141,14 +141,8 @@
 
   function byId(id){ return document.getElementById(id); }
   function findAppearanceGrid(){
-    const groups = Array.from(document.querySelectorAll('#controlPanel .grp'));
-    for (let i = 0; i < groups.length; i++) {
-      const h = groups[i].querySelector('h4');
-      if (h && /Appearance\s*\/\s*Rendering/i.test(h.textContent || '')) {
-        return groups[i].querySelector('.grid') || groups[i];
-      }
-    }
-    return null;
+    const group = byId('pqcaSpeckPanel');
+    return group?.querySelector('.grid') || null;
   }
   function ensureFoldTab(grid){
     let details = byId('pqcaSpeckBridgeFoldTab');

@@ -2,6 +2,7 @@
 import {sliceParameterSchemas} from "../plugins/slice/parameters.js";
 const levels=["basic","advanced","expert"];
 const states=new WeakMap();
+const controls=new Set();
 const filtered="pqvPluginUiFiltered";
 // Stable UI group identities are independent of plugin activation and scientific state.
 const parents=[
@@ -13,7 +14,8 @@ const parents=[
   ["reciprocal","Reciprocal Space / BZ / k-path",["reciprocalUnifiedPanel","pqseekpathPanel","twoDKPathPanel","threeDBZPanel"],[]],
   ["unfolding","Band unfolding",["pqunfoldPanel"],[]],
   ["md","MD",["pqcaOpenmxMdTab"],[]],
-  ["objects","Objects",["pqcaObjectsPanel"],[]]
+  ["objects","Objects",["pqcaObjectsPanel"],[]],
+  ["speck","Speck",["pqcaSpeckPanel"],[]]
 ];
 const defaults=parents.map(p=>p[0]),storageKey="pqviewer.plugin-ui.v2";
 const fixedTop=["File / Data","Supercell / Periodic","Appearance / Rendering","Atoms / Bonds","Camera / View"];
@@ -26,7 +28,8 @@ function preference(raw={}){
   return {order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(defaults.map(k=>[k,raw?.visible?.[k]!==false]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
-function savePrefs(root,state){if(root.ownerDocument!==document)return;try{root.ownerDocument.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:state.order,visible:state.visible}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function refreshControls(root){for(const peer of controls){try{if(!peer.isConnected||peer.ownerDocument.defaultView?.closed){controls.delete(peer);continue;}refreshPluginPanel(peer);}catch(e){if(peer===root)throw e;controls.delete(peer);}}}
 function groups(root){return [...root.children].filter(g=>g.classList.contains("grp"));}
 function arrangeGroups(root,state){
   const all=groups(root),key=g=>parentOf(g);
@@ -56,7 +59,7 @@ function rowMarkup([key,label]){
 }
 function moveTo(root,state,key,index){
   const from=state.order.indexOf(key);if(from<0||index<0||index>=state.order.length||from===index)return;
-  state.order.splice(from,1);state.order.splice(index,0,key);savePrefs(root,state);refreshPluginPanel(root);
+  state.order.splice(from,1);state.order.splice(index,0,key);savePrefs(root,state);refreshControls(root);
 }
 function bindReorder(root,state){
   const box=state.panel,list=box.querySelector("[data-pqv-list]"),win=root.ownerDocument.defaultView;
@@ -142,14 +145,18 @@ export function refreshPluginPanel(root){
   syncRows(state);
   for(const el of root.querySelectorAll("."+filtered))el.classList.remove(filtered);
   arrangeGroups(root,state);
-  if(!find(root,"controlSearchInput")?.value.trim())filterParameters(root,state.schemas(),state);
+  if(!find(root,"controlSearchInput")?.value.trim()){
+    filterParameters(root,state.schemas(),state);
+    const light=find(root,"polyLightMode")?.closest("details");mark(light,state.level==="basic"&&!light?.contains(root.ownerDocument.activeElement));
+  }
 
 }
 export function mountPluginPanel(root,schemas,previous=null){
   if(!root||states.has(root))return;
   const inherited=previous&&states.get(previous);
-  const state={...(inherited?preference(inherited):loadPrefs(root.ownerDocument)),level:inherited?.level??"basic",schemas};
-  states.set(root,state);style(root.ownerDocument);
+  const prefs=inherited?.prefs??{...loadPrefs(root.ownerDocument),level:"basic"};
+  const state={prefs,schemas,get order(){return prefs.order;},set order(v){prefs.order=v;},get visible(){return prefs.visible;},get level(){return prefs.level;},set level(v){prefs.level=v;}};
+  states.set(root,state);controls.add(root);style(root.ownerDocument);
   const doc=root.ownerDocument,main=doc===document;
   let box=find(root,"pqvPluginsPanel");
   if(!box){
@@ -174,7 +181,7 @@ export function mountPluginPanel(root,schemas,previous=null){
   }
   box.addEventListener("change",e=>{
     const id=e.target.dataset.pqvPlugin;
-    if(id&&Object.hasOwn(state.visible,id)){e.stopPropagation();state.visible[id]=e.target.checked;savePrefs(root,state);refreshPluginPanel(root);}
+    if(id&&Object.hasOwn(state.visible,id)){e.stopPropagation();state.visible[id]=e.target.checked;savePrefs(root,state);refreshControls(root);}
   });
   box.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
@@ -182,11 +189,11 @@ export function mountPluginPanel(root,schemas,previous=null){
     else if(b.hasAttribute("data-pqv-reset")){e.stopPropagation();state.order=[...defaults];}
     else if(b.dataset.pqvMove){e.stopPropagation();const k=b.closest("[data-pqv-row]").dataset.pqvRow;moveTo(root,state,k,state.order.indexOf(k)+Number(b.dataset.pqvMove));return;}
     else return;
-    savePrefs(root,state);refreshPluginPanel(root);
+    savePrefs(root,state);refreshControls(root);
   });
   root.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
-    if(levels.includes(b.dataset.pqvDetail)){e.stopPropagation();state.level=b.dataset.pqvDetail;refreshPluginPanel(root);}
+    if(levels.includes(b.dataset.pqvDetail)){e.stopPropagation();state.level=b.dataset.pqvDetail;refreshControls(root);}
   });
   bindReorder(root,state);
   // Existing search handler runs first; this only removes/restores our own filter.
