@@ -1,8 +1,8 @@
-# PQViewer 3DXR — U1 Plugin UI Preview
+# PQViewer 3DXR — U2–U5 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-u1-03**
+**DEVELOPMENT TEST VERSION · plugin-preview-u5-01**
 
-This is an independent UI evaluation build, not a stable release or formal scientific acceptance.
+This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
 ## Start
 
@@ -19,9 +19,17 @@ The root opens the inherited [3D viewer](viewer3d/preview/index.html). Do not us
 
 Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows through Main. Retain original scientific data and check units and results independently. For Slice, wait for Full before exporting PNG.
 
+## U2–U5: scientific editing and analysis
+
+- Load Cube / FieldCube data, then edit the atomic structure with the existing Builder. The grid lattice and origin are independent of the editable structure. Structure Undo / Redo retains the field data.
+- Save and restore supported composite Views with Field, Structure Crop, Selection and Polyhedra. Keep the original input files for strict View restoration.
+- Lagrange, Surface sites, Objects, Symmetry and OpenMX MD are registered with the existing plugin host. The established controls and scientific algorithms are retained.
+- OpenMX MD supports the existing playback and physical overlays; Restore returns to the original structure and Keep commits a single history entry.
+- The Control popout supports Lagrange surface/point operations and Structure Crop. Stale Lagrange results are hidden after structure edits; rebuild with the current structure before exporting, or Undo to the matching geometry.
+
 ## Status
 
-Representative U1 Chromium checks passed: independent visibility, progressive detail, search, Control popout and Slice presentation preservation. Desktop and tablet/phone portrait/landscape screenshots are emulated viewports, not physical-device acceptance. Further R2 and plugin work remains. Speck external transfer is unavailable; the Speck rendering engine is not distributed.
+Representative Chromium checks of the approved U2–U5 changes passed. This test build is not a stable release or formal scientific acceptance. Physical-device Safari and touch, all strict View combinations, detached Lagrange downloads, MD with Field in the same session and all inherited operations are not fully verified or supported. Existing structure capacity limits remain. Speck external transfer is unavailable; the Speck rendering engine is not distributed. Plugin visibility is not runtime unloading.
 
 ## License and source
 

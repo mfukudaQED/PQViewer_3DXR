@@ -28,6 +28,7 @@ const ioSettings=Object.freeze({spgSymprec:"number",spgAngleTol:"number",cifOccM
 const ioButtons=Object.freeze({exportXYZBtn:"xyz",exportCIFBtn:"cif",exportKeymapBtn:"keymap",pqcaOpenmxGenerateBtn:"openmxGenerate",pqcaOpenmxDownloadBtn:"openmxDownload",fpClearListBtn:"clearTrackedFiles"});
 const ioValue=(id,v)=>ioSettings[id]==="number"?Number.isFinite(v):ioSettings[id]==="boolean"?typeof v==="boolean":ioSettings[id].includes(v);
 // Closed setting family shared by parent and child; no arbitrary DOM event forwarding.
+function structureCropSetting(id){return /^pqvCrop(?:(?:Atoms|Bonds)(?:Enable|UseCommon|Coord|[XYZ](?:Min|Max)(?:Slider)?)|UseCommon|Coord|[XYZ](?:Min|Max)(?:Slider)?)$/.test(id);}
 function localSourceSetting(id){
   return /^pqv(?:Iso|Field)Cb(?:Visible|Title|Cmap|RangeMode|Min|Max|Format|Digits|Decimals|Font|FontSize)$/.test(id)||["pqviewerShowIso","pqviewerShowIsoPositive","pqviewerShowIsoNegative","pqviewerIsoOpacity","pqviewerIsoPositiveColor","pqviewerIsoNegativeColor","pqviewerIsoColormap","pqviewerIsoValue","pqviewerIsoGaussian","pqviewerIsoGaussianSigma","pqviewerIsoColorMode","pqviewerShowField","pqviewerFieldRepresentation","pqviewerFieldScale","pqviewerFieldStride","pqviewerFieldNormalize","pqviewerFieldAnchorMode","pqviewerFieldColorMode","pqviewerFieldSolidColor","pqviewerFieldOpacity","pqviewerShowFieldColorbar","pqvTensorShape","pqvTensorDegenerateEps","pqvFieldMaxGlyphsDF","pqvFieldDebounceMs","pqvDropStrictExtensions","pqvLargeFileWorkerThreshold","pqvCropIsoEnable","pqvCropIsoFillCaps","pqvCropFieldEnable","pqvFieldClipEnable","pqvFieldClipMin","pqvFieldClipMax","pqvCropIsoUseCommon","pqvCropFieldUseCommon","pqvCropUseCommon"].includes(id)||/^pqvCrop(?:Iso|Field)?(?:Coord|[XYZ](?:Min|Max)(?:Slider)?)$/.test(id);
 }
@@ -48,13 +49,15 @@ export const portableAnalysisFields=Object.freeze([
   "lagrangePointCandidateThreshold","lagrangePointRefinedThreshold","lagrangePointNewtonIterations","lagrangePointMergeRadius",
   "lagrangePointMarkerSize","lagrangePointMarkerShape","lagrangePointColor"
 ]);
+const lagrangeButtons=Object.freeze({buildLagrangeSurfaceBtn:"build",findLagrangePointsBtn:"find",clearLagrangeSurfaceBtn:"clearSurface",clearLagrangePointsBtn:"clearPoints",exportLagrangeObjBtn:"exportOBJ",exportLagrangePointsCsvBtn:"exportCSV"});
+const lagrangeFields=Object.freeze([...portableAnalysisFields.filter(id=>id.startsWith("lagrange")),"lagrangeFieldSelect","lagrangeClipVolumeSelect","showLagrangeSurface","showLagrangePoints"]);
 const surfaceButtons=Object.freeze({surfaceBuildSlab:"build",surfaceApplyVacuum:"vacuum",surfaceAnalyzeTermination:"analyze",surfaceGenerateSites:"generate",surfaceClearSites:"clear",surfaceMovePivot:"move",surfaceExportSites:"exportSites",surfaceExportTermination:"exportTermination",adsMolPlaceSelected:"ads.place",adsMolCheck:"ads.check",adsMolPlacePattern:"ads.pattern",adsMolPeriodicBtn:"ads.periodic",adsMolRotateGizmo:"ads.rotate"});
 const interfaceButtons=Object.freeze({ibBuildBtn:"build",ibCsvBtn:"csv",ibFindBtn:"find",ibJsonBtn:"json",ibNegfBlockBtn:"negfBlock",ibNegfBuildBtn:"negfBuild",ibNegfJsonBtn:"negfJson",ibNegfLeftBtn:"negfLeft",ibNegfRightBtn:"negfRight",ibRegCsvBtn:"regCsv",ibScanBtn:"scan"});
 const objectButtons=Object.freeze({pqcaObjAdd:"add",pqcaObjDuplicate:"duplicate",pqcaObjDelete:"delete",pqcaObjSelectAll:"all",pqcaObjClearSelection:"clear",pqcaObjExport:"export",pqcaApplyTransform:"transform",pqcaResetTransform:"reset",p3apply:"mesh",p4apply:"orbital"});
 const objectClassButtons=Object.freeze({pqcaObjUndo:"undo",pqcaObjRedo:"redo",pqcaObjFrame:"frame"});
 const objectRowFields=Object.freeze({pqcaObjVisible:"visible",pqcaObjLocked:"locked",pqcaObjName:"name",pqcaObjColor:"color",pqcaObjOpacity:"opacity",pqcaObjOpacityRange:"opacity"});
 const mdButtons=["pqcaMdStop","pqcaMdPlayPause","pqcaMdFirst","pqcaMdLast","pqcaMdPrev","pqcaMdNext"];
-const mdFields=["pqcaMdFrame","pqcaMdFps","pqcaMdLoop","pqcaMdReverse","pqcaMdSkipScf","pqcaMdFitOnLoad","pqcaMdRestore","pqcaMdShowForce","pqcaMdShowVelocity","pqcaMdShowSpin","pqcaMdShowCharge","pqcaMdChargeLabels","pqcaMdSpinLabels","pqcaMdForceScale","pqcaMdVelocityScale","pqcaMdSpinScale","pqcaMdForceConeScale","pqcaMdVelocityConeScale","pqcaMdSpinConeScale","pqcaMdForceOrigin","pqcaMdVelocityOrigin","pqcaMdSpinOrigin","pqcaMdChargeRange"];
+export const mdFields=["pqcaMdFrame","pqcaMdFps","pqcaMdLoop","pqcaMdReverse","pqcaMdSkipScf","pqcaMdFitOnLoad","pqcaMdRestore","pqcaMdShowForce","pqcaMdShowVelocity","pqcaMdShowSpin","pqcaMdShowCharge","pqcaMdChargeLabels","pqcaMdSpinLabels","pqcaMdForceScale","pqcaMdVelocityScale","pqcaMdSpinScale","pqcaMdForceConeScale","pqcaMdVelocityConeScale","pqcaMdSpinConeScale","pqcaMdForceOrigin","pqcaMdVelocityOrigin","pqcaMdSpinOrigin","pqcaMdChargeRange"];
 const asyncButtons=Object.freeze({exportSceneBtn:"io.exportView",fpReloadFilesBtn:"io.reload",spgAnalyzeBtn:"symmetry.analyze",spgPrimitiveBtn:"symmetry.primitive",spgStandardizeBtn:"symmetry.standardize"});
 const clipboardButtons=Object.freeze({copyXYZBtn:"clipboard.xyz",pqcaOpenmxCopyBtn:"clipboard.openmx",polyNetworkCopyBtn:"clipboard.network",ibReportBtn:"clipboard.interface",ibNegfCopyBtn:"clipboard.negf"});
 const networkFields=Object.freeze({polyNetworkAuto:"boolean",polyNetworkShow3D:"boolean",polyNetworkCorner:"boolean",polyNetworkEdge:"boolean",polyNetworkFace:"boolean",polyNetworkTubeRadius:"number",polyNetworkFaceOpacity:"number"});
@@ -252,9 +255,10 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       throw e;
     }finally{active=false;}
   }
-  // Only the reviewed selection operations may use the source-loaded boundary.
+  // Selection is permitted on committed structures and visible crop subsets.
   const hasSource=()=>!!(getState().volumes?.length||getState().fields?.length);
   function selectionBlocked(){
+    if(cropActive())return sourceBusy();
     if(frameSession)return fatal||active||reading||!!gesture||!!typed||cropActive()||blocked(false,true);
     if(!hasSource())return isBlocked();
     return !sourceCanWrite();
@@ -268,7 +272,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       atomTransaction(false,apply,()=>{
         const after=snapshot();
         return sourcesSame()&&structureId===oldId&&stackSame(atomRows(),keys)&&Object.keys(before).filter(k=>!["selectedAtoms","primarySelection"].includes(k)).every(k=>JSON.stringify(before[k])===JSON.stringify(after[k]))&&verify();
-      },false,true);
+      },cropActive(),true);
     }catch(e){
       // Trusted selection code never writes source buffers. Do not copy giant grids
       // or silently recover a source invariant violation by weakening the owner.
@@ -298,7 +302,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     }
     if(kind==="selection")map.set("selection.clear",{validate:a=>exact(a,[])&&
       !!getControl("clearSelectionBtn")&&srcPanel.contains(getControl("clearSelectionBtn"))&&!getControl("clearSelectionBtn").disabled,
-      apply:()=>hasSource()||frameSession?selectionTransaction(()=>{clearSelection();render();},()=>!getState().selectedAtoms.length&&!getState().primarySelection):transaction(()=>{clearSelection();render();if(getState().selectedAtoms.length)throw Error("Selection not cleared");})});
+      apply:()=>hasSource()||frameSession||cropActive()?selectionTransaction(()=>{clearSelection();render();},()=>!getState().selectedAtoms.length&&!getState().primarySelection):transaction(()=>{clearSelection();render();if(getState().selectedAtoms.length)throw Error("Selection not cleared");})});
     if(kind==="selection"&&coordinate){
       for(const [button,mode] of Object.entries(coordButtons))map.set("coordinate."+mode,{validate:a=>exact(a,["values"])&&coordBound(a.values)&&srcPanel.contains(getControl(button))&&!getControl(button).disabled&&coordFields[mode].every(id=>srcPanel.contains(getControl(id)))&&Number.isInteger(coordinate.activeIndex()),apply:a=>coordinateTransaction(mode,a.values)});
       map.set("coordinate.load",{validate:a=>exact(a,[])&&srcPanel.contains(getControl("loadActiveCoordBtn")),apply:()=>{coordinate.load();}});
@@ -307,7 +311,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       const nodeFor=(key,field)=>{const i=rowIndex(key),list=getControl("atomVisualList");
         return i>=0&&list&&srcPanel.contains(list)?list.querySelector('tr[data-index="'+i+'"] .'+visualFields[field]):null;};
       map.set("atom.pick",{validate:a=>exact(a,["key","range"])&&typeof a.range==="boolean"&&rowIndex(a.key)>=0&&!!getControl("atomVisualList")&&srcPanel.contains(getControl("atomVisualList")),
-        apply:a=>hasSource()||frameSession?selectionTransaction(()=>atomEditing.pick(rowIndex(a.key),a.range)):atomTransaction(false,()=>atomEditing.pick(rowIndex(a.key),a.range))});
+        apply:a=>hasSource()||frameSession||cropActive()?selectionTransaction(()=>atomEditing.pick(rowIndex(a.key),a.range)):atomTransaction(false,()=>atomEditing.pick(rowIndex(a.key),a.range))});
       map.set("atom.visual",{validate:a=>exact(a,["key","field","value"])&&own(visualFields,a.field)&&validVisual(a.field,a.value)&&!!nodeFor(a.key,a.field),
         apply:a=>{
           const i=rowIndex(a.key),s=getState(),ids=atomEditing.selected();
@@ -652,7 +656,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       ops.set("selection."+id,{validate:a=>exact(a,["points","mode"])&&Array.isArray(a.points)&&a.points.length===n&&
         Array.from({length:n},(_,i)=>i).every(i=>own(a.points,i)&&Number.isFinite(a.points[i])&&Math.abs(a.points[i])<=1e5)&&["replace","add","toggle"].includes(a.mode),
         apply:a=>{
-          if(hasSource()||frameSession)return selectionTransaction(()=>canvasSelection.apply(id,a.points,a.mode));
+          if(hasSource()||frameSession||cropActive())return selectionTransaction(()=>canvasSelection.apply(id,a.points,a.mode));
           const s=getState(),before=snapshot(),keys=atomRows();
           atomTransaction(false,()=>canvasSelection.apply(id,a.points,a.mode),()=>{
             const after=snapshot();
@@ -750,7 +754,11 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       const base=prior||{keys,groups:structuredClone(s.atomGroups),nextGroupId:s.nextGroupId,id,atoms:structuredClone(s.atoms)};
       apply((indices,on)=>{
         if(!Array.isArray(indices)||indices.length!==s.atoms.length||new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=base.keys.length)||indices.some((i,j)=>JSON.stringify(s.atoms[j])!==JSON.stringify(base.atoms[i])))throw Error("Invalid crop identity mapping");
-        bindKeys(s.atoms,indices.map(i=>base.keys[i]));
+        const mappedKeys=indices.map(i=>base.keys[i]),newIndex=new Map(mappedKeys.map((key,i)=>[key,i]));
+        const remap=entry=>{const i=newIndex.get(keys[entry?.baseIndex]);return i===undefined?null:{...entry,baseIndex:i,key:i+'|'+entry.repKey};};
+        s.selectedAtoms=s.selectedAtoms.map(remap).filter(Boolean);s.primarySelection=remap(s.primarySelection)||s.selectedAtoms.at(-1)||null;
+        if(s.activePivotKey){const [index,rep]=s.activePivotKey.split('|'),i=newIndex.get(keys[Number(index)]);s.activePivotKey=i===undefined?null:i+'|'+rep;}
+        bindKeys(s.atoms,mappedKeys);
         s.atomGroups=structuredClone(base.groups);s.nextGroupId=base.nextGroupId;
         cropCheckpoint=on?base:null;mapped=true;
       });
@@ -982,6 +990,9 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
         },apply:a=>{legacyPanelAction("objects.control",a);}});
         if(available("pqviewerFeaturesFileInput"))ops.set("source.files",{files:true,validate:a=>exact(a,["files"])&&Array.isArray(a.files)&&a.files.length>0&&a.files.every(f=>/\.(cube|cub|fieldcube|pqfield|pqcube)$/i.test(f.name)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.files",a,alive,expected)});
         ops.set("source.setting",{validate:a=>exact(a,["id","value"])&&localSourceSetting(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("source.setting",a,alive,expected)});
+        ops.set("crop.setting",{validate:a=>exact(a,["id","value"])&&structureCropSetting(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("crop.setting",a,alive,expected)});
+        ops.set("lagrange.setting",{validate:a=>exact(a,["id","value"])&&lagrangeFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.setting",a,alive,expected)});
+        ops.set("lagrange.control",{validate:a=>exact(a,["action"])&&Object.entries(lagrangeButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.control",a,alive,expected)});
         ops.set("source.control",{validate:a=>exact(a,["action"])&&Object.entries(sourceButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.control",a,alive,expected)});
         if(available("periodicIso")||available("pqviewerPeriodicIso"))ops.set("source.periodic",{validate:a=>exact(a,["value"])&&typeof a.value==="boolean",applyAsync:(a,expected,alive)=>legacyPanelAction("source.periodic",a,alive,expected)});
         if(available("pqcaMdFileInput"))ops.set("md.files",{files:true,validate:a=>exact(a,["files"])&&Array.isArray(a.files)&&a.files.length===1&&/\.md$/i.test(a.files[0].name),applyAsync:(a,expected,alive)=>legacyPanelAction("md.files",a,alive,expected)});
@@ -1050,7 +1061,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     return ops;
   }
   return Object.freeze({readRevision,isBlocked,operations:panelOperations,atomRows:atomEditing?atomRows:null,
-    frameActive:()=>!!frameSession,sourceActive:hasSource,sourceViewEdit,selectionBlocked,captureHistory,restoreHistoryAtoms,restoreHistoryExtras,connectCommands,applyElementStyles,readStructureFiles,beginFrameSession,applyStructureFrame,setFrameColors,endFrameSession,canStartGesture,beginGesture,previewGesture,finishGesture,beginTyped,finishTyped,cancelTyped,typedActive:()=>!!typed,typedHistoryAllowed:()=>!typed||(typedTerminal&&active),previewCamera,canStartCamera,sourceCanWrite,sourceBusy,sourceStamp,readSource,clearSource,legacyStructureEdit,legacyViewEdit,previewStructureCrop,cropActive,cropBaseGroups:()=>cropCheckpoint?structuredClone(cropCheckpoint.groups):null,cameraBlocked});
+    frameActive:()=>!!frameSession,sourceActive:hasSource,sourceViewEdit,selectionBlocked,captureHistory,restoreHistoryAtoms,restoreHistoryExtras,connectCommands,applyElementStyles,readStructureFiles,beginFrameSession,applyStructureFrame,setFrameColors,endFrameSession,canStartGesture,beginGesture,previewGesture,finishGesture,beginTyped,finishTyped,cancelTyped,typedActive:()=>!!typed,typedHistoryAllowed:()=>!typed||(typedTerminal&&active),previewCamera,canStartCamera,sourceCanWrite,sourceBusy,sourceStamp,readSource,clearSource,legacyStructureEdit,legacyViewEdit,previewStructureCrop,cropActive,cropBaseKeys:()=>cropCheckpoint?.keys.slice()??null,cropBaseGroups:()=>cropCheckpoint?structuredClone(cropCheckpoint.groups):null,cameraBlocked});
 }
 // Pair the trusted source and its exact clone before the original sanitization removes nodes.
 // Tokens identify registered presentation operations, not caller-provided selectors or paths.
@@ -1068,7 +1079,7 @@ export function registerPanelFolds(srcPanel,clone,state){
 }
 // Same-origin trusted source clone is parent-owned; never interpret child-supplied HTML or selectors.
 export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyStyles,renderClone,syncClone,searchApply,onClose,status}){
-  if(!["control","selection"].includes(kind)||!srcPanel||owner.isBlocked()&&!owner.frameActive()&&!(owner.sourceActive()&&!owner.selectionBlocked()))return null;
+  if(!["control","selection"].includes(kind)||!srcPanel||owner.isBlocked()&&!owner.frameActive()&&!(owner.sourceActive()&&!owner.selectionBlocked())&&!(owner.cropActive()&&!owner.selectionBlocked()))return null;
   const token=newPopoutToken(),url=new URL("panel-"+kind+".html",local.location.href);
   url.hash=token;
   const peer=local.open(url.href,"_blank",features);
@@ -1214,7 +1225,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
   }});
   operations.set("panel.refresh",{validate:a=>exact(a,[])&&initialized&&samePage(),apply:()=>{renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();}});
   host=createPopoutHost({local,peer,origin,kind,token,operations,readRevision:owner.readRevision,
-    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files")||owner.sourceActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView"].includes(action)||(owner.frameActive()||owner.sourceActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
+    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
   timer=local.setInterval(()=>{
     if(peer.closed){host.dispose();return;}
     if(!host.ready)return;
@@ -1224,7 +1235,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         root=peer.document.getElementById("pqcaPopoutRoot");
         if(!root)throw Error("Original panel root missing");
         copyStyles(peer.document);renderClone(peer,srcPanel,root,state);stamp();syncSearch();initialized=true;
-      }else if(peer.document.getElementById("pqcaPopoutLiveSync")?.checked&&(!owner.isBlocked()||owner.frameActive()||owner.sourceActive()&&!owner.selectionBlocked())){
+      }else if(peer.document.getElementById("pqcaPopoutLiveSync")?.checked&&(!owner.isBlocked()||owner.frameActive()||(owner.sourceActive()||owner.cropActive())&&!owner.selectionBlocked())){
         const draftIds=kind==="selection"?[...(root.dataset.pqcaCoordDraft?Object.values(coordFields).flat():[]),...(root.dataset.pqcaColorDraft?selectedColorFields:[])]:kind==="control"&&root.dataset.pqcaBuilderDraft?builderFields:[];
         if(kind==="control"&&root.dataset.pqcaObjectDraft)draftIds.push(...[...state.clone.querySelectorAll("#pqcaObjTransformEditor input[id],#pqcaObjTransformEditor select[id]")].map(el=>el.id));
         const draft=draftIds.map(id=>{const el=state.clone.querySelector("#"+id);return [id,el?.value,el?.type==="checkbox"?el.checked:null];});
@@ -1334,6 +1345,8 @@ export function startLegacyPanelClient(local=window){
       const field=Object.keys(objectRowFields).find(cl=>el.classList.contains(cl));if(field)submit("objects.control",{action:"property",id:el.closest(".pqcaObjectRow").dataset.id,field:objectRowFields[field],value:controlSettingValue(el)},root);return;
     }
     if(kind==="control"&&el.closest("#pqcaObjTransformEditor"))return;
+    if(kind==="control"&&structureCropSetting(el.id)){if(!beginAsync("crop.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Crop setting unavailable");return;}
+    if(kind==="control"&&lagrangeFields.includes(el.id)){if(!beginAsync("lagrange.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Lagrange setting unavailable");return;}
     if(kind==="control"&&localSourceSetting(el.id)){if(!beginAsync("source.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Source setting unavailable");return;}
     if(kind==="control"&&["periodicIso","pqviewerPeriodicIso"].includes(el.id)){if(!beginAsync("source.periodic",{value:el.checked}))local.alert("Source operation unavailable");return;}
     if(kind==="control"&&el.id==="pqcaMdFileInput"){const files=Array.from(el.files||[],f=>f instanceof local.File?f:new local.File([f],f.name,{type:f.type,lastModified:f.lastModified}));el.value="";if(files.length&&!beginAsync("md.files",{},files))local.alert("MD request unavailable");return;}
@@ -1435,6 +1448,7 @@ export function startLegacyPanelClient(local=window){
       }
     }
     if(kind==="control"&&b?.id==="pqviewerFeaturesOpenBtn"&&root.contains(b)){e.preventDefault();root.querySelector("#pqviewerFeaturesFileInput")?.click();return;}
+    if(kind==="control"&&b&&root.contains(b)&&own(lagrangeButtons,b.id)){e.preventDefault();if(!beginAsync("lagrange.control",{action:lagrangeButtons[b.id]}))local.alert("Lagrange operation unavailable");return;}
     if(kind==="control"&&b&&root.contains(b)&&own(sourceButtons,b.id)){e.preventDefault();if(!beginAsync("source.control",{action:sourceButtons[b.id]}))local.alert("Source operation unavailable");return;}
     if(kind==="control"&&b?.id==="pqcaMdOpen"&&root.contains(b)){e.preventDefault();root.querySelector("#pqcaMdFileInput")?.click();return;}
     if(kind==="control"&&b&&root.contains(b)&&mdButtons.includes(b.id)){e.preventDefault();submit("md.control",{id:b.id,value:null},root);return;}
