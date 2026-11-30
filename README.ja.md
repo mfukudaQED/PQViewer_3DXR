@@ -58,3 +58,5 @@ GitHub PagesはSettings → PagesでGitHub Actionsを選択し、mainへの通�
 XR Revision 02：手の25関節から指と掌を描画し、Pinch選択・スライダー・片手/両手Grabに対応。パネル交点カーソルを追加。模擬XR確認済み、実機未確認。
 
 XR Revision 03：生成済み2D/3D逆格子を真の両眼立体視で描画し、Object（既定）/Panel/Both/Offを切替。独立Grab・拡縮・Resetに対応。通常Viewerは従来どおり。模擬XR合格、実機未確認。
+
+XR Revision 04：実空間と2D/3D BZの回転連動・方位整列、指先タッチ、ヘッダーPinch Grab、手とパネルの深度処理。模擬XR合格、実機未確認。

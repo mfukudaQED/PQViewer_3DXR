@@ -34,6 +34,16 @@ export function createXRPanel(adapter={}){
    const region=regions.find(a=>x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h);
    return {t,x,y,id:region?.id||"panel",region};
  }
+ // Project a tracked fingertip into the same regions used by the ray.
+ function contact(position,radius=0){
+   const q=surface(),r=position.map((v,i)=>v-q.origin[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+   const u=dot(r,q.rotation[0]),v=dot(r,q.rotation[1]),distance=dot(r,q.rotation[2]);
+   const x=(u/q.width+.5)*W,y=(.5-v/q.height)*H;
+   const inside=x>=0&&x<=W&&y>=0&&y<=H;
+   const region=inside?regions.find(a=>x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h):null;
+   const near=Math.abs(u)<=q.width/2+.035&&Math.abs(v)<=q.height/2+.035&&distance>=-.08&&distance<=.10;
+   return {x,y,id:region?.id||"panel",region,inside,near,distance,gap:distance-radius};
+ }
  function moveHover(h){const next=h?.id||"";if(hover!==next){hover=next;change();}}
  function update(display,selected,time=0){
    if(time-lastRead>=100||lastRead===-Infinity){settings=adapter.read?.()||{};lastRead=time;}
@@ -92,7 +102,7 @@ export function createXRPanel(adapter={}){
      const visible=snapshot.plugins||{},order=snapshot.order||[];const ordered=tiles.filter(t=>visible[t[1]]!==false).sort((a,b)=>{const rank=t=>t[1]==="core"?-1:order.indexOf(({isosurface:"field",slice:"field",lagrange:"field"})[t[1]]||t[1]);return rank(a)-rank(b);});
      ordered.forEach((t,i)=>{const x=44+i%4*230,y=230+Math.floor(i/4)*131,id="page:"+t[0],disabled=snapshot.available?.[t[0]]===false;const g=c.createLinearGradient(x,y,x,y+91);g.addColorStop(0,t[2]);g.addColorStop(1,t[3]);c.globalAlpha=disabled ? .35 : 1;rr(x+60,y,91,91,24,g,hover===id?"#fff":null);icon(t[4],x+78,y+18,55);c.globalAlpha=1;txt(t[0],x+105,y+111,23,disabled?"#8791a4":"#fff",false,true);region(id,x,y,210,125,{page:t[0],disabled});});
    }else if(page==="Help"){
-     const rows=[["Trigger / Pinch","Point at a control or atom, then select."],["Grip / Fist","Open hand first; close fingers to grab."],["Two hands / Stick","Two grips/fists: scale; stick: rotate/zoom."],["Panel","Grab header; X: toggle; hold X: recall."],["Shortcuts","Y: Help; A: MD; B: back (Quest Touch)."]];
+     const rows=[["Touch / Trigger / Pinch","Tap with your index finger, or point and select."],["Grip / Fist","Open hand first; close fingers to grab."],["Two hands / Stick","Two grips/fists: scale; stick: rotate/zoom."],["Panel","Pinch header directly; X: toggle; hold X: recall."],["Shortcuts","Y: Help; A: MD; B: back (Quest Touch)."]];
      rows.forEach((r,i)=>{const y=140+i*87;rr(30,y,900,75,20,"#29334a");txt(r[0],50,y+22,27,"#b8d1ff",true);txt(r[1],50,y+53,25);});
      btn("remember",(remember?"☑":"☐")+" Don't show again",32,590,460,63);btn("start","Start exploring",510,590,418,63);
    }else{
@@ -120,5 +130,5 @@ export function createXRPanel(adapter={}){
    dock.forEach(([id,label],i)=>btn(id,label,28+i*230,758,214,58));
    return true;
  }
- return {hit,surface,render,update,moveHover,activate,beginDrag,dragAt,endDrag,cancelDrag,shortcut,recenter,setPose,pose:()=>pose,back,toggle,help};
+ return {hit,contact,surface,render,update,moveHover,activate,beginDrag,dragAt,endDrag,cancelDrag,shortcut,recenter,setPose,pose:()=>pose,back,toggle,help};
 }

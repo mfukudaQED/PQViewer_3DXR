@@ -33,20 +33,21 @@ function initial(g,id,both){
 }
 const world=(p,d)=>add(d.offset,mul(d.rotation[0].map((_,i)=>d.rotation.reduce((n,c,k)=>n+c[i]*p[k],0)),d.scale));
 export function createXRReciprocal(){
- let mode="object",target="model",show={twoD:true,threeD:true},lattice=false,records=new Map(),selected=null;
+ let mode="object",target="model",show={twoD:true,threeD:true},lattice=false,linked=false,records=new Map(),selected=null;
  const active=id=>(mode==="object"||mode==="both")&&show[id]&&records.has(id);
  const targetKind=()=>active(target)?target:"model";
- function update(sources){
+ function update(sources,rotation){
   const ids=new Set(sources.map(s=>s.id));for(const id of records.keys())if(!ids.has(id)){records.delete(id);if(selected?.id===id)selected=null;}
   for(const s of sources){
    const old=records.get(s.id);
    if(old?.bz===s.bz&&old?.kpath===s.kpath){old.flags=s.flags;continue;}
    const g=geometry(s);if(!g){records.delete(s.id);continue;}
-   records.set(s.id,{...s,g,pose:initial(g,s.id,sources.length>1)});if(selected?.id===s.id)selected=null;
+   const pose=initial(g,s.id,sources.length>1);if(linked&&rotation)pose.rotation=rotation.map(v=>v.slice());
+   records.set(s.id,{...s,g,pose});if(selected?.id===s.id)selected=null;
   }
   if(targetKind()!==target)target="model";
  }
- function reset(id=target){const r=records.get(id);if(!r)return;r.pose=initial(r.g,id,[...records.keys()].filter(active).length>1);}
+ function reset(id=target){const r=records.get(id);if(!r)return;const rotation=r.pose.rotation;r.pose=initial(r.g,id,[...records.keys()].filter(active).length>1);if(linked)r.pose.rotation=rotation;}
  function focus(head){
   const r=records.get(target);const m=head?.transform?.matrix;if(!r||!m||!active(target))return;
   r.pose={...r.pose,offset:[0,1,2].map(i=>m[12+i]+.46*m[i]-.1*m[4+i]-1.15*m[8+i])};
@@ -54,7 +55,9 @@ export function createXRReciprocal(){
  function rows(head){
   const options=[["model","Real space"],...[...records.keys()].filter(active).map(id=>[id,id==="threeD"?"3D BZ":"2D BZ"])];
   const out=[choice("xrRecMode","XR display",mode,[["object","3D Object"],["panel","Panel"],["both","Both"],["off","Off"]]),
-   choice("xrRecTarget","Grab / stick target",targetKind(),options)];
+   choice("xrRecTarget","Grab / stick target",targetKind(),options),
+   {id:"xrRecLink",label:"Link rotation",type:"boolean",value:linked},
+   {id:"xrRecAlign",label:"Align orientation",type:"action",text:"Align",disabled:!records.size}];
   for(const id of ["threeD","twoD"])out.push({id:"xrRecShow"+id,label:id==="threeD"?"3D BZ object":"2D BZ object",type:"boolean",value:show[id],disabled:!records.has(id)});
   out.push({id:"xrRecLattice",label:"Lattice points",type:"boolean",value:lattice},
     {id:"xrRecReset",label:"Reset reciprocal",type:"action",text:"Reset",disabled:targetKind()==="model"},
@@ -63,11 +66,13 @@ export function createXRReciprocal(){
     {id:"xrRecUnits",label:"Coordinates",type:"info",value:records.size?"Source reciprocal units (Å⁻¹)":"Generate BZ in normal Viewer"});
   return out;
  }
- function apply(id,v,head){
+ function apply(id,v,head,rotation){
   if(id==="xrRecMode"&&["object","panel","both","off"].includes(v))mode=v;
   else if(id==="xrRecTarget"&&(v==="model"||active(v)))target=v;
   else if(id==="xrRecShowthreeD"||id==="xrRecShowtwoD")show[id.slice(9)]=!!v;
   else if(id==="xrRecLattice")lattice=!!v;
+  else if(id==="xrRecLink")linked=!!v;
+  else if(id==="xrRecAlign"&&rotation)for(const r of records.values())r.pose.rotation=rotation.map(v=>v.slice());
   else if(id==="xrRecReset")reset();
   else if(id==="xrRecFocus")focus(head);
   else throw Error("Invalid reciprocal control");
@@ -105,5 +110,5 @@ export function createXRReciprocal(){
   }
   return out;
  }
- return {update,rows,apply,pick,mesh,targetKind,pose:id=>records.get(id)?.pose,setPose:(id,pose)=>{const r=records.get(id);if(r)r.pose=pose;},panels:()=>mode==="panel"||mode==="both",state:()=>({mode,target:targetKind(),poses:Object.fromEntries([...records].map(([id,r])=>[id,structuredClone(r.pose)])),selected}),clear:()=>{records.clear();mode="object";target="model";show={twoD:true,threeD:true};lattice=false;selected=null;}};
+ return {update,rows,apply,pick,mesh,targetKind,linked:()=>linked,rotateOthers:(id,Q)=>{if(linked)for(const [key,r] of records)if(key!==id)r.pose.rotation=r.pose.rotation.map(Q);},pose:id=>records.get(id)?.pose,setPose:(id,pose)=>{const r=records.get(id);if(r)r.pose=pose;},panels:()=>mode==="panel"||mode==="both",state:()=>({mode,linked,target:targetKind(),poses:Object.fromEntries([...records].map(([id,r])=>[id,structuredClone(r.pose)])),selected}),clear:()=>{records.clear();mode="object";target="model";show={twoD:true,threeD:true};lattice=false;linked=false;selected=null;}};
 }

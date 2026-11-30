@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-xr-03**
+**DEVELOPMENT TEST VERSION · plugin-preview-xr-04**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -105,3 +105,5 @@ Project-owned editable files are MPL-2.0 ([LICENSE](LICENSE)). The distributed s
 XR Revision 02: WebXR hand-tracking draws tracked joints and rounded finger/palm geometry. Native pinch selects controls and drags sliders; open then close the hand for one/two-hand grab. Panel rays terminate at the hit point with a visible cursor. Controller fallback remains available. Mock XR with WebGL2 passed; physical headset behavior and gesture thresholds remain unverified.
 
 XR Revision 03: Reciprocal space in XR supports Object (default), Panel, Both and Off. Generated 3D and 2D BZ geometry, reciprocal axes, k-path, symmetry points and optional lattice points use independent XR poses. Select the grab/stick target in the Reciprocal page; ordinary detached panels and scientific data remain unchanged. Mock stereo WebGL2 passed; physical headset behavior remains unverified.
+
+XR Revision 04: Optional linked rotation between real space and 2D/3D BZ, orientation alignment, direct fingertip panel controls, header pinch grab and hand/panel depth ordering. Mock XR passed; headset behavior remains unverified.

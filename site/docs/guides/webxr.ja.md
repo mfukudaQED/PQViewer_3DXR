@@ -15,7 +15,7 @@ WebXR対応ブラウザでHTTPSまたはlocalhostからViewerを開き、Plugins
 | A | MD再生・一時停止 |
 | B | Homeへ戻る / パネルを閉じる |
 
-X/Y/A/Bは対応Quest Touch profileの機器のみ。その他の機器はレーザー操作、閉じた後の小型Launcher、ヘッダーの再配置ボタンを使用する。ヘッダーをGripで掴むとパネルのみ移動する。Resetは表示モデルの位置・回転・倍率を初期化する。Exit VRで通常画面に戻る。
+X/Y/A/Bは対応Quest Touch profileの機器のみ。その他の機器はレーザー操作、閉じた後の小型Launcher、ヘッダーの再配置ボタンを使用する。ヘッダーをGripで掴むとパネルのみ移動する。Resetは表示モデルの位置・回転・倍率を初期化する（Link rotationがONの場合、回転は保持）。Exit VRで通常画面に戻る。
 
 ## 素手での操作（XR Revision 02）
 Meta BrowserなどWebXR hand-tracking対応環境で、OS側のハンドトラッキングを有効にしてEnter VRを選択する。既存controllerとhandは実際のinput sourceに従って切り替わる。手の25関節を取得できる時は手の3D形状を表示する。
@@ -27,7 +27,7 @@ Meta BrowserなどWebXR hand-tracking対応環境で、OS側のハンドトラ�
 ## Control Center
 角丸アイコンのホームから機能を選ぶ。設定スイッチ・選択肢はTriggerで変更する。数値はスライダーのレーザー操作または−/+を使用する。上下限のない既存入力は−/+で変更する。高負荷な設定は確定操作時に更新する。Basic / Advanced / Expertで表示する設定を切り替える。必要なデータがない項目は無効。既存Pluginsの表示設定を参照する。科学設定は通常画面と共有し、元データや格子の座標編集は行わない。
 
-XR内Sliceは現行のグリッドから軸断面の3D位置プレビューを作る。Fractional grid positionで0–1の位置を設定できる。既存2D Sliceの任意断面・実サンプリング・画像出力・Live/Frozen管理は通常のSliceウィンドウで行う。逆格子図は独立した2D投影であり、立体BZではない。MD・Objects・Isosurface等は既存Ownerの利用条件に従う。
+XR内Sliceは現行のグリッドから軸断面の3D位置プレビューを作る。Fractional grid positionで0–1の位置を設定できる。既存2D Sliceの任意断面・実サンプリング・画像出力・Live/Frozen管理は通常のSliceウィンドウで行う。逆格子はReciprocalページで立体Objectと従来の2D投影Panelを切り替える。MD・Objects・Isosurface等は既存Ownerの利用条件に従う。
 
 ## 注意
 模擬XRとWebGL2で基本動作を確認した開発試験版。実機でのボタンprofile、視認性、手の追跡、長時間性能、全科学設定の組合せは未確認。対応しない機器ではVRを開始できない。安全な周囲空間で利用し、通常画面へ戻る場合はExit VRまたは機器標準の終了操作を使用する。
@@ -35,3 +35,7 @@ XR内Sliceは現行のグリッドから軸断面の3D位置プレビューを�
 ## Reciprocal space（XR Revision 03）
 通常Viewerで2D/3D BZとk-pathを生成してからEnter VR。通常ViewerのDetached BZパネルは従来のまま使用できる。VRのControl Center → Reciprocal → XR displayを押すたびに、3D Object（既定）→ Panel → Both → Offを切り替える。Panelは通常Viewerで表示中のパネルを画像化、Objectは生成済みBZの座標から両眼立体視を描画する。2D BZも空間内の平面として描画する。Bothでは画像パネルを右奥側に移す。
 Grab / stick targetをReal space、3D BZ、2D BZから選択。片手Grip/Fistで移動・回転、両手で拡縮・回転、stickで回転・拡縮。対象を選んでReset reciprocalまたはFocus reciprocalを押すとそのBZのみ初期化・再配置する。高対称点にrayを当てTrigger/Pinchすると選択点名と座標をReciprocalページに表示する。実空間構造とは独立し、科学座標や逆格子の規約は変えない。Lattice pointsは原点と隣接格子点（3D 27点/2D 9点）の表示。2D/3Dの表示設定とOpacityは既存設定を使用。複数ページは下の‹/›で切替。データがない場合は通常Viewerで生成する。VR実機は未確認。
+
+## 回転同期・直接タッチ（XR Revision 04）
+ReciprocalページのLink rotationをONにすると実空間・2D BZ・3D BZの回転差分が双方向に連動する。位置・倍率は個別に保持する。既存の相対方位は保持され、Align orientationで全BZの方位を実空間と一致させる。OFFに戻すと個別回転になる。同期中のResetは方位を保持する。
+素手ではパネル正面から人差し指先を近づけ、ボタンやスイッチに直接触れてから離す。近距離ではレーザーと遠隔Pinch選択が抑止される。スライダーは指先を接触させたまま横に動かし、正面に離すと確定する。追跡喪失・横逸脱・focus喪失では取消。ヘッダーに人差し指を近づけて親指とPinchし、そのまま手を移動するとパネルが動く。Pinchを離すと終了。遠距離では従来のレーザー＋Pinch、コントローラーは従来操作を使う。手前の手はパネルより前に描画される。接触距離と実機での操作性は未確認。

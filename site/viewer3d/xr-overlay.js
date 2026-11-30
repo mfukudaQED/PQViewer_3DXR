@@ -54,7 +54,7 @@ export function createXROverlay(gl){
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,vertices.length/5);
   }
   function draw(V,{labels=[],font="sans-serif",color="#111",mode="symbol",selected="None",scienceLines=[],reciprocal=[]}={}){
-    const old={program:gl.getParameter(gl.CURRENT_PROGRAM),vao:gl.getParameter(gl.VERTEX_ARRAY_BINDING),buffer:gl.getParameter(gl.ARRAY_BUFFER_BINDING),active:gl.getParameter(gl.ACTIVE_TEXTURE),depth:gl.isEnabled(gl.DEPTH_TEST),blend:gl.isEnabled(gl.BLEND),mask:gl.getParameter(gl.DEPTH_WRITEMASK),srcRGB:gl.getParameter(gl.BLEND_SRC_RGB),dstRGB:gl.getParameter(gl.BLEND_DST_RGB),srcAlpha:gl.getParameter(gl.BLEND_SRC_ALPHA),dstAlpha:gl.getParameter(gl.BLEND_DST_ALPHA),cull:gl.isEnabled(gl.CULL_FACE),premul:gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL),eqRGB:gl.getParameter(gl.BLEND_EQUATION_RGB),eqAlpha:gl.getParameter(gl.BLEND_EQUATION_ALPHA),colorMask:gl.getParameter(gl.COLOR_WRITEMASK)};
+    const old={program:gl.getParameter(gl.CURRENT_PROGRAM),vao:gl.getParameter(gl.VERTEX_ARRAY_BINDING),buffer:gl.getParameter(gl.ARRAY_BUFFER_BINDING),active:gl.getParameter(gl.ACTIVE_TEXTURE),depth:gl.isEnabled(gl.DEPTH_TEST),depthFunc:gl.getParameter(gl.DEPTH_FUNC),blend:gl.isEnabled(gl.BLEND),mask:gl.getParameter(gl.DEPTH_WRITEMASK),srcRGB:gl.getParameter(gl.BLEND_SRC_RGB),dstRGB:gl.getParameter(gl.BLEND_DST_RGB),srcAlpha:gl.getParameter(gl.BLEND_SRC_ALPHA),dstAlpha:gl.getParameter(gl.BLEND_DST_ALPHA),cull:gl.isEnabled(gl.CULL_FACE),premul:gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL),eqRGB:gl.getParameter(gl.BLEND_EQUATION_RGB),eqAlpha:gl.getParameter(gl.BLEND_EQUATION_ALPHA),colorMask:gl.getParameter(gl.COLOR_WRITEMASK)};
     gl.activeTexture(gl.TEXTURE0);const tex=gl.getParameter(gl.TEXTURE_BINDING_2D);
     try{
       if(!flatReady){gl.bindTexture(gl.TEXTURE_2D,flatTexture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));flatReady=true;}
@@ -114,21 +114,24 @@ export function createXROverlay(gl){
         quad(vertices,reciprocalMeshes.length?.97:.22,.32-i*.46-height,reciprocalMeshes.length?-1.3:-1.05,width,height);
         batch(vertices,V.worldView,V.worldProj,entry.texture,gl.TRIANGLES,[1,1,1,1]);
       }
-      // Hand meshes are reference-space geometry, sampled once for both eyes.
-      gl.disable(gl.BLEND);gl.depthMask(true);
-      for(const mesh of V.handMeshes||[])batch(mesh,V.worldView,V.worldProj,null,gl.TRIANGLES,[.72,.81,.95,1],true);
-      gl.depthMask(false);gl.enable(gl.BLEND);
       const lineVertices=rays=>rays.flatMap(r=>[...r.origin,0,0,...r.origin.map((x,i)=>x+r.dir[i]*r.length),0,0]);
       const rays=V.rays||[];
       batch(lineVertices(rays.filter(r=>!r.panelHit)),V.worldView,V.worldProj,null,gl.LINES,[.25,.95,.8,1]);
-      // The UI is an intentional overlay. Draw it before the short foreground pointers.
+      // The panel remains an overlay over science, but writes its true world depth.
       if(V.ui){
-        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);
         if(V.ui.render(panelCanvas))upload(panelTexture,panelCanvas);
         const q=V.ui.surface(),vertices=[];
         const point=(u,v)=>q.origin.map((x,i)=>x+q.rotation[0][i]*(u-.5)*q.width+q.rotation[1][i]*(.5-v)*q.height);
         for(const [u,v] of [[0,1],[1,1],[1,0],[0,1],[1,0],[0,0]])vertices.push(...point(u,v),u,v);
         batch(vertices,V.worldView,V.worldProj,panelTexture,gl.TRIANGLES,[1,1,1,1]);
+      }
+      // Hands in front of the panel remain visible; hands behind it are occluded.
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.depthMask(true);
+      for(const mesh of V.handMeshes||[])batch(mesh,V.worldView,V.worldProj,null,gl.TRIANGLES,[.72,.81,.95,1],true);
+      gl.depthMask(false);gl.enable(gl.BLEND);
+      if(V.ui){
+        gl.disable(gl.DEPTH_TEST);const q=V.ui.surface();
         const hits=rays.filter(r=>r.panelHit&&r.point);
         batch(lineVertices(hits),V.worldView,V.worldProj,null,gl.LINES,[.25,.95,.8,.72]);
         const ring=[],dot=[];
@@ -146,7 +149,7 @@ export function createXROverlay(gl){
       }
     }finally{
       gl.bindTexture(gl.TEXTURE_2D,tex);gl.activeTexture(old.active);gl.bindVertexArray(old.vao);gl.bindBuffer(gl.ARRAY_BUFFER,old.buffer);gl.useProgram(old.program);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,old.premul);gl.colorMask(...old.colorMask);gl.blendEquationSeparate(old.eqRGB,old.eqAlpha);gl.depthMask(old.mask);gl.blendFuncSeparate(old.srcRGB,old.dstRGB,old.srcAlpha,old.dstAlpha);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,old.premul);gl.colorMask(...old.colorMask);gl.blendEquationSeparate(old.eqRGB,old.eqAlpha);gl.depthMask(old.mask);gl.depthFunc(old.depthFunc);gl.blendFuncSeparate(old.srcRGB,old.dstRGB,old.srcAlpha,old.dstAlpha);
       for(const [flag,on] of [[gl.DEPTH_TEST,old.depth],[gl.BLEND,old.blend],[gl.CULL_FACE,old.cull]])on?gl.enable(flag):gl.disable(flag);
     }
   }

@@ -72,14 +72,23 @@ export function scientificRay(pose,display){
 export function createXRSessionController({getGL,bounds,drawView,prepareFrame,restore,pick,canStart,onState=()=>{},onError=console.error,panelAdapter={},reciprocalSource=()=>[]}){
   let session=null,starting=false,space=null,display=null,ready=false,lastTime=null,error=null;
   const grips=new Map(),buttons=new Map(),dragSources=new Set(),suppressSelect=new Set(),handStates=new Map();
-  let ui=null,grab=null,head=null;
+  let ui=null,grab=null,head=null,directOwner=null;
   const reciprocal=createXRReciprocal();
-  const adapter={...panelAdapter,read:()=>{const data=panelAdapter.read?.()||{},pages={...data.pages};if(data.plugins?.reciprocal!==false)pages.Reciprocal=[...reciprocal.rows(head),...(pages.Reciprocal||[])];return {...data,pages};},apply:(id,v)=>id.startsWith("xrRec")?reciprocal.apply(id,v,head):panelAdapter.apply?.(id,v)};
-  const clearInput=()=>{grips.clear();buttons.clear();dragSources.clear();suppressSelect.clear();handStates.clear();grab=null;ui?.cancelDrag();};
+  const adapter={...panelAdapter,read:()=>{const data=panelAdapter.read?.()||{},pages={...data.pages};if(data.plugins?.reciprocal!==false)pages.Reciprocal=[...reciprocal.rows(head),...(pages.Reciprocal||[])];return {...data,pages};},apply:(id,v)=>id.startsWith("xrRec")?reciprocal.apply(id,v,head,display?.rotation):panelAdapter.apply?.(id,v)};
+  const clearInput=()=>{grips.clear();buttons.clear();dragSources.clear();suppressSelect.clear();handStates.clear();directOwner=null;grab=null;ui?.cancelDrag();};
   const actions={reset:()=>resetModel(),exit:()=>stop().catch(onError),recenter:()=>ui?.recenter(head)};
   const status=()=>({active:!!session&&ready,starting,error});
   const notify=()=>onState(status());
-  function resetModel(){if(display){display=createDisplayTransform(bounds());clearInput();}}
+  function resetModel(){if(display){const rotation=display.rotation;display=createDisplayTransform(bounds());if(reciprocal.linked())display.rotation=rotation;clearInput();}}
+  function setDisplayPose(kind,next){
+    const old=kind==="model"?display:reciprocal.pose(kind);if(!old)return;
+    if(reciprocal.linked()&&old.rotation.some((v,i)=>v.some((x,j)=>Math.abs(x-next.rotation[i][j])>1e-12))){
+      const Q=v=>rotate(next.rotation,inverseRotate(old.rotation,v));
+      if(kind!=="model")display={...display,rotation:display.rotation.map(Q)};
+      reciprocal.rotateOthers(kind,Q);
+    }
+    if(kind==="model")display=next;else reciprocal.setPose(kind,next);
+  }
   const supported=()=>globalThis.navigator?.xr?.isSessionSupported("immersive-vr")??Promise.resolve(false);
   function reset(s){
     if(session!==s)return;
@@ -102,14 +111,16 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       display=createDisplayTransform(bounds());ui=createXRPanel(adapter);ready=true;notify();
       const focused=()=>!s.visibilityState||s.visibilityState==="visible";
       function beginGrab(input,hit){
-        if(dragSources.size||[...handStates.values()].some(h=>h.selecting)||[...grips.values()].includes("panel"))return false;
+        if((directOwner&&directOwner!==input)||dragSources.size||[...handStates.values()].some(h=>h.selecting)||[...grips.values()].includes("panel"))return false;
         if(hit&&hit.id!=="header"||hit?.id==="header"&&grips.size||grips.size>=2)return false;
         const kind=hit?.id==="header"?"panel":reciprocal.targetKind();
         if(grips.size&&[...grips.values()].some(x=>x!==kind))return false;
         grips.set(input,kind);grab=null;return true;
       }
       function endGrab(input){if(grips.delete(input))grab=null;}
+      function clearDirect(input){if(directOwner===input){directOwner=null;ui.cancelDrag();}}
       function loseHand(input){
+        clearDirect(input);
         endGrab(input);if(dragSources.delete(input))ui.cancelDrag();
         suppressSelect.add(input);handStates.delete(input);
       }
@@ -121,11 +132,26 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       });
       s.addEventListener("squeezeend",e=>{if(!e.inputSource.hand)endGrab(e.inputSource);});
       s.addEventListener("inputsourceschange",e=>{
-        for(const source of e.removed||[]){endGrab(source);buttons.delete(source);handStates.delete(source);if(dragSources.delete(source))ui.cancelDrag();suppressSelect.delete(source);}grab=null;
+        for(const source of e.removed||[]){clearDirect(source);endGrab(source);buttons.delete(source);handStates.delete(source);if(dragSources.delete(source))ui.cancelDrag();suppressSelect.delete(source);}grab=null;
       });
+      const contactOf=sample=>{
+        const i=sample.joints.get("index-finger-tip"),t=sample.joints.get("thumb-tip");
+        const tip=ui.contact(i.position,i.radius),mid=mul(add(i.position,t.position),.5),header=ui.contact(mid);
+        return {tip,header,mid};
+      };
+      const nearEvent=e=>{
+        if(!e.inputSource.hand)return false;
+        const h=handStates.get(e.inputSource);
+        if(h?.near||h?.directGrab||h?.touchHeld||directOwner===e.inputSource)return true;
+        const sample=readHand(e.frame,e.inputSource,space);
+        if(!sample)return true;
+        const c=contactOf(sample);return c.tip.near||c.header.near;
+      };
       s.addEventListener("selectstart",e=>{
-        if(session!==s||!focused()||grips.size||dragSources.size)return;
+        if(session!==s||!focused())return;
         const input=e.inputSource,h=handStates.get(input);
+        if(nearEvent(e)||directOwner){suppressSelect.add(input);return;}
+        if(grips.size||dragSources.size)return;
         if(input.hand){if(!h?.armed||h.selecting||h.grabbing||[...handStates.values()].some(x=>x.selecting))return;h.selecting=true;}
         suppressSelect.delete(input);const p=e.frame.getPose(input.targetRaySpace,space);
         if(p&&ui.beginDrag(ui.hit(worldRay(p))))dragSources.add(input);
@@ -137,6 +163,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       s.addEventListener("select",e=>{
         if(session!==s||!space||!display||!focused()||grips.size)return;
         const input=e.inputSource;
+        if(nearEvent(e)||directOwner)return;
         if(input.hand&&!handStates.get(input)?.selecting)return;
         if(suppressSelect.has(input))return;
         if(dragSources.has(input)){ui.endDrag(actions);dragSources.delete(input);return;}
@@ -157,7 +184,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
           if(pose&&layer){
             head=pose;const inputs=focused()?Array.from(s.inputSources||[]):[],rays=[],hands=[],handMeshes=[],samples=new Map();
             if(!focused())clearInput();
-            reciprocal.update(reciprocalSource(time));
+            reciprocal.update(reciprocalSource(time),display.rotation);
             for(const [input,kind] of grips)if(kind!=="model"&&kind!=="panel"&&(reciprocal.targetKind()!==kind||!reciprocal.pose(kind))){endGrab(input);const h=handStates.get(input);if(h){h.grabbing=false;h.armed=false;}}
             // Sample all controllers before changing the model or panel.
             for(const input of inputs){
@@ -166,10 +193,46 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 const sample=readHand(f,input,space);
                 if(!sample){loseHand(input);continue;}
                 samples.set(input,sample);handMeshes.push(handGeometry(sample));
-                if(!p){loseHand(input);continue;}
                 let h=handStates.get(input);
-                if(!h){h={armed:false,selecting:false,grabbing:false};handStates.set(input,h);}
+                if(!h){h={armed:false,selecting:false,grabbing:false,near:false,touchReady:false,headerReady:false,touchHeld:false,touchSlider:false,directGrab:false};handStates.set(input,h);}
                 h.sample=sample;
+                const {tip,header,mid}=contactOf(sample),near=tip.near||header.near;
+                // A near gesture owns the panel until release, never also a native pinch.
+                if(h.directGrab){
+                  if(!sample.pinch){endGrab(input);h.directGrab=false;h.headerReady=false;clearDirect(input);}
+                  else {hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});h.near=true;continue;}
+                }
+                if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
+                if(!h.grabbing&&(near||h.touchHeld)){
+                  h.near=true;h.armed=false;
+                  if(h.selecting){h.selecting=false;suppressSelect.add(input);if(dragSources.delete(input))ui.cancelDrag();}
+                  if(h.touchHeld){
+                    if(sample.pinch||sample.curl||tip.distance<-.04||!tip.inside){
+                      clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchReady=false;
+                    }else if(tip.gap>.022){
+                      if(h.touchSlider)ui.endDrag(actions);
+                      clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchReady=true;
+                    }else if(h.touchSlider)ui.dragAt(tip);
+                  }else if(!directOwner&&!grips.size&&!dragSources.size){
+                    const headerNear=(header.id==="header"&&header.distance>=-.015&&header.distance<=.06)||(tip.id==="header"&&tip.distance>=-.015&&tip.distance<=.06);
+                    if(!sample.pinch)h.headerReady=headerNear;
+                    else if(header.distance>.10||header.distance<-.04)h.headerReady=false;
+                    if(sample.pinch&&h.headerReady&&header.id==="header"&&Math.abs(header.distance)<.05){
+                      h.headerReady=false;h.touchReady=false;
+                      if(beginGrab(input,header)){directOwner=input;h.directGrab=true;suppressSelect.add(input);hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});continue;}
+                    }
+                    if(tip.inside&&tip.gap>.022&&tip.gap<.10&&!sample.pinch)h.touchReady=true;
+                    if(!sample.pinch&&!sample.curl&&h.touchReady&&tip.inside&&tip.gap<=.003&&tip.distance>=-.025){
+                      h.touchReady=false;h.touchHeld=true;directOwner=input;suppressSelect.add(input);
+                      h.touchSlider=ui.beginDrag(tip);
+                      if(!h.touchSlider)ui.activate(tip,actions);
+                    }
+                  }
+                  if(tip.inside&&tip.distance>=-.04)h.hover=tip;else h.hover=null;
+                  continue;
+                }
+                if(h.near){h.near=false;h.hover=null;h.touchReady=false;h.headerReady=false;h.armed=false;}
+                if(!p){loseHand(input);continue;}
                 if(!h.armed&&!sample.pinch&&sample.open&&!h.selecting)h.armed=true;
                 if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
                 if(h.armed&&!h.grabbing&&!h.selecting&&!sample.pinch&&sample.curl){
@@ -200,13 +263,13 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
               else if(!grab||grab.kind!==kind||grab.sources.length!==chosen.length||grab.sources.some((x,i)=>x!==chosen[i].input)){
                 grab={kind,sources:chosen.map(h=>h.input),first:current,base:structuredClone(kind==="panel"?ui.pose():kind==="model"?display:reciprocal.pose(kind))};
               }else if(kind==="panel"){const q=movePanel(grab.base,grab.first,current);ui.setPose(q.origin,q.rotation);}
-              else if(kind==="model")display=grabTransform(grab.base,grab.first,current);
-              else reciprocal.setPose(kind,grabTransform(grab.base,grab.first,current));
+              else setDisplayPose(kind,grabTransform(grab.base,grab.first,current));
             }else grab=null;
-            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=!input.hand&&input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}updateDisplay(reciprocal.targetKind()==="model"?display:reciprocal.pose(reciprocal.targetKind()),{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt);}
+            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=!input.hand&&input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}const kind=reciprocal.targetKind(),base=kind==="model"?display:reciprocal.pose(kind);if(!directOwner&&(Math.abs(x)>.18||Math.abs(y)>.18))setDisplayPose(kind,updateDisplay({...base},{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt));}
             let hover=null;
             for(const input of inputs){
               const h=samples.get(input),state=handStates.get(input);
+              if(input.hand&&state?.near){if(!hover&&state.hover)hover=state.hover;continue;}
               if(input.hand&&(!h||grips.has(input)||!(h.point||h.pinch||state?.selecting)))continue;
               const p=f.getPose(input.targetRaySpace,space);
               if(p){const ray=worldRay(p),hit=ui.hit(ray);if(hit&&!hover)hover=hit;
