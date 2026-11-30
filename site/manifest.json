@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-a6-03",
+  "candidateId": "plugin-preview-a6-04",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "6cdd1a0d1cef1d0c84638ae0bc5faa275a8caf4a2c8bda9b3b413a630c4617ef",
-      "bytes": 10777
+      "sha256": "21a01a208c2f76b1dbe4f3fab8ba1e6f1ce98a7dfb87fb32e3377f6c6894ab16",
+      "bytes": 10928
     },
     {
       "path": "SKILL.md",
@@ -1087,8 +1087,8 @@
     },
     {
       "path": "viewer3d/xr-controls.js",
-      "sha256": "51e3963887c9a654f76f30d53d4ab5c36a27d5c0d881a403b0ef12d0324e64af",
-      "bytes": 2223
+      "sha256": "1f2d6b3f883596896b9699fb817d1435edaade613f62c691fe12ea685920d857",
+      "bytes": 2408
     },
     {
       "path": "viewer3d/xr-overlay.js",

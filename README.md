@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-a6-03.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-a6-04.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 

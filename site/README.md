@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-a6-03**
+**DEVELOPMENT TEST VERSION · plugin-preview-a6-04**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -65,6 +65,9 @@ Neighbor Graph and Local Symmetry Lens are initially visible in the Plugins tree
 A canvas file drop now enters the structure reader only once, avoiding duplicate owner requests. OpenMX dat/dat# initial spin populations (ON/NC) can be visualized through MD > Physical quantities > Spin arrows, with the existing scale, cone and origin controls. Static input does not start an MD session. These vectors represent input spin populations, not self-consistent magnetic moments. Geometry-only export remains unchanged.
 
 Scene visibility no longer contains the obsolete section-panel label. Structure and axes visibility and opacity remain usable during MD playback; the opacity slider follows the numerical setting. Structure editing remains exclusive. The coordinate and lattice unit conversions are unchanged.
+
+## A6 revision 04
+WebXR uses the standard main-panel fold symbol and heading click/tap; the existing Control popout fold synchronization is retained.
 
 ## WebXR (experimental)
 On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms, grip moves the displayed model, thumbstick rotates/scales it. The VR panel provides Reset and Exit. These display transforms do not change scientific coordinates or the normal camera.

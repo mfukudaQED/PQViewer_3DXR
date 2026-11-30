@@ -3,12 +3,17 @@
 export function mountXRControls(root,controller){
   const group=root.ownerDocument.createElement("div");
   group.className="grp grpCollapsed";group.id="pqcaWebXRPanel";
-  group.innerHTML='<h4><button class="grpToggle" type="button" aria-expanded="false">＋</button>WebXR</h4><div class="grid"><div class="subgrp" style="flex-basis:100%"><span id="pqcaWebXRStatus" class="small" role="status">Checking WebXR…</span><button id="pqcaWebXRButton" type="button" disabled>Enter VR</button></div></div>';
+  group.innerHTML='<h4><button class="grpToggle" type="button" aria-label="Expand WebXR panel" aria-expanded="false">+</button>WebXR</h4><div class="grid"><div class="subgrp" style="flex-basis:100%"><span id="pqcaWebXRStatus" class="small" role="status">Checking WebXR…</span><button id="pqcaWebXRButton" type="button" disabled>Enter VR</button></div></div>';
   root.append(group);
-  const button=group.querySelector("#pqcaWebXRButton"),status=group.querySelector("#pqcaWebXRStatus"),toggle=group.querySelector(".grpToggle");
+  const button=group.querySelector("#pqcaWebXRButton"),status=group.querySelector("#pqcaWebXRStatus"),heading=group.querySelector(":scope > h4"),toggle=heading.querySelector(".grpToggle");
   let available=null,disposed=false,working=false,problem=null;
-  const fold=e=>{e.stopPropagation();const collapsed=group.classList.toggle("grpCollapsed");toggle.textContent=collapsed?"＋":"−";toggle.setAttribute("aria-expanded",String(!collapsed));};
-  toggle.addEventListener("click",fold);
+  heading.addEventListener("click",e=>{
+    if(e.target.closest?.(".helpBtn"))return;
+    const collapsed=group.classList.toggle("grpCollapsed");
+    toggle.textContent=collapsed?"+":"−";
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+    toggle.setAttribute("aria-label",(collapsed?"Expand":"Collapse")+" WebXR panel");
+  });
   function update(s=controller.status()){
     if(disposed)return;
     button.textContent=s.active?"Exit VR":"Enter VR";
