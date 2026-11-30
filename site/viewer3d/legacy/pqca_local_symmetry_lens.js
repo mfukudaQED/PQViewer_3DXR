@@ -478,7 +478,19 @@ function install(){
   tick();
 }
 
-PQCA.LocalSymmetryLens = {version:VERSION, install, analyze:analyzeCurrent, prepareAnalysis, commitAnalysis, clearResult, drawOverlay, clearOverlay, panelSetting, invalidateReport, reportText, state};
+// Reuse the same ideal geometry before the desktop SVG projection.
+function readXRGeometry(){
+  invalidateReport();
+  const r=state.lastResult;
+  if(!r||!state.enabled||!checked('lslEnabled')||!checked('lslShowGhost'))return [];
+  const {center,ligands,geom,meanBond,polar}=r,basis=basisFromLigands(ligands),dirs=(geom.dirs||[]).map(norm);
+  const pts=dirs.map(d=>orientedPoint(center.position,basis,d,meanBond));
+  const lines=idealEdges(dirs.length,dirs).map(([i,j])=>({a:pts[i],b:pts[j],color:[.075,.659,1,.88]}));
+  for(const l of ligands)lines.push({a:center.position,b:l.position,color:[.53,.53,.53,.42]});
+  if(len(polar)>1e-5)lines.push({a:center.position,b:add(center.position,mul(norm(polar),Math.max(meanBond*.75,len(polar)))),color:[1,.23,.19,.95]});
+  return lines;
+}
+PQCA.LocalSymmetryLens = {readXRGeometry,version:VERSION, install, analyze:analyzeCurrent, prepareAnalysis, commitAnalysis, clearResult, drawOverlay, clearOverlay, panelSetting, invalidateReport, reportText, state};
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
 else install();
 

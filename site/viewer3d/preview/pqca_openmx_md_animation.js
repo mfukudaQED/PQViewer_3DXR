@@ -789,7 +789,7 @@
       this.lastTimestamp = null;
       this.accumulatorMs = 0;
       this.emit();
-      this.requestId = this.raf(this.boundTick);
+      if(!xrClock||this!==playbackController)this.requestId = this.raf(this.boundTick);
     }
 
     pause() {
@@ -853,7 +853,7 @@
         try{if(!this.advance())break;}catch(error){this.cancelLoop();this.status='paused';this.emit();showUiError(error);break;}
       }
       if (steps === this.maxStepsPerTick) this.accumulatorMs = Math.min(this.accumulatorMs, interval);
-      if (this.status === 'playing') this.requestId = this.raf(this.boundTick);
+      if (this.status === 'playing'&&(!xrClock||this!==playbackController)) this.requestId = this.raf(this.boundTick);
     }
 
     stop(options = {}) {
@@ -966,7 +966,7 @@
     const vs = `#version 300 es
 precision highp float;layout(location=0)in vec3 aA;layout(location=1)in vec3 aB;layout(location=2)in vec2 aRadii;layout(location=3)in vec4 aColor;uniform mat4 uView;uniform mat4 uProj;uniform vec2 uViewport;uniform float uPointFactor;uniform float uOrthoScale;uniform bool uIsOrtho;out vec4 vColor;out vec3 vAView;out vec3 vBView;out vec2 vRadii;vec2 corner(int id){if(id==0)return vec2(-1.,-1.);if(id==1)return vec2(1.,-1.);if(id==2)return vec2(-1.,1.);if(id==3)return vec2(-1.,1.);if(id==4)return vec2(1.,-1.);return vec2(1.,1.);}void main(){vec2 q=corner(gl_VertexID);vec4 va=uView*vec4(aA,1.),vb=uView*vec4(aB,1.);vec4 ca=uProj*va,cb=uProj*vb;vec2 d=cb.xy/cb.w-ca.xy/ca.w;vec2 t=length(d)>1e-6?normalize(d):vec2(1.,0.),n=vec2(-t.y,t.x);bool atB=q.y>0.;vec4 c=atB?cb:ca;vec3 vm=atB?vb.xyz:va.xyz;float denom=uIsOrtho?max(.001,uOrthoScale):max(.001,-vm.z);float rp=max(1.,max(abs(aRadii.x),abs(aRadii.y))*uPointFactor/denom);vec2 px=2.*(rp+2.5)/uViewport;gl_Position=c+vec4((n*q.x+t*q.y)*px*c.w,0.,0.);vColor=aColor;vAView=va.xyz;vBView=vb.xyz;vRadii=aRadii;}`;
     const fs = `#version 300 es
-precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadii;uniform mat4 uProj;uniform mat4 uInvProj;uniform vec2 uViewport;uniform bool uIsOrtho;out vec4 outColor;float depthOf(vec3 p){vec4 c=uProj*vec4(p,1.);return c.z/c.w*.5+.5;}vec3 unproject(vec3 n){vec4 q=uInvProj*vec4(n,1.);return q.xyz/q.w;}bool cap(float y,float r,vec3 ro,vec3 rd,vec3 ax,float y0,float yd,out float t,out vec3 n){t=1e30;n=vec3(0);if(r<=1e-7||abs(yd)<1e-10)return false;t=(y-y0)/yd;if(t<=0.)return false;vec3 p=ro+rd*t,c=vAView+ax*y,q=p-c;q-=ax*dot(q,ax);if(dot(q,q)>r*r)return false;n=y<.5*length(vBView-vAView)?-ax:ax;return true;}bool hit(vec3 ro,vec3 rd,out vec3 p,out vec3 n){vec3 ba=vBView-vAView;float L=length(ba);if(L<1e-7)return false;vec3 ax=ba/L,oc=ro-vAView;float y0=dot(oc,ax),yd=dot(rd,ax);vec3 op=oc-ax*y0,dp=rd-ax*yd;float r0=abs(vRadii.x),r1=abs(vRadii.y),k=(r1-r0)/L,A=dot(dp,dp)-k*k*yd*yd,B=2.*(dot(op,dp)-(r0+k*y0)*k*yd),C=dot(op,op)-(r0+k*y0)*(r0+k*y0),disc=B*B-4.*A*C,best=1e30;vec3 bn=vec3(0);if(disc>=0.&&abs(A)>1e-12){float ss=sqrt(disc);for(int i=0;i<2;i++){float t=(-B+(i==0?-ss:ss))/(2.*A),h=y0+t*yd;if(t>0.&&h>=0.&&h<=L&&t<best){best=t;vec3 ps=ro+rd*t,cs=vAView+ax*h;float rr=max(1e-8,r0+k*h);bn=normalize((ps-cs)-ax*k*rr);}}}float tc;vec3 nc;if(cap(0.,r0,ro,rd,ax,y0,yd,tc,nc)&&tc<best){best=tc;bn=nc;}if(cap(L,r1,ro,rd,ax,y0,yd,tc,nc)&&tc<best){best=tc;bn=nc;}if(best>1e20)return false;p=ro+rd*best;n=normalize(bn);return true;}void main(){vec2 ndc=gl_FragCoord.xy/uViewport*2.-1.;vec3 ro,rd;if(uIsOrtho){vec3 p0=unproject(vec3(ndc,0.));ro=vec3(p0.xy,0.);rd=vec3(0.,0.,-1.);}else{ro=vec3(0.);rd=normalize(unproject(vec3(ndc,1.)));}vec3 p,n;if(!hit(ro,rd,p,n))discard;gl_FragDepth=clamp(depthOf(p),0.,1.);vec3 l=normalize(vec3(.25,.45,.86)),v=normalize(-p);float d=max(dot(n,l),0.),sp=pow(max(dot(reflect(-l,n),v),0.),28.)*.16,rim=pow(1.-max(dot(n,v),0.),2.)*.1;outColor=vec4(vColor.rgb*(.34+.58*d)+vec3(sp+rim),vColor.a);}`;
+precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadii;uniform mat4 uProj;uniform mat4 uInvProj;uniform vec2 uViewport;uniform vec2 uViewportOrigin;uniform bool uIsOrtho;out vec4 outColor;float depthOf(vec3 p){vec4 c=uProj*vec4(p,1.);return c.z/c.w*.5+.5;}vec3 unproject(vec3 n){vec4 q=uInvProj*vec4(n,1.);return q.xyz/q.w;}bool cap(float y,float r,vec3 ro,vec3 rd,vec3 ax,float y0,float yd,out float t,out vec3 n){t=1e30;n=vec3(0);if(r<=1e-7||abs(yd)<1e-10)return false;t=(y-y0)/yd;if(t<=0.)return false;vec3 p=ro+rd*t,c=vAView+ax*y,q=p-c;q-=ax*dot(q,ax);if(dot(q,q)>r*r)return false;n=y<.5*length(vBView-vAView)?-ax:ax;return true;}bool hit(vec3 ro,vec3 rd,out vec3 p,out vec3 n){vec3 ba=vBView-vAView;float L=length(ba);if(L<1e-7)return false;vec3 ax=ba/L,oc=ro-vAView;float y0=dot(oc,ax),yd=dot(rd,ax);vec3 op=oc-ax*y0,dp=rd-ax*yd;float r0=abs(vRadii.x),r1=abs(vRadii.y),k=(r1-r0)/L,A=dot(dp,dp)-k*k*yd*yd,B=2.*(dot(op,dp)-(r0+k*y0)*k*yd),C=dot(op,op)-(r0+k*y0)*(r0+k*y0),disc=B*B-4.*A*C,best=1e30;vec3 bn=vec3(0);if(disc>=0.&&abs(A)>1e-12){float ss=sqrt(disc);for(int i=0;i<2;i++){float t=(-B+(i==0?-ss:ss))/(2.*A),h=y0+t*yd;if(t>0.&&h>=0.&&h<=L&&t<best){best=t;vec3 ps=ro+rd*t,cs=vAView+ax*h;float rr=max(1e-8,r0+k*h);bn=normalize((ps-cs)-ax*k*rr);}}}float tc;vec3 nc;if(cap(0.,r0,ro,rd,ax,y0,yd,tc,nc)&&tc<best){best=tc;bn=nc;}if(cap(L,r1,ro,rd,ax,y0,yd,tc,nc)&&tc<best){best=tc;bn=nc;}if(best>1e20)return false;p=ro+rd*best;n=normalize(bn);return true;}void main(){vec2 ndc=(gl_FragCoord.xy-uViewportOrigin)/uViewport*2.-1.;vec3 ro,rd;if(uIsOrtho){vec3 p0=unproject(vec3(ndc,0.));ro=vec3(p0.xy,0.);rd=vec3(0.,0.,-1.);}else{ro=vec3(0.);rd=normalize(unproject(vec3(ndc,1.)));}vec3 p,n;if(!hit(ro,rd,p,n))discard;gl_FragDepth=clamp(depthOf(p),0.,1.);vec3 l=normalize(vec3(.25,.45,.86)),v=normalize(-p);float d=max(dot(n,l),0.),sp=pow(max(dot(reflect(-l,n),v),0.),28.)*.16,rim=pow(1.-max(dot(n,v),0.),2.)*.1;outColor=vec4(vColor.rgb*(.34+.58*d)+vec3(sp+rim),vColor.a);}`;
     const program = gl.createProgram(); gl.attachShader(program, compileShader(gl, gl.VERTEX_SHADER, vs)); gl.attachShader(program, compileShader(gl, gl.FRAGMENT_SHADER, fs)); gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'MD arrow program link failed.');
     physicalVisualization.gl = gl; physicalVisualization.program = program; physicalVisualization.buffer = gl.createBuffer(); physicalVisualization.vao=gl.createVertexArray(); physicalVisualization.dirty = true;
@@ -1023,7 +1023,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     gl.bindVertexArray(physicalVisualization.vao);
     gl.useProgram(program); gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,new Float32Array(view)); gl.uniformMatrix4fv(gl.getUniformLocation(program,'uProj'),false,new Float32Array(proj));
     const inv=(globalThis.PQSharedCore&&globalThis.PQSharedCore.m4invert)?globalThis.PQSharedCore.m4invert(proj):null; if(!inv)return;
-    gl.uniformMatrix4fv(gl.getUniformLocation(program,'uInvProj'),false,new Float32Array(inv)); gl.uniform2f(gl.getUniformLocation(program,'uViewport'),canvas.width,canvas.height); gl.uniform1f(gl.getUniformLocation(program,'uPointFactor'),canvas.height*1.25); gl.uniform1f(gl.getUniformLocation(program,'uOrthoScale'),state.config.orthoScale||10); gl.uniform1i(gl.getUniformLocation(program,'uIsOrtho'),state.config.projectionMode==='orthographic'?1:0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(program,'uInvProj'),false,new Float32Array(inv)); gl.uniform2f(gl.getUniformLocation(program,'uViewport'),canvas.width,canvas.height); gl.uniform2f(gl.getUniformLocation(program,'uViewportOrigin'),...(context.origin||[0,0])); gl.uniform1f(gl.getUniformLocation(program,'uPointFactor'),context.xr?canvas.height*Math.abs(proj[5]/proj[11])*.5:canvas.height*1.25); gl.uniform1f(gl.getUniformLocation(program,'uOrthoScale'),state.config.orthoScale||10); gl.uniform1i(gl.getUniformLocation(program,'uIsOrtho'),!context.xr&&state.config.projectionMode==='orthographic'?1:0);
     gl.bindBuffer(gl.ARRAY_BUFFER,physicalVisualization.buffer); const stride=48; for(let i=0;i<4;i++)gl.enableVertexAttribArray(i); gl.vertexAttribPointer(0,3,gl.FLOAT,false,stride,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,stride,12);gl.vertexAttribPointer(2,2,gl.FLOAT,false,stride,24);gl.vertexAttribPointer(3,4,gl.FLOAT,false,stride,32);for(let i=0;i<4;i++)gl.vertexAttribDivisor(i,1);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLES,0,6,physicalVisualization.instanceCount);
     } finally {gl.bindVertexArray(priorVAO);gl.bindBuffer(gl.ARRAY_BUFFER,priorBuffer);}
   }
@@ -1088,7 +1088,17 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
   function sig3(value) { return Number.isFinite(value) ? Number(value).toPrecision(3) : 'n/a'; }
   function vectorText(v) { return v && v.every(Number.isFinite) ? `(${v.map(sig3).join(', ')})` : 'n/a'; }
   function ensureLabelLayer() { let layer=document.getElementById('pqcaMdValueLabels'); if(!layer){layer=document.createElement('div');layer.id='pqcaMdValueLabels';layer.className='labelOverlay';layer.style.zIndex='16';(document.querySelector('.plotBox')||document.body).appendChild(layer);} physicalVisualization.labelLayer=layer; return layer; }
-  function updateAtomValueLabels() { if(typeof document==='undefined')return; const frame=physicalVisualization.frame,state=getAdapter().hooks.getState?.();if(!frame||state?.config?.showStructure===false||(!physicalVisualization.enabled.chargeLabels&&!physicalVisualization.enabled.spinLabels)){if(physicalVisualization.labelLayer)physicalVisualization.labelLayer.textContent='';return;}const layer=ensureLabelLayer();layer.textContent=''; const project=getAdapter().hooks.worldToScreen; if(typeof project!=='function')return; frame.atoms.forEach((atom,i)=>{const sp=project(atom.position);if(!sp||sp.depth<=0)return;const parts=[];if(physicalVisualization.enabled.chargeLabels&&Number.isFinite(atom.netCharge))parts.push(sig3(atom.netCharge));if(physicalVisualization.enabled.spinLabels){const sv=spinVector(atom);if(sv)parts.push(sig3(Math.hypot(...sv)));}if(!parts.length)return;const d=document.createElement('div');d.className='atomLabel';d.style.fontSize='13px';d.style.left=`${sp.x-(document.querySelector('.plotBox')?.getBoundingClientRect().left||0)}px`;d.style.top=`${sp.y-(document.querySelector('.plotBox')?.getBoundingClientRect().top||0)-18}px`;d.textContent=parts.join(' ');layer.appendChild(d);}); }
+  function readAtomValueLabels(){
+    const frame=physicalVisualization.frame,state=getAdapter().hooks.getState?.();
+    if(!frame||state?.config?.showStructure===false||(!physicalVisualization.enabled.chargeLabels&&!physicalVisualization.enabled.spinLabels))return [];
+    return frame.atoms.flatMap((atom,i)=>{
+      const parts=[];
+      if(physicalVisualization.enabled.chargeLabels&&Number.isFinite(atom.netCharge))parts.push(sig3(atom.netCharge));
+      if(physicalVisualization.enabled.spinLabels){const sv=spinVector(atom);if(sv)parts.push(sig3(Math.hypot(...sv)));}
+      return parts.length?[{index:i,position:atom.position.slice(),text:parts.join(' ')}]:[];
+    });
+  }
+  function updateAtomValueLabels() { if(typeof document==='undefined')return;const labels=readAtomValueLabels();if(!labels.length){if(physicalVisualization.labelLayer)physicalVisualization.labelLayer.textContent='';return;}const layer=ensureLabelLayer();layer.textContent='';const project=getAdapter().hooks.worldToScreen;if(typeof project!=='function')return;labels.forEach(atom=>{const sp=project(atom.position);if(!sp||sp.depth<=0)return;const d=document.createElement('div');d.className='atomLabel';d.style.fontSize='13px';d.style.left=`${sp.x-(document.querySelector('.plotBox')?.getBoundingClientRect().left||0)}px`;d.style.top=`${sp.y-(document.querySelector('.plotBox')?.getBoundingClientRect().top||0)-18}px`;d.textContent=atom.text;layer.appendChild(d);}); }
   function augmentSelectionPanel() { const box=document.getElementById('selectionCoordBox'),state=getAdapter().hooks.getState&&getAdapter().hooks.getState(),frame=physicalVisualization.frame;if(!box||!state)return;let old=document.getElementById('pqcaMdSelectionPhysical');if(old)old.remove();if(!frame)return;const ids=Array.from(new Set((state.selectedAtoms||[]).map(x=>x.baseIndex).filter(Number.isInteger)));if(!ids.length)return;const div=document.createElement('div');div.id='pqcaMdSelectionPhysical';div.className='measureBlock';let html='<b>'+ (frame.source==='initial'?'OpenMX initial spin':'OpenMX MD physical quantities')+'</b><table class="selectionTable"><thead><tr><th>atom</th><th>Q</th><th>m</th><th>theta</th><th>phi</th><th>spin (x,y,z)</th></tr></thead><tbody>';ids.forEach(i=>{const a=frame.source==='initial'?state.atoms[i]:frame.atoms[i];if(!a)return;html+=`<tr><td>${i+1} ${a.symbol}</td><td>${sig3(a.netCharge)}</td><td>${sig3(frame.source==='initial'&&spinVector(a)?Math.hypot(...spinVector(a)):a.magneticMoment)}</td><td>${a.spinAnglesDeg?sig3(a.spinAnglesDeg[0]):'n/a'}</td><td>${a.spinAnglesDeg?sig3(a.spinAnglesDeg[1]):'n/a'}</td><td>${vectorText(spinVector(a))}</td></tr>`;});div.innerHTML=html+'</tbody></table>';box.appendChild(div); }
 
   function getPhysicalVisualizationDiagnostics() { const frame=physicalVisualization.frame; return {version:VERSION,hasFrame:!!frame,atomCount:frame&&frame.atoms?frame.atoms.length:0,enabled:Object.assign({},physicalVisualization.enabled),instanceCount:physicalVisualization.instanceCount,dirty:physicalVisualization.dirty,hasGL:!!physicalVisualization.gl,hasProgram:!!physicalVisualization.program,forceFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>a.force&&a.force.every(Number.isFinite))),velocityFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>a.velocity&&a.velocity.every(Number.isFinite))),spinFinite:!!(frame&&frame.atoms&&frame.atoms.some(a=>spinVector(a))) }; }
@@ -1109,6 +1119,21 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
       }));
     }
     return playbackController;
+  }
+
+  // Transfer the clock, not trajectory ownership, to the immersive session.
+  let xrClock=false;
+  function setXRPlaybackClock(enabled){
+    if(xrClock===!!enabled)return;
+    xrClock=!!enabled;
+    const c=playbackController;
+    if(!c)return;
+    c.cancelLoop();c.lastTimestamp=null;c.accumulatorMs=0;
+    if(c.status==='playing'&&!xrClock)c.requestId=c.raf(c.boundTick);
+  }
+  function advanceXRPlayback(timestamp){
+    const c=playbackController;
+    if(xrClock&&c?.status==='playing')c.tick(timestamp);
   }
 
   function frameDetail(frame) {
@@ -1370,6 +1395,9 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     drawLegacyWebGL,
     syncInitialSpin,
     updateAtomValueLabels,
+    readAtomValueLabels,
+    setXRPlaybackClock,
+    advanceXRPlayback,
     augmentSelectionPanel,
     getPhysicalVisualizationDiagnostics
   });

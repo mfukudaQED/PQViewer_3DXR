@@ -25,6 +25,7 @@ function presentation(p){
 const obj=(properties,required=[])=>({type:"object",properties,required,additionalProperties:false});
 const pair={type:"array",minItems:2,maxItems:2,items:number};
 const gridSchema=obj({dimensions:{type:"array",minItems:2,maxItems:2,items:{type:"integer",minimum:2,maximum:1048576}},coordinates:obj({origin:pair,stepU:pair,stepV:pair,unit:{type:"string",maxLength:80},sampling:choice("nodes")},["origin","stepU","stepV","unit","sampling"]),quantity:{type:"string",maxLength:120},unit:{type:"string",maxLength:80},values:{type:"array",maxItems:1048576},mask:{type:"array",maxItems:1048576,items:{type:"integer",minimum:0,maximum:1}}},["dimensions","coordinates","quantity","unit","values"]);
+export function defaultPlotSettings(){return {...defaults};}
 export function spec(handle,descriptor,p){
  if(!/^#[0-9a-fA-F]{6}$/.test(p.glyphColor))throw Error("Invalid glyph color");
  if(p.rangeMode==="fixed"&&!(p.max>p.min))throw Error("Fixed range must be increasing");

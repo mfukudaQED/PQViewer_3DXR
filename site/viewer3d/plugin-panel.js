@@ -15,7 +15,8 @@ const parents=[
   ["unfolding","Band unfolding",["pqunfoldPanel"],[]],
   ["md","MD",["pqcaOpenmxMdTab"],[]],
   ["objects","Objects",["pqcaObjectsPanel"],[]],
-  ["speck","Speck",["pqcaSpeckPanel"],[]]
+  ["speck","Speck",["pqcaSpeckPanel"],[]],
+  ["webxr","WebXR",["pqcaWebXRPanel"],[]]
 ];
 const defaults=parents.map(p=>p[0]),storageKey="pqviewer.plugin-ui.v2";
 // UI ownership is separate from scientific dependencies. Shared controls stay with their parent.

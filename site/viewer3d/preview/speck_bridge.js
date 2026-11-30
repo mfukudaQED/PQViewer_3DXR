@@ -11,9 +11,9 @@
 (function(global){
   'use strict';
   const PQCA = global.PQCA = global.PQCA || {};
-  const BRIDGE_VERSION = 'nohash-v12-phase4-merged';
+  const BRIDGE_VERSION = 'speck-crystal-p1';
   const STORAGE_KEY = 'PQCA_SPECK_PAYLOAD_V1';
-  const DEFAULT_SPECK_URL = './vendor/speck/index.html';
+  const DEFAULT_SPECK_URL = 'https://mfukudaqed.github.io/Speck-Crystal/';
 
   function $(id){ return document.getElementById(id); }
   function report(message){
@@ -54,7 +54,7 @@
   function selectedBaseIndexSet(){
     const set = new Set();
     try{
-      if(global.S && Array.isArray(global.S.selectedAtoms)) global.S.selectedAtoms.forEach(s=>{ if(Number.isInteger(s.baseIndex)) set.add(s.baseIndex); });
+      const state=global.PQCA?.LegacyBridge?.getState?.()||global.S||(typeof S!=='undefined'?S:null); if(state && Array.isArray(state.selectedAtoms)) state.selectedAtoms.forEach(s=>{ if(Number.isInteger(s.baseIndex)) set.add(s.baseIndex); });
     }catch(_){ }
     return set;
   }
@@ -110,9 +110,111 @@
   }
   function downloadText(filename, text){ const blob=new Blob([text],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(url); a.remove();},0); }
   function exportJson(){ try{const payload=buildPayload(); downloadText('pqca_speck_payload.json', JSON.stringify(payload,null,2)); report('Exported speck JSON. atoms=' + payload.crystal.atoms.length + ', bonds=' + payload.crystal.bonds.length);return true;}catch(e){report('Speck export refused: '+e.message);return false;} }
-  function transferUnavailable(){report('Speck transfer unavailable in this preview (future Speck Crystal connection).');return false;}
-  function sendToSpeck(){return transferUnavailable();}
-  function pingSpeck(){return transferUnavailable();}
+  function transferUnavailable(){report('Live sync is not included in Speck Crystal P1.');return false;}
+  // P1: one explicit structure-only transfer, never storage/live-sync fallback.
+  const SCHEMA='speck-crystal-model-v1', PREFIX='speck-crystal.';
+  const PUBLIC_URL='https://mfukudaqed.github.io/Speck-Crystal/';
+  let session=null;
+  function destination(){
+    if(global.location.origin==='https://mfukudaqed.github.io')return new URL(PUBLIC_URL);
+    if(global.location.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(global.location.hostname))
+      return new URL('/Speck-Crystal/',global.location.origin);
+    throw Error('Speck Crystal transfer is available from the approved Pages origin or local preview.');
+  }
+  function committedModel(){
+    const owner=global.pqcaValidatedOwner,boundary=global.pqcaLegacyWriterBoundary;
+    if(!owner||!boundary||owner.isBlocked()||boundary.cropActive()||global.pqcaSourceBoundary?.busy())throw Error('Busy or unavailable structure owner');
+    const before=owner.readRevision(),keys=owner.atomRows();
+    const state=global.PQCA?.LegacyBridge?.getState?.()||(typeof S!=='undefined'?S:null);
+    if(!state||!Array.isArray(keys)||keys.length!==state.atoms.length)throw Error('Structure identity unavailable');
+    const opts=bridgeOptions(),cfg=state.config;
+    const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+    if(typeof replicatedAtoms!=='function'||typeof buildBonds!=='function')throw Error('Committed display geometry unavailable');
+    if(cfg.showStructure===false||cfg.showAtoms===false)throw Error('Show the structure before sending');
+    const shown=replicatedAtoms();
+    if(shown.length>20000)throw Error('Speck Crystal atom limit exceeded');
+    const selected=selectedBaseIndexSet();
+    if(opts.selectedOnly&&!selected.size)throw Error('Select at least one atom');
+    const atoms=[],indices=new Map();
+    for(let i=0;i<shown.length;i++){
+      const a=shown[i];if(opts.selectedOnly&&!selected.has(a.baseIndex))continue;
+      if(!keys[a.baseIndex]||!vec(a.position)||!vec(a.rep)||!a.rep.every(Number.isSafeInteger))throw Error('Invalid display atom');
+      const id=keys[a.baseIndex]+'@'+a.rep.join(',');
+      const c=atomDisplayColor(a),rad=atomDisplayRadius(a);
+      if(!Array.isArray(c)||c.length<3||!c.slice(0,3).every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!Number.isFinite(rad)||rad<=0||rad>100)throw Error('Invalid atom style');
+      const color='#'+c.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+      atoms.push({id,symbol:a.symbol,position:a.position.slice(),style:{color,radius:rad}});indices.set(i,id);
+    }
+    if(!atoms.length)throw Error('No visible atoms to send');
+    const model={schema:SCHEMA,units:'angstrom',coordinates:'cartesian-right-handed',source:{id:before.structureId,revision:before.revision},atoms,cell:null};
+    // Sampling domains are not asserted to be crystal cells.
+    const fieldPresent=(state.volumes?.length||0)>0||(state.fields?.length||0)>0;
+    if(!fieldPresent){
+      if(!vec(state.origin)||!Array.isArray(state.cell)||state.cell.length!==3||!state.cell.every(vec))throw Error('Invalid crystal cell');
+      const reps=[cfg.repX,cfg.repY,cfg.repZ];
+      if(!reps.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=8))throw Error('Invalid display replication');
+      const start=reps.map(n=>cfg.repOrigin==='centered'?-Math.floor((n-1)/2):0);
+      const origin=state.origin.map((x,k)=>x+start.reduce((sum,n,j)=>sum+n*state.cell[j][k],0));
+      const frame=[opts.repX,opts.repY,opts.repZ];
+      if(!frame.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=8))throw Error('Invalid Speck frame');
+      model.cell={origin,vectors:state.cell.map(v=>v.slice()),reps:frame,showCell:opts.showCell,showSubcellLines:opts.showSubcellLines};
+    }
+    if(opts.explicitBonds){
+      const bonds=[];
+      if(cfg.showBonds!==false)for(const pair of buildBonds(shown)){
+        const a=indices.get(pair[0]),b=indices.get(pair[1]);if(a&&b)bonds.push({a,b});
+        if(bonds.length>160000)throw Error('Speck Crystal bond limit exceeded');
+      }
+      model.bonds=bonds;
+    }
+    if(owner.isBlocked()||JSON.stringify(before)!==JSON.stringify(owner.readRevision()))throw Error('Structure changed during snapshot');
+    return {model,fieldPresent};
+  }
+  function closeSession(){
+    if(!session)return;
+    global.removeEventListener('message',session.handler);
+    clearTimeout(session.timer);session=null;
+  }
+  function sendToSpeck(){
+    let peer=null;
+    try{
+      if(session){report('A Speck transfer is already pending');return false;}
+      if(global.parent!==global)throw Error('Open the standalone 3D viewer to send to Speck Crystal.');
+      const url=destination(),origin=url.origin;
+      const configured=$('pqcaSpeckUrl')?.value;
+      if(configured&&configured!==PUBLIC_URL&&configured!==url.href)throw Error('Only the approved Speck Crystal URL is allowed.');
+      const nonce=crypto.randomUUID(),transferId=crypto.randomUUID();
+      const snapshot=committedModel(),model=snapshot.model;
+      const size=JSON.stringify(model).length;
+      if(size>24000000)throw Error('Speck Crystal transfer size exceeded');
+      let sent=false;
+      const handler=e=>{
+        const m=e.data;
+        if(!session||e.source!==peer||e.origin!==origin||!m||m.version!==1||m.nonce!==nonce)return;
+        if(m.type===PREFIX+'READY'&&!sent){
+          const limits=m.limits;
+          if(!Array.isArray(m.schemas)||!m.schemas.includes(SCHEMA)||!limits||![limits.atoms,limits.bonds,limits.bytes].every(Number.isFinite)||model.atoms.length>limits.atoms||(model.bonds||[]).length>limits.bonds||size>limits.bytes){
+            closeSession();report('Speck Crystal rejected the model schema or capacity.');return;
+          }
+          sent=true;
+          peer.postMessage({type:PREFIX+'SEND_MODEL',version:1,nonce,transferId,model},origin);
+        }else if(sent&&m.transferId===transferId&&m.type===PREFIX+'ACK'){
+          const valid=m.source?.id===model.source.id&&m.source?.revision===model.source.revision&&m.acceptedCounts?.atoms===model.atoms.length&&m.acceptedCounts?.bonds===(model.bonds?model.bonds.length:null);
+          closeSession();
+          report(valid?'Sent '+model.atoms.length+' atoms to Speck Crystal (structure only; Field/mesh omitted'+(snapshot.fieldPresent?', sampling cell omitted':'')+'; camera fitted).':'Speck Crystal returned an invalid acknowledgement.');
+        }else if(sent&&m.transferId===transferId&&m.type===PREFIX+'ERROR'){
+          closeSession();report('Speck Crystal rejected model: '+String(m.error).slice(0,250));
+        }
+      };
+      global.addEventListener('message',handler);
+      session={handler,timer:setTimeout(()=>{closeSession();report('Speck Crystal transfer timed out. Send again to retry.');},30000)};
+      url.hash='speck-transfer='+nonce;
+      peer=global.open(url.href,'_blank');
+      if(!peer){closeSession();throw Error('Popup blocked');}
+      report('Waiting for Speck Crystal…');return true;
+    }catch(e){if(!peer)closeSession();report('Speck transfer refused: '+e.message);return false;}
+  }
+  function pingSpeck(){report(session?'Speck Crystal transfer pending.':'Use Send to speck to start a new P1 transfer.');return false;}
   function clearPending(){try{global.localStorage.removeItem(STORAGE_KEY);}catch(_){} report('Cleared pending speck payload.');}
   function installUi(){
     const html='<span class="subTitle">&lt;Speck bridge&gt;</span><button id="sendToSpeckBtn" type="button">Send to speck</button><button id="exportSpeckJsonBtn" type="button">Export speck JSON</button><button id="clearSpeckPendingBtn" type="button">Clear pending</button><button id="pingSpeckBtn" type="button">Ping speck</button><label>speck URL <input id="pqcaSpeckUrl" type="text" value="'+DEFAULT_SPECK_URL+'" style="width:14em"></label><label><input id="pqcaSpeckSelectedOnly" type="checkbox"> selected only</label><label><input id="pqcaSpeckExplicitBonds" type="checkbox" checked> explicit bonds</label><label><input id="pqcaSpeckSubcellLines" type="checkbox"> subcell lines</label><label>frame <input class="miniNum" id="pqcaSpeckRepX" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepY" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepZ" type="number" min="1" step="1" value="1"></label><label>center <select id="pqcaSpeckCenterMode"><option selected value="cell">cell</option><option value="atoms">atoms</option><option value="none">none</option></select></label><label><input id="pqcaSpeckSyncCamera" type="checkbox" checked> camera metadata</label><label><input id="pqcaSpeckLiveSync" type="checkbox"> live sync</label><span class="small" id="pqcaSpeckStatus">Phase 4 merged bridge: ready.</span>';
@@ -124,7 +226,7 @@
     $('pqcaSpeckLiveSync').addEventListener('change',()=>{if($('pqcaSpeckLiveSync').checked)transferUnavailable();});
     report('Speck bridge controls installed: ' + BRIDGE_VERSION + '.');
   }
-  // No transfer timer, message receiver, popup or storage writer in the preview.
+  // P1 transfers a committed structure only. Legacy export remains local.
   PQCA.SpeckBridge={version:BRIDGE_VERSION, storageKey:STORAGE_KEY, buildPayload:buildPayload, sendToSpeck:sendToSpeck, exportJson:exportJson, clearPending:clearPending, pingSpeck:pingSpeck, installUi:installUi};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', installUi); else installUi();
 })(window);

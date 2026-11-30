@@ -1,6 +1,6 @@
-# PQViewer 3DXR — A4 Scientific Plugin Preview
+# PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-a4-04**
+**DEVELOPMENT TEST VERSION · plugin-preview-a6-03**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -33,7 +33,7 @@ Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows th
 - Polyhedra lighting is under Polyhedra. Basic / Advanced / Expert progressively disclose settings.
 - Main and the Control popout share plugin visibility, ordering and detail level. Visibility and order persist locally; detail level is session-only. Slice retains its own detail selector.
 - Additional existing settings synchronize through Main, including representative rapid setting changes. Changing the 3D BZ neighbor range in the popout rebuilds the zone from an existing 3D k-path. Dynamic Field/Lagrange choices follow Main.
-- Speck external transfer and Live Sync remain unavailable; the separate Speck renderer is not included.
+- Speck P1 sender is included; a compatible independent receiver is required. Live Sync is unavailable.
 
 ## A4: expanded scientific plugin operations
 
@@ -66,9 +66,34 @@ A canvas file drop now enters the structure reader only once, avoiding duplicate
 
 Scene visibility no longer contains the obsolete section-panel label. Structure and axes visibility and opacity remain usable during MD playback; the opacity slider follows the numerical setting. Structure editing remains exclusive. The coordinate and lattice unit conversions are unchanged.
 
+## WebXR (experimental)
+On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms, grip moves the displayed model, thumbstick rotates/scales it. The VR panel provides Reset and Exit. These display transforms do not change scientific coordinates or the normal camera.
+
+The shared WebGL2 renderer supports structures, fields, isosurfaces, slice planes, MD, and selected scientific overlays. Reciprocal-space plots appear as separate 2D textures, not interactive stereoscopic Brillouin zones. Simulated XR with real WebGL2 has been tested; physical headsets, all overlay combinations and long-duration playback remain unverified. Unsupported devices cannot start VR.
+
+## Local automation
+Use the same scientific commands and JSON recipes without manually operating the viewer. Node.js 22+ and Playwright Chromium are needed only for the optional local CLI; the hosted viewer needs no Node.js installation.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run automation -- list
+npm run automation -- inspect
+npm run automation -- plan --recipe /path/to/density.json
+mkdir -p out
+npm run automation -- run --recipe /path/to/density.json --output-dir out
+```
+
+Run these commands in the directory containing the distributed package.json. Copy a template to your own data directory first and edit textFile, units, thresholds and slice geometry. The six templates cover scalar density, signed wavefunction, vector and tensor FieldCube, Lagrange points and surface integration. PNG/JSON outputs do not overwrite existing files. Recipes commit steps sequentially; failed steps stop execution without rolling back earlier steps. Planning validates the schema, not the physical result.
+
+Optional local MCP (stdio): install @modelcontextprotocol/sdk in addition to Playwright, then configure the MCP host to run node scripts/automation-mcp.js with this directory as cwd. It defaults to read/plan; --allow-write enables mutation tools, subject to user approval. Real SDK/host communication is not yet verified. GitHub Pages is not an MCP server. The CLI and MCP use isolated local headless sessions, not an existing browser tab.
+
+## Independent Speck Crystal
+The existing Send to speck button transfers a committed visible structure to the fixed independent Speck Crystal viewer. It requires that the compatible receiver has been deployed; the sender alone does not deploy it. Field/mesh, camera restoration and live synchronization are not included. Use standalone 3D, not the Workspace iframe. No other external viewer integration is included.
+
 ## Status
 
-Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck external transfer and Live Sync remain unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain.
+Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck P1 receiver deployment is independent; Live Sync is unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain.
 
 ## License and source
 

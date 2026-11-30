@@ -1,79 +1,91 @@
-# PQViewer 3DXR — A4 Scientific Plugin Preview
+# PQViewer 3DXR
 
-**Independent development test version — not a stable release**
+**Interactive scientific visualization · Structure Builder · Volumetric fields · WebXR · AI-ready workflows**
 
-A browser-based crystal and molecular structure viewer, standard Builder and scientific field visualization environment.
+[![Open viewer](https://img.shields.io/badge/Open-GitHub%20Pages-2563eb)](https://mfukudaqed.github.io/PQViewer_3DXR/)
+![Preview](https://img.shields.io/badge/status-experimental%20preview-orange)
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue)](site/LICENSE)
 
-| 3D structure | Slice |
+[日本語](README.ja.md) · [User guide](site/README.md) · [Automation](site/docs/guides/automation.ja.md) · [Recipe templates](site/docs/guides/recipes/usage.ja.md)
+
+PQViewer 3DXR is a browser-based scientific viewer for crystal and molecular structures and spatial physical quantities. Edit structures, inspect scalar/vector/tensor fields, generate figures, and automate reproducible visualization workflows with the same scientific renderer.
+
+| Structure visualization | Scientific slice |
+| :---: | :---: |
+| ![Synthetic C60](docs/images/preview-structure-c60.png) | ![Synthetic field](docs/images/preview-slice.png) |
+
+*Actual viewer outputs from earlier previews using synthetic demonstration data.*
+
+## Features
+
+| Area | Capabilities |
 | --- | --- |
-| ![Synthetic C60](docs/images/preview-structure-c60.png) | ![Synthetic field section](docs/images/preview-slice.png) |
+| Structure | XYZ, CIF, OpenMX dat/dat#; supercell, periodic images, atom selection, Builder, undo/redo, bonds and polyhedra |
+| Physical fields | Cube / supported FieldCube, isosurfaces, arbitrary 2D slices, contours, vector/tensor glyphs, independent editable structure and field lattice |
+| Scientific analysis | Symmetry, Neighbor Graph, Local Symmetry Lens, interface/surface builders, Lagrange points and surface integration |
+| Reciprocal space | 2D/3D Brillouin zones, k-path, unfolding reference mapping |
+| Dynamics | OpenMX MD playback, charge/spin displays, initial spin populations from dat/dat# |
+| Presentation | Config/View, PNG, separate Control/Selection/Slice windows, Basic/Advanced/Expert and configurable plugin order/visibility |
+| WebXR | Experimental immersive VR with shared scientific rendering and controller interactions |
+| Automation | Browser Command/Recipe, local CLI, optional experimental stdio MCP, six scientific templates |
 
-Historical actual browser outputs from the earlier preview (synthetic demonstration data, not research results).
+## Quick start
 
-## U1: configure the visible plugin settings
+1. Open [PQViewer 3DXR](https://mfukudaqed.github.io/PQViewer_3DXR/) (the deployed version may lag this repository).
+2. Drop a local XYZ/CIF/OpenMX input or load Cube/FieldCube through the appropriate controls.
+3. Open Plugins to select the tools you need. Use Advanced or Expert for additional settings.
+4. Export PNG or View; retain the original files for reference-based restoration.
 
-[Earlier U1 screenshot (historical)](docs/images/u1-control.png)
-
-U1 revision 03: the dedicated Plugins drawer manages nine parent groups at that revision, with vertical switches, drag grips, up/down controls and Reset order. Main visibility and ordering persist locally. Field contains Isosurface and Slice; Core settings stay accessible. Atom label fixes from revision 02 are retained.
-
-## U2–U5: scientific editing and analysis
-
-- Load Cube / FieldCube data, then edit the atomic structure with the existing Builder. The grid lattice and origin are independent of the editable structure. Structure Undo / Redo retains the field data.
-- Save and restore supported composite Views with Field, Structure Crop, Selection and Polyhedra. Keep the original input files for strict View restoration.
-- Lagrange, Surface sites, Objects, Symmetry and OpenMX MD are registered with the existing plugin host. The established controls and scientific algorithms are retained.
-- OpenMX MD supports the existing playback and physical overlays; Restore returns to the original structure and Keep commits a single history entry.
-- The Control popout supports Lagrange surface/point operations and Structure Crop. Stale Lagrange results are hidden after structure edits; rebuild with the current structure before exporting, or Undo to the matching geometry.
-
-## U6: plugin hierarchy and shared Control settings
-
-- Ten parent plugin groups, including Speck, organize the existing controls. Twelve additional plugin entries register existing controls and setting metadata with the shared host.
-- Polyhedra lighting is under Polyhedra. Basic / Advanced / Expert progressively disclose settings.
-- Main and the Control popout share plugin visibility, ordering and detail level. Visibility and order persist locally; detail level is session-only. Slice retains its own detail selector.
-- Additional existing settings synchronize through Main, including representative rapid setting changes. Changing the 3D BZ neighbor range in the popout rebuilds the zone from an existing 3D k-path. Dynamic Field/Lagrange choices follow Main.
-- Speck external transfer and Live Sync remain unavailable; the separate Speck renderer is not included.
-
-## A4: expanded scientific plugin operations
-
-| Feature | What to try |
-| --- | --- |
-| Plugin visibility | Ten parent and ten child switches; parent OFF takes precedence without losing child preferences. Main and Control share settings. |
-| Local analysis | Build Neighbor Graph, select coordination shells, export CSV/JSON; analyze a selected atom with Local Symmetry Lens. |
-| Reciprocal space | Generate 2D and 3D BZ independently, display both, and export each dimensional result. |
-| Band unfolding | Find and select reference candidates, show mapping and reference cell, preview/export supported formats. |
-| Lagrange | Build a pair surface, select Cube/FieldCube quantity and sampling, integrate and export CSV. |
-| View / PNG | Restore supported analysis displays from matching source files, including dual BZ and Crop; Main PNG includes supported analysis overlays. |
-
-Save the original input files alongside View JSON. Config saves defaults and does not launch analyses. After changing scientific inputs, regenerate stale results. Lagrange integration is scalar surface integration, not normal flux.
-
-## A4 revision 02: Control Panel
-
-Basic, Advanced and Expert remain visible directly below the Control Panel header while scrolling. Use the magnifying glass next to Collapse all to open Search functions; click again to close and clear the filter. Ctrl+/ (Cmd+/) also opens search. Main and Control popout support these controls. The Greek tau in Lagrange points (τ=0) uses a local font fallback; other UI fonts are unchanged.
-
-## A4 revision 03: viewport, plugin hierarchy and OpenMX
-
-The main viewer fits the viewport without the former page-bottom blank scroll region. Individual panels retain scrolling. Basic, Advanced, Expert and Plugins controls initialize independently of plugin registration. Expand a parent row to reveal its subplugins; expansion and ON/OFF are independent, and the tree state persists locally. Parent labels are bold and larger; child and grandchild labels use progressively deeper indentation.
-
-Open OpenMX .dat or .dat# structure inputs through the existing file input or drag and drop. The geometry reader supports Ang, AU and FRAC positions, Ang/AU lattice vectors, nonorthogonal cells and supported species aliases. NEGF-specific inputs and running OpenMX calculations are outside this geometry reader. Existing file and atom limits apply; real-device Safari and all OpenMX dialects remain unverified.
-
-## A4 revision 04: OpenMX initial spin and MD visibility
-
-Neighbor Graph and Local Symmetry Lens are initially visible in the Plugins tree but disabled. A one-time preference migration sets these two switches to OFF; subsequent user choices are retained.
-
-A canvas file drop now enters the structure reader only once, avoiding duplicate owner requests. OpenMX dat/dat# initial spin populations (ON/NC) can be visualized through MD > Physical quantities > Spin arrows, with the existing scale, cone and origin controls. Static input does not start an MD session. These vectors represent input spin populations, not self-consistent magnetic moments. Geometry-only export remains unchanged.
-
-Scene visibility no longer contains the obsolete section-panel label. Structure and axes visibility and opacity remain usable during MD playback; the opacity slider follows the numerical setting. Structure editing remains exclusive. The coordinate and lattice unit conversions are unchanged.
-
-## Local quick start
+For a local clone:
 
 ```sh
 cd site
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://localhost:8000/ in a browser. Open the [GitHub Pages viewer](https://mfukudaqed.github.io/PQViewer_3DXR/) after the maintainer deploys this update.
+Open http://localhost:8000/. Do not open via file://.
 
-## Update the development test site
+## Reproducible figure generation
 
-Update the existing public PQViewer_3DXR repository with the approved distribution files in a normal history-preserving commit. Never force-push or publish the private development history. In Settings → Pages select GitHub Actions. Then manually run **Deploy PQViewer test beta** from main, only after deployment approval. The workflow verifies the fixed manifest and uploads only `site/`. Pushing alone does not deploy. Do not publish the development repository or research files.
+| CLI-generated 3D PNG | CLI-generated slice PNG |
+| :---: | :---: |
+| ![Synthetic scalar cube](docs/images/a6-cli-structure.png) | ![Synthetic slice](docs/images/a6-cli-slice.png) |
 
-Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck external transfer and Live Sync remain unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain. See the [site guide](site/README.md), [license](site/LICENSE), and [third-party notices](site/THIRD_PARTY_NOTICES.md).
+*Actual A6 CLI outputs, synthetic scalar Cube only; not experimental or research data.*
+
+## WebXR (experimental)
+On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms, grip moves the displayed model, thumbstick rotates/scales it. The VR panel provides Reset and Exit. These display transforms do not change scientific coordinates or the normal camera.
+
+The shared WebGL2 renderer supports structures, fields, isosurfaces, slice planes, MD, and selected scientific overlays. Reciprocal-space plots appear as separate 2D textures, not interactive stereoscopic Brillouin zones. Simulated XR with real WebGL2 has been tested; physical headsets, all overlay combinations and long-duration playback remain unverified. Unsupported devices cannot start VR.
+
+## Local automation
+Use the same scientific commands and JSON recipes without manually operating the viewer. Node.js 22+ and Playwright Chromium are needed only for the optional local CLI; the hosted viewer needs no Node.js installation.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run automation -- list
+npm run automation -- inspect
+npm run automation -- plan --recipe /path/to/density.json
+mkdir -p out
+npm run automation -- run --recipe /path/to/density.json --output-dir out
+```
+
+Run these commands in the directory containing the distributed package.json. Copy a template to your own data directory first and edit textFile, units, thresholds and slice geometry. The six templates cover scalar density, signed wavefunction, vector and tensor FieldCube, Lagrange points and surface integration. PNG/JSON outputs do not overwrite existing files. Recipes commit steps sequentially; failed steps stop execution without rolling back earlier steps. Planning validates the schema, not the physical result.
+
+Optional local MCP (stdio): install @modelcontextprotocol/sdk in addition to Playwright, then configure the MCP host to run node scripts/automation-mcp.js with this directory as cwd. It defaults to read/plan; --allow-write enables mutation tools, subject to user approval. Real SDK/host communication is not yet verified. GitHub Pages is not an MCP server. The CLI and MCP use isolated local headless sessions, not an existing browser tab.
+
+## Independent Speck Crystal
+The existing Send to speck button transfers a committed visible structure to the fixed independent Speck Crystal viewer. It requires that the compatible receiver has been deployed; the sender alone does not deploy it. Field/mesh, camera restoration and live synchronization are not included. Use standalone 3D, not the Workspace iframe. No other external viewer integration is included.
+
+## Status and limitations
+
+**Development test version: plugin-preview-a6-03.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
+
+## Deploy to GitHub Pages
+
+Use only the isolated public distribution. Settings → Pages → Source: GitHub Actions. After pushing a normal main commit, manually run **Deploy PQViewer test beta** in Actions. The existing workflow checks the manifest and publishes only site/. No private development history, research data, internal reports or tests are required.
+
+## License and citation
+
+Project-owned editable source: [MPL-2.0](site/LICENSE). Third-party components retain their own licenses. See [notices](site/THIRD_PARTY_NOTICES.md), [licenses](site/LICENSES/README.md), [citation](site/CITATION.cff) and [manifest](site/manifest.json).

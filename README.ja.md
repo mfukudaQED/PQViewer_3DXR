@@ -1,0 +1,56 @@
+# PQViewer 3DXR
+
+**結晶・分子構造編集、科学的物理量の可視化、WebXR、AIによる自動操作**
+
+[Viewerを開く](https://mfukudaqed.github.io/PQViewer_3DXR/) · [English](README.md) · [詳細操作ガイド](site/README.md) · [自動操作](site/docs/guides/automation.ja.md)
+
+| 結晶・分子構造 | 物理量断面 |
+| --- | --- |
+| ![合成C60](docs/images/preview-structure-c60.png) | ![合成断面](docs/images/preview-slice.png) |
+
+実際の旧公開試験版の合成データ出力例。
+
+## 主な機能
+
+- XYZ/CIF/OpenMX dat・dat#の構造読み込み、周期構造、Builder、原子選択、Undo/Redo、結合・多面体。
+- Cube/FieldCube、等値面、任意断面、等高線、ベクトル・テンソル。構造編集とField格子を分離。
+- 対称性、近接原子、局所対称性、表面・界面Builder、Lagrange点・面積分。
+- 2D/3D BZ、k-path、Unfolding参照格子、OpenMX MDと初期スピン表示。
+- Plugin表示順・ON/OFF、Basic/Advanced/Expert、別窓、View/Config、PNG。
+- 実験的WebXR、Command/Recipe、ローカルCLI、任意導入のMCP stdioアダプター。
+
+## 利用方法
+
+公開Viewerにローカルデータをドロップする。必要なPluginを有効にし、Advanced/Expertで詳細設定を表示する。View保存時は参照元データも保持する。ローカル利用はsite/で次を実行し、http://localhost:8000/ を開く。
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+VR対応ブラウザ・機器ではWebXRグループのEnter VRから開始する。trigger選択、grip移動、thumbstick回転・拡縮、Reset/Exitに対応。模擬XRで確認した段階であり実機未確認。BZは独立投影図として表示する。
+
+## 自動操作
+
+site/でNode.js 22以上とPlaywright Chromiumを用意する。
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run automation -- list
+npm run automation -- inspect
+npm run automation -- plan --recipe /path/to/density.json
+mkdir -p out
+npm run automation -- run --recipe /path/to/density.json --output-dir out
+```
+
+[6種類の科学Recipe](site/docs/guides/recipes/usage.ja.md)を実データの物理量、単位、閾値、断面条件に合わせて編集する。CLIは独立したローカルViewerを起動する。MCPは別途SDK・stdio対応ホストが必要で、既定は読み取り・計画のみ。実接続は未確認。GitHub Pages上でMCPサーバーは動作しない。
+
+Speck Crystalへの構造送信は独立した対応受信側の公開が必要。Field/mesh・Live Sync・カメラ復元は対象外。
+
+## 公開・制約・ライセンス
+
+A6開発試験版。正式科学受入・実機Safari・VR実機・MCP実通信・全科学条件は未確認。物理単位・科学結果を独立に確認する。初期スピンはSCF後の磁気モーメントではない。
+
+GitHub PagesはSettings → PagesでGitHub Actionsを選択し、mainへの通常push後にActionsのDeploy PQViewer test betaを手動実行する。
+
+[MPL-2.0](site/LICENSE) · [第三者通知](site/THIRD_PARTY_NOTICES.md) · [引用情報](site/CITATION.cff)

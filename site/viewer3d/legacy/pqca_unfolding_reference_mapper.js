@@ -983,7 +983,22 @@
   }
 
   PQCA.UnfoldingReferenceMapper = Core;
-  PQCA.UnfoldingReferenceUI = { version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, prepareView, commitView, clearView, selectCandidate, invalidate, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
+  function readXRGeometry(){
+    invalidate();
+    const c=UIState.selected;
+    if(!c)return {lines:[],labels:[]};
+    const lines=[],labels=[];
+    if($('pqunfoldShowRefCell')?.checked){
+      const pts=cellCorners(sceneOrigin(),c.reference.cell);
+      for(const [i,j] of [[0,1],[0,2],[0,3],[1,4],[1,5],[2,4],[2,6],[3,5],[3,6],[4,7],[5,7],[6,7]])lines.push({a:pts[i],b:pts[j],color:[1,.435,0,1]});
+    }
+    if($('pqunfoldShowMapLabels')?.checked){
+      const map=new Map(c.mapping.map(m=>[m.superIndex,m.refIndex]));
+      for(const a of getViewerState()?.displayAtoms||[]){const n=map.get(a.baseIndex+1);if(n!==undefined)labels.push({atom:a,text:String(n),color:nativeMapColor()});}
+    }
+    return {lines,labels};
+  }
+  PQCA.UnfoldingReferenceUI = { readXRGeometry,version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, prepareView, commitView, clearView, selectCandidate, invalidate, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
 
   if (global.document) {
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', installPanel);
