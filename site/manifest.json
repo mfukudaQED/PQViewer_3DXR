@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-a6-04",
+  "candidateId": "plugin-preview-xr-01",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "21a01a208c2f76b1dbe4f3fab8ba1e6f1ce98a7dfb87fb32e3377f6c6894ab16",
-      "bytes": 10928
+      "sha256": "fdf63051047e3b1c8e2e77f588b224beef95deb80e91d07e651f50ee160d72f6",
+      "bytes": 11388
     },
     {
       "path": "SKILL.md",
@@ -104,6 +104,11 @@
       "path": "docs/guides/recipes/wavefunction.json",
       "sha256": "b989abab24fd332916af516d5efc2d98269234a16e2b00cb9cf8543219313775",
       "bytes": 1424
+    },
+    {
+      "path": "docs/guides/webxr.ja.md",
+      "sha256": "12f8378293923ead83f3c1d4a7a78d7617e36fff95759cb1a1280d6c8d1faef4",
+      "bytes": 2607
     },
     {
       "path": "index.html",
@@ -1007,8 +1012,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "18c10f40a1079b63c2aabbed8c8f24ab128f3c542b76a675149cbf3bf8da9b00",
-      "bytes": 794982
+      "sha256": "878c75bbefc1111221b05b40692df117438aefdd9600be925d3b0a63a3a51819",
+      "bytes": 795707
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -1052,8 +1057,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "5dca69998f52ee5a38a765fcf6e7454125f6bfc119dbd072f0df862a722c92e0",
-      "bytes": 352657
+      "sha256": "47b5e4075355031e1eebb0dd74edf0d04a2ab71e7abdc2a47d89de30d332c891",
+      "bytes": 352586
     },
     {
       "path": "viewer3d/preview/slice-window.html",
@@ -1092,13 +1097,23 @@
     },
     {
       "path": "viewer3d/xr-overlay.js",
-      "sha256": "0bbda69392cefc11ae2942664f87cc2c06631b08578741a3a3a8f05c4206a807",
-      "bytes": 8750
+      "sha256": "609d572d67642c0e9113367a9ba710ced7248d5db0fee689c94aaf947bfc0bfd",
+      "bytes": 8540
+    },
+    {
+      "path": "viewer3d/xr-panel.js",
+      "sha256": "9a443722667d3c155e3394f24d1863ea52dc13d03def3decf650a9700e43cf19",
+      "bytes": 13092
     },
     {
       "path": "viewer3d/xr-session.js",
-      "sha256": "396f7b1906216eac0b4a7fd453688ad75f17a6ec2e5565bbc746a865543de1b0",
-      "bytes": 8150
+      "sha256": "b2f3ba46b17244005df3134c290048a236906886ebdc2481a1befaa55c12dc98",
+      "bytes": 13250
+    },
+    {
+      "path": "viewer3d/xr-settings.js",
+      "sha256": "aaf610f90494e339fdcd820eb4ca3ccd60b459392f203d642855de4de75b396b",
+      "bytes": 9976
     }
   ]
 }

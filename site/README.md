@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-a6-04**
+**DEVELOPMENT TEST VERSION · plugin-preview-xr-01**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -70,7 +70,7 @@ Scene visibility no longer contains the obsolete section-panel label. Structure 
 WebXR uses the standard main-panel fold symbol and heading click/tap; the existing Control popout fold synchronization is retained.
 
 ## WebXR (experimental)
-On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms, grip moves the displayed model, thumbstick rotates/scales it. The VR panel provides Reset and Exit. These display transforms do not change scientific coordinates or the normal camera.
+On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms and UI; single grip moves/rotates the model and two grips move, rotate and scale it. Thumbstick rotates/scales when not grabbing. The spatial Control Center has rounded icons, setting pages, Reset, Help, Exit, and a movable header. On compatible Quest Touch profiles X opens/closes (hold to recall), Y shows Help, A toggles MD playback, and B returns/closes. Other controllers use ray selection and the small launcher. Slice controls display a grid-plane preview; arbitrary 2D sampling remains in the normal Slice window. Display transforms do not change scientific coordinates or the normal camera. See the [XR guide](docs/guides/webxr.ja.md).
 
 The shared WebGL2 renderer supports structures, fields, isosurfaces, slice planes, MD, and selected scientific overlays. Reciprocal-space plots appear as separate 2D textures, not interactive stereoscopic Brillouin zones. Simulated XR with real WebGL2 has been tested; physical headsets, all overlay combinations and long-duration playback remain unverified. Unsupported devices cannot start VR.
 

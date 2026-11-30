@@ -27,7 +27,7 @@
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-VR対応ブラウザ・機器ではWebXRグループのEnter VRから開始する。trigger選択、grip移動、thumbstick回転・拡縮、Reset/Exitに対応。模擬XRで確認した段階であり実機未確認。BZは独立投影図として表示する。
+VR対応ブラウザ・機器ではWebXRグループのEnter VRから開始する。Trigger選択、片手Grip移動・回転、両手Grip拡縮・回転、Stick操作、角丸アイコンのXR Control Center、Help、Reset/Exitに対応。対応Quest TouchではX/Y/A/Bショートカットも利用できる。[XR操作ガイド](site/docs/guides/webxr.ja.md)。Sliceは3D断面プレビューで、2D計算は通常Sliceウィンドウを使用する。模擬XRで確認した段階であり実機未確認。BZは独立投影図として表示する。
 
 ## 自動操作
 
