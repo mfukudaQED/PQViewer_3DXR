@@ -16,18 +16,18 @@ export function createXROverlay(gl){
   uniform mat4 view,proj;out vec2 tex;
   void main(){gl_Position=proj*view*vec4(p,1.);tex=uv;}`);
   const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
-  precision mediump float;in vec2 tex;uniform sampler2D image;uniform bool textured;uniform vec4 tint;out vec4 color;
-  void main(){color=textured?texture(image,tex)*tint:tint;if(color.a<.02)discard;}`);
+  precision mediump float;in vec2 tex;uniform sampler2D image;uniform bool textured;uniform bool shaded;uniform vec4 tint;out vec4 color;
+  void main(){color=textured?texture(image,tex)*tint:tint;if(shaded)color.rgb*=tex.x;if(color.a<.02)discard;}`);
   const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){const e=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(e);}
-  const loc=Object.fromEntries(["view","proj","image","textured","tint"].map(k=>[k,gl.getUniformLocation(program,k)]));
+  const loc=Object.fromEntries(["view","proj","image","textured","shaded","tint"].map(k=>[k,gl.getUniformLocation(program,k)]));
   const vao=gl.createVertexArray(),buffer=gl.createBuffer(),panelTexture=gl.createTexture(),labelTexture=gl.createTexture(),flatTexture=gl.createTexture();
   const panelCanvas=document.createElement("canvas"),atlas=document.createElement("canvas");
   panelCanvas.width=960;panelCanvas.height=840;atlas.width=2048;atlas.height=2048;
   let labelKey="",labelUV=new Map(),flatReady=false;
   const reciprocalTextures=new Map();
   function upload(texture,canvas){
-    gl.bindTexture(gl.TEXTURE_2D,texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
@@ -46,19 +46,19 @@ export function createXROverlay(gl){
     });
     upload(labelTexture,atlas);
   }
-  function batch(vertices,view,proj,texture,mode,tint){
+  function batch(vertices,view,proj,texture,mode,tint,shaded=false){
     if(!vertices.length)return;
     gl.uniformMatrix4fv(loc.view,false,view);gl.uniformMatrix4fv(loc.proj,false,proj);gl.uniform4fv(loc.tint,tint);
-    gl.uniform1i(loc.textured,texture?1:0);gl.bindTexture(gl.TEXTURE_2D,texture||flatTexture);
+    gl.uniform1i(loc.textured,texture?1:0);gl.uniform1i(loc.shaded,shaded?1:0);gl.bindTexture(gl.TEXTURE_2D,texture||flatTexture);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,vertices.length/5);
   }
   function draw(V,{labels=[],font="sans-serif",color="#111",mode="symbol",selected="None",scienceLines=[],reciprocal=[]}={}){
-    const old={program:gl.getParameter(gl.CURRENT_PROGRAM),vao:gl.getParameter(gl.VERTEX_ARRAY_BINDING),buffer:gl.getParameter(gl.ARRAY_BUFFER_BINDING),active:gl.getParameter(gl.ACTIVE_TEXTURE),depth:gl.isEnabled(gl.DEPTH_TEST),blend:gl.isEnabled(gl.BLEND),mask:gl.getParameter(gl.DEPTH_WRITEMASK),srcRGB:gl.getParameter(gl.BLEND_SRC_RGB),dstRGB:gl.getParameter(gl.BLEND_DST_RGB),srcAlpha:gl.getParameter(gl.BLEND_SRC_ALPHA),dstAlpha:gl.getParameter(gl.BLEND_DST_ALPHA),cull:gl.isEnabled(gl.CULL_FACE)};
+    const old={program:gl.getParameter(gl.CURRENT_PROGRAM),vao:gl.getParameter(gl.VERTEX_ARRAY_BINDING),buffer:gl.getParameter(gl.ARRAY_BUFFER_BINDING),active:gl.getParameter(gl.ACTIVE_TEXTURE),depth:gl.isEnabled(gl.DEPTH_TEST),blend:gl.isEnabled(gl.BLEND),mask:gl.getParameter(gl.DEPTH_WRITEMASK),srcRGB:gl.getParameter(gl.BLEND_SRC_RGB),dstRGB:gl.getParameter(gl.BLEND_DST_RGB),srcAlpha:gl.getParameter(gl.BLEND_SRC_ALPHA),dstAlpha:gl.getParameter(gl.BLEND_DST_ALPHA),cull:gl.isEnabled(gl.CULL_FACE),premul:gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL),eqRGB:gl.getParameter(gl.BLEND_EQUATION_RGB),eqAlpha:gl.getParameter(gl.BLEND_EQUATION_ALPHA),colorMask:gl.getParameter(gl.COLOR_WRITEMASK)};
     gl.activeTexture(gl.TEXTURE0);const tex=gl.getParameter(gl.TEXTURE_BINDING_2D);
     try{
       if(!flatReady){gl.bindTexture(gl.TEXTURE_2D,flatTexture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));flatReady=true;}
       gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
-      gl.useProgram(program);gl.uniform1i(loc.image,0);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(program);gl.uniform1i(loc.image,0);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(true,true,true,true);gl.depthMask(false);gl.enable(gl.DEPTH_TEST);
       if(labels.length){
         updateLabels(labels,font,color,mode);const vertices=[];
         for(const a of labels.slice(0,801)){
@@ -84,10 +84,14 @@ export function createXROverlay(gl){
         quad(vertices,.22,.32-i*.46-height,-1.05,width,height);
         batch(vertices,V.worldView,V.worldProj,entry.texture,gl.TRIANGLES,[1,1,1,1]);
       }
-      const lines=[];
-      for(const r of V.rays){lines.push(...r.origin,0,0,...r.origin.map((x,i)=>x+r.dir[i]*r.length),0,0);}
-      batch(lines,V.worldView,V.worldProj,null,gl.LINES,[.25,.95,.8,1]);
-      // XR-only surface: one shared texture, arbitrary reference-space pose.
+      // Hand meshes are reference-space geometry, sampled once for both eyes.
+      gl.disable(gl.BLEND);gl.depthMask(true);
+      for(const mesh of V.handMeshes||[])batch(mesh,V.worldView,V.worldProj,null,gl.TRIANGLES,[.72,.81,.95,1],true);
+      gl.depthMask(false);gl.enable(gl.BLEND);
+      const lineVertices=rays=>rays.flatMap(r=>[...r.origin,0,0,...r.origin.map((x,i)=>x+r.dir[i]*r.length),0,0]);
+      const rays=V.rays||[];
+      batch(lineVertices(rays.filter(r=>!r.panelHit)),V.worldView,V.worldProj,null,gl.LINES,[.25,.95,.8,1]);
+      // The UI is an intentional overlay. Draw it before the short foreground pointers.
       if(V.ui){
         gl.disable(gl.DEPTH_TEST);
         if(V.ui.render(panelCanvas))upload(panelTexture,panelCanvas);
@@ -95,10 +99,24 @@ export function createXROverlay(gl){
         const point=(u,v)=>q.origin.map((x,i)=>x+q.rotation[0][i]*(u-.5)*q.width+q.rotation[1][i]*(.5-v)*q.height);
         for(const [u,v] of [[0,1],[1,1],[1,0],[0,1],[1,0],[0,0]])vertices.push(...point(u,v),u,v);
         batch(vertices,V.worldView,V.worldProj,panelTexture,gl.TRIANGLES,[1,1,1,1]);
+        const hits=rays.filter(r=>r.panelHit&&r.point);
+        batch(lineVertices(hits),V.worldView,V.worldProj,null,gl.LINES,[.25,.95,.8,.72]);
+        const ring=[],dot=[];
+        for(const r of hits){
+          const radius=q.width*.012,at=(angle,rad)=>r.point.map((x,i)=>x+rad*(Math.cos(angle)*q.rotation[0][i]+Math.sin(angle)*q.rotation[1][i]));
+          for(let i=0;i<24;i++){
+            const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+            const A=at(a,radius),B=at(b,radius),C=at(a,radius*.75),D=at(b,radius*.75);
+            ring.push(...A,0,0,...B,0,0,...D,0,0,...A,0,0,...D,0,0,...C,0,0);
+            dot.push(...r.point,0,0,...at(a,radius*.32),0,0,...at(b,radius*.32),0,0);
+          }
+        }
+        batch(ring,V.worldView,V.worldProj,null,gl.TRIANGLES,[1,1,1,1]);
+        batch(dot,V.worldView,V.worldProj,null,gl.TRIANGLES,[.25,.95,.8,1]);
       }
     }finally{
       gl.bindTexture(gl.TEXTURE_2D,tex);gl.activeTexture(old.active);gl.bindVertexArray(old.vao);gl.bindBuffer(gl.ARRAY_BUFFER,old.buffer);gl.useProgram(old.program);
-      gl.depthMask(old.mask);gl.blendFuncSeparate(old.srcRGB,old.dstRGB,old.srcAlpha,old.dstAlpha);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,old.premul);gl.colorMask(...old.colorMask);gl.blendEquationSeparate(old.eqRGB,old.eqAlpha);gl.depthMask(old.mask);gl.blendFuncSeparate(old.srcRGB,old.dstRGB,old.srcAlpha,old.dstAlpha);
       for(const [flag,on] of [[gl.DEPTH_TEST,old.depth],[gl.BLEND,old.blend],[gl.CULL_FACE,old.cull]])on?gl.enable(flag):gl.disable(flag);
     }
   }

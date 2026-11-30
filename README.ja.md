@@ -54,3 +54,5 @@ A6開発試験版。正式科学受入・実機Safari・VR実機・MCP実通信�
 GitHub PagesはSettings → PagesでGitHub Actionsを選択し、mainへの通常push後にActionsのDeploy PQViewer test betaを手動実行する。
 
 [MPL-2.0](site/LICENSE) · [第三者通知](site/THIRD_PARTY_NOTICES.md) · [引用情報](site/CITATION.cff)
+
+XR Revision 02：手の25関節から指と掌を描画し、Pinch選択・スライダー・片手/両手Grabに対応。パネル交点カーソルを追加。模擬XR確認済み、実機未確認。

@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-xr-01.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-xr-02.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 
@@ -89,3 +89,5 @@ Use only the isolated public distribution. Settings → Pages → Source: GitHub
 ## License and citation
 
 Project-owned editable source: [MPL-2.0](site/LICENSE). Third-party components retain their own licenses. See [notices](site/THIRD_PARTY_NOTICES.md), [licenses](site/LICENSES/README.md), [citation](site/CITATION.cff) and [manifest](site/manifest.json).
+
+XR Revision 02: WebXR hand-tracking draws tracked joints and rounded finger/palm geometry. Native pinch selects controls and drags sliders; open then close the hand for one/two-hand grab. Panel rays terminate at the hit point with a visible cursor. Controller fallback remains available. Mock XR with WebGL2 passed; physical headset behavior and gesture thresholds remain unverified.

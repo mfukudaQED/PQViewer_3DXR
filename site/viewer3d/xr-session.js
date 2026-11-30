@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {createXRPanel} from "./xr-panel.js";
+import {readHand,handGeometry} from "./xr-hands.js";
 // Only the display transform uses meters; scientific view-space remains angstroms.
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k);
 const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
@@ -69,9 +70,9 @@ export function scientificRay(pose,display){
 }
 export function createXRSessionController({getGL,bounds,drawView,prepareFrame,restore,pick,canStart,onState=()=>{},onError=console.error,panelAdapter={}}){
   let session=null,starting=false,space=null,display=null,ready=false,lastTime=null,error=null;
-  const grips=new Map(),buttons=new Map(),dragSources=new Set(),suppressSelect=new Set();
+  const grips=new Map(),buttons=new Map(),dragSources=new Set(),suppressSelect=new Set(),handStates=new Map();
   let ui=null,grab=null,head=null;
-  const clearInput=()=>{grips.clear();buttons.clear();dragSources.clear();suppressSelect.clear();grab=null;ui?.cancelDrag();};
+  const clearInput=()=>{grips.clear();buttons.clear();dragSources.clear();suppressSelect.clear();handStates.clear();grab=null;ui?.cancelDrag();};
   const actions={reset:()=>resetModel(),exit:()=>stop().catch(onError),recenter:()=>ui?.recenter(head)};
   const status=()=>({active:!!session&&ready,starting,error});
   const notify=()=>onState(status());
@@ -88,7 +89,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
     const gl=getGL();if(!gl||gl.isContextLost())throw Error("WebGL unavailable");
     starting=true;error=null;notify();let s;
     try{
-      s=await navigator.xr.requestSession("immersive-vr");
+      s=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["hand-tracking"]});
       session=s;s.addEventListener("end",()=>reset(s),{once:true});
       await gl.makeXRCompatible();
       if(session!==s||!canStart())throw Error("XR start cancelled");
@@ -96,20 +97,45 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       space=await s.requestReferenceSpace("local");
       if(session!==s)throw Error("XR session ended");
       display=createDisplayTransform(bounds());ui=createXRPanel(panelAdapter);ready=true;notify();
-      s.addEventListener("squeezestart",e=>{if(session!==s)return;const p=e.frame?.getPose(e.inputSource.targetRaySpace,space),hit=p?ui.hit(worldRay(p)):null;
-        if(dragSources.size||[...grips.values()].includes("panel"))return;
-        if(hit&&hit.id!=="header")return;
-        if(hit?.id==="header"&&grips.size)return;
-        if(grips.size>=2)return;grips.set(e.inputSource,hit?.id==="header"?"panel":"model");grab=null;});
-      s.addEventListener("squeezeend",e=>{grips.delete(e.inputSource);grab=null;});
-      s.addEventListener("inputsourceschange",e=>{for(const source of e.removed||[]){grips.delete(source);buttons.delete(source);if(dragSources.delete(source))ui.cancelDrag();suppressSelect.delete(source);}grab=null;});
-      s.addEventListener("selectstart",e=>{if(session!==s||grips.size||dragSources.size)return;suppressSelect.delete(e.inputSource);const p=e.frame.getPose(e.inputSource.targetRaySpace,space);if(p&&ui.beginDrag(ui.hit(worldRay(p))))dragSources.add(e.inputSource);});
-      s.addEventListener("selectend",e=>{if(session!==s)return;if(dragSources.delete(e.inputSource))ui.cancelDrag();suppressSelect.delete(e.inputSource);});
+      const focused=()=>!s.visibilityState||s.visibilityState==="visible";
+      function beginGrab(input,hit){
+        if(dragSources.size||[...handStates.values()].some(h=>h.selecting)||[...grips.values()].includes("panel"))return false;
+        if(hit&&hit.id!=="header"||hit?.id==="header"&&grips.size||grips.size>=2)return false;
+        grips.set(input,hit?.id==="header"?"panel":"model");grab=null;return true;
+      }
+      function endGrab(input){if(grips.delete(input))grab=null;}
+      function loseHand(input){
+        endGrab(input);if(dragSources.delete(input))ui.cancelDrag();
+        suppressSelect.add(input);handStates.delete(input);
+      }
+      s.addEventListener("visibilitychange",()=>{if(session===s&&!focused()){clearInput();}});
+      s.addEventListener("squeezestart",e=>{
+        if(session!==s||!focused()||e.inputSource.hand)return;
+        const p=e.frame?.getPose(e.inputSource.targetRaySpace,space);
+        if(p)beginGrab(e.inputSource,ui.hit(worldRay(p)));
+      });
+      s.addEventListener("squeezeend",e=>{if(!e.inputSource.hand)endGrab(e.inputSource);});
+      s.addEventListener("inputsourceschange",e=>{
+        for(const source of e.removed||[]){endGrab(source);buttons.delete(source);handStates.delete(source);if(dragSources.delete(source))ui.cancelDrag();suppressSelect.delete(source);}grab=null;
+      });
+      s.addEventListener("selectstart",e=>{
+        if(session!==s||!focused()||grips.size||dragSources.size)return;
+        const input=e.inputSource,h=handStates.get(input);
+        if(input.hand){if(!h?.armed||h.selecting||h.grabbing||[...handStates.values()].some(x=>x.selecting))return;h.selecting=true;}
+        suppressSelect.delete(input);const p=e.frame.getPose(input.targetRaySpace,space);
+        if(p&&ui.beginDrag(ui.hit(worldRay(p))))dragSources.add(input);
+      });
+      s.addEventListener("selectend",e=>{
+        if(session!==s)return;const input=e.inputSource,h=handStates.get(input);
+        if(h)h.selecting=false;if(dragSources.delete(input))ui.cancelDrag();suppressSelect.delete(input);
+      });
       s.addEventListener("select",e=>{
-        if(session!==s||!space||!display||grips.size)return;
-        if(dragSources.has(e.inputSource)){ui.endDrag(actions);dragSources.delete(e.inputSource);return;}
-        if(suppressSelect.delete(e.inputSource))return;
-        const pose=e.frame.getPose(e.inputSource.targetRaySpace,space);
+        if(session!==s||!space||!display||!focused()||grips.size)return;
+        const input=e.inputSource;
+        if(input.hand&&!handStates.get(input)?.selecting)return;
+        if(suppressSelect.has(input))return;
+        if(dragSources.has(input)){ui.endDrag(actions);dragSources.delete(input);return;}
+        const pose=e.frame.getPose(input.targetRaySpace,space);
         if(pose)try{
           const hit=ui.hit(worldRay(pose));
           if(hit){ui.activate(hit,actions);return;}
@@ -123,13 +149,29 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
           const pose=f.getViewerPose(space),layer=s.renderState.baseLayer;
           const dt=lastTime===null?0:clamp((time-lastTime)*.001,0,.05);lastTime=time;
           if(pose&&layer){
-            head=pose;const inputs=Array.from(s.inputSources||[]),rays=[],hands=[];
+            head=pose;const inputs=focused()?Array.from(s.inputSources||[]):[],rays=[],hands=[],handMeshes=[],samples=new Map();
+            if(!focused())clearInput();
             // Sample all controllers before changing the model or panel.
             for(const input of inputs){
               const p=f.getPose(input.targetRaySpace,space);
-              if(grips.has(input)){const g=input.gripSpace?f.getPose(input.gripSpace,space):p;if(g)hands.push({input,kind:grips.get(input),pose:handPose(g)});}
+              if(input.hand){
+                const sample=readHand(f,input,space);
+                if(!sample){loseHand(input);continue;}
+                samples.set(input,sample);handMeshes.push(handGeometry(sample));
+                if(!p){loseHand(input);continue;}
+                let h=handStates.get(input);
+                if(!h){h={armed:false,selecting:false,grabbing:false};handStates.set(input,h);}
+                h.sample=sample;
+                if(!h.armed&&!sample.pinch&&sample.open&&!h.selecting)h.armed=true;
+                if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
+                if(h.armed&&!h.grabbing&&!h.selecting&&!sample.pinch&&sample.curl){
+                  h.grabbing=beginGrab(input,ui.hit(worldRay(p)));
+                  h.armed=false;
+                }
+                if(grips.has(input))hands.push({input,kind:grips.get(input),pose:sample.wrist});
+              }else if(grips.has(input)){const g=input.gripSpace?f.getPose(input.gripSpace,space):p;if(g)hands.push({input,kind:grips.get(input),pose:handPose(g)});}
               if(dragSources.has(input)){if(p)ui.dragAt(ui.hit(worldRay(p)));else{ui.cancelDrag();dragSources.delete(input);suppressSelect.add(input);}}
-              if(questButtons(input)){
+              if(!input.hand&&questButtons(input)){
                 const prev=buttons.get(input)||{a:false,b:false,start:0,long:false},a=!!input.gamepad.buttons?.[4]?.pressed,b=!!input.gamepad.buttons?.[5]?.pressed;
                 if(input.handedness==="left"){
                   if(a&&!prev.a){prev.start=time;prev.long=false;}
@@ -152,9 +194,15 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
               }else if(kind==="panel"){const q=movePanel(grab.base,grab.first,current);ui.setPose(q.origin,q.rotation);}
               else display=grabTransform(grab.base,grab.first,current);
             }else grab=null;
-            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}updateDisplay(display,{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt);}
+            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=!input.hand&&input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}updateDisplay(display,{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt);}
             let hover=null;
-            for(const input of inputs){const p=f.getPose(input.targetRaySpace,space);if(p){const ray=worldRay(p),hit=ui.hit(ray);if(hit&&!hover)hover=hit;rays.push({...ray,length:Math.min(hit?.t??2,2)});}}
+            for(const input of inputs){
+              const h=samples.get(input),state=handStates.get(input);
+              if(input.hand&&(!h||grips.has(input)||!(h.point||h.pinch||state?.selecting)))continue;
+              const p=f.getPose(input.targetRaySpace,space);
+              if(p){const ray=worldRay(p),hit=ui.hit(ray);if(hit&&!hover)hover=hit;
+                rays.push({...ray,length:hit?.t??2,panelHit:!!hit,point:hit?add(ray.origin,mul(ray.dir,hit.t)):null});}
+            }
             ui.moveHover(hover);
             prepareFrame(time);
             ui.update(display,undefined,time);
@@ -165,12 +213,12 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 const v=layer.getViewport(eye);if(!v)continue;
                 gl.viewport(v.x,v.y,v.width,v.height);gl.scissor(v.x,v.y,v.width,v.height);
                 gl.colorMask(true,true,true,true);gl.depthMask(true);
-                drawView({...scientificView(eye,display,v),display,rays,ui});
+                drawView({...scientificView(eye,display,v),display,rays,handMeshes,ui});
               }
             }finally{
               gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,draw);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read);gl.viewport(...vp);gl.scissor(...sc);if(!enabled)gl.disable(gl.SCISSOR_TEST);
             }
-          }else{grab=null;ui.cancelDrag();for(const source of dragSources)suppressSelect.add(source);dragSources.clear();}
+          }else{clearInput();}
           if(session===s)s.requestAnimationFrame(frame);
         }catch(e){error=e.message;onError(e);s.end().catch(()=>reset(s));}
       };
