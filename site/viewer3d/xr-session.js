@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {createXRPanel} from "./xr-panel.js";
 import {readHand,handGeometry} from "./xr-hands.js";
+import {createXRReciprocal} from "./xr-reciprocal.js";
 // Only the display transform uses meters; scientific view-space remains angstroms.
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k);
 const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
@@ -68,10 +69,12 @@ export function scientificRay(pose,display){
   const ray=worldRay(pose),R=display.rotation||identity();
   return {origin:add(display.center,inverseRotate(R,mul(sub(ray.origin,display.offset),1/display.scale))),dir:inverseRotate(R,ray.dir)};
 }
-export function createXRSessionController({getGL,bounds,drawView,prepareFrame,restore,pick,canStart,onState=()=>{},onError=console.error,panelAdapter={}}){
+export function createXRSessionController({getGL,bounds,drawView,prepareFrame,restore,pick,canStart,onState=()=>{},onError=console.error,panelAdapter={},reciprocalSource=()=>[]}){
   let session=null,starting=false,space=null,display=null,ready=false,lastTime=null,error=null;
   const grips=new Map(),buttons=new Map(),dragSources=new Set(),suppressSelect=new Set(),handStates=new Map();
   let ui=null,grab=null,head=null;
+  const reciprocal=createXRReciprocal();
+  const adapter={...panelAdapter,read:()=>{const data=panelAdapter.read?.()||{},pages={...data.pages};if(data.plugins?.reciprocal!==false)pages.Reciprocal=[...reciprocal.rows(head),...(pages.Reciprocal||[])];return {...data,pages};},apply:(id,v)=>id.startsWith("xrRec")?reciprocal.apply(id,v,head):panelAdapter.apply?.(id,v)};
   const clearInput=()=>{grips.clear();buttons.clear();dragSources.clear();suppressSelect.clear();handStates.clear();grab=null;ui?.cancelDrag();};
   const actions={reset:()=>resetModel(),exit:()=>stop().catch(onError),recenter:()=>ui?.recenter(head)};
   const status=()=>({active:!!session&&ready,starting,error});
@@ -81,7 +84,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
   function reset(s){
     if(session!==s)return;
     session=null;space=null;display=null;ready=false;clearInput();ui=null;head=null;lastTime=null;
-    restore();notify();
+    reciprocal.clear();restore();notify();
   }
   async function start(){
     if(starting||session||!canStart())throw Error("XR unavailable or busy");
@@ -96,12 +99,14 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,{alpha:false,depth:true,antialias:true}),depthNear:.03,depthFar:100});
       space=await s.requestReferenceSpace("local");
       if(session!==s)throw Error("XR session ended");
-      display=createDisplayTransform(bounds());ui=createXRPanel(panelAdapter);ready=true;notify();
+      display=createDisplayTransform(bounds());ui=createXRPanel(adapter);ready=true;notify();
       const focused=()=>!s.visibilityState||s.visibilityState==="visible";
       function beginGrab(input,hit){
         if(dragSources.size||[...handStates.values()].some(h=>h.selecting)||[...grips.values()].includes("panel"))return false;
         if(hit&&hit.id!=="header"||hit?.id==="header"&&grips.size||grips.size>=2)return false;
-        grips.set(input,hit?.id==="header"?"panel":"model");grab=null;return true;
+        const kind=hit?.id==="header"?"panel":reciprocal.targetKind();
+        if(grips.size&&[...grips.values()].some(x=>x!==kind))return false;
+        grips.set(input,kind);grab=null;return true;
       }
       function endGrab(input){if(grips.delete(input))grab=null;}
       function loseHand(input){
@@ -139,6 +144,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
         if(pose)try{
           const hit=ui.hit(worldRay(pose));
           if(hit){ui.activate(hit,actions);return;}
+          if(reciprocal.pick(worldRay(pose)))return;
           if(canStart())pick(scientificRay(pose,display));
         }catch(e){onError(e);}
       });
@@ -151,6 +157,8 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
           if(pose&&layer){
             head=pose;const inputs=focused()?Array.from(s.inputSources||[]):[],rays=[],hands=[],handMeshes=[],samples=new Map();
             if(!focused())clearInput();
+            reciprocal.update(reciprocalSource(time));
+            for(const [input,kind] of grips)if(kind!=="model"&&kind!=="panel"&&(reciprocal.targetKind()!==kind||!reciprocal.pose(kind))){endGrab(input);const h=handStates.get(input);if(h){h.grabbing=false;h.armed=false;}}
             // Sample all controllers before changing the model or panel.
             for(const input of inputs){
               const p=f.getPose(input.targetRaySpace,space);
@@ -190,11 +198,12 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
               const chosen=hands.slice(0,2),kind=chosen[0].kind,current=chosen.length===2?pairPose(chosen[0].pose,chosen[1].pose):chosen[0].pose;
               if(!current)grab=null;
               else if(!grab||grab.kind!==kind||grab.sources.length!==chosen.length||grab.sources.some((x,i)=>x!==chosen[i].input)){
-                grab={kind,sources:chosen.map(h=>h.input),first:current,base:structuredClone(kind==="panel"?ui.pose():display)};
+                grab={kind,sources:chosen.map(h=>h.input),first:current,base:structuredClone(kind==="panel"?ui.pose():kind==="model"?display:reciprocal.pose(kind))};
               }else if(kind==="panel"){const q=movePanel(grab.base,grab.first,current);ui.setPose(q.origin,q.rotation);}
-              else display=grabTransform(grab.base,grab.first,current);
+              else if(kind==="model")display=grabTransform(grab.base,grab.first,current);
+              else reciprocal.setPose(kind,grabTransform(grab.base,grab.first,current));
             }else grab=null;
-            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=!input.hand&&input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}updateDisplay(display,{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt);}
+            if(!grips.size&&!dragSources.size){let x=0,y=0;for(const input of inputs){const axes=!input.hand&&input.gamepad?.mapping==="xr-standard"?input.gamepad.axes:null;if(axes?.length>=4){if(Math.abs(axes[2])>Math.abs(x))x=axes[2];if(Math.abs(axes[3])>Math.abs(y))y=axes[3];}}updateDisplay(reciprocal.targetKind()==="model"?display:reciprocal.pose(reciprocal.targetKind()),{yaw:Math.abs(x)>.18?x*1.5:0,zoom:Math.abs(y)>.18?-y*1.2:0},dt);}
             let hover=null;
             for(const input of inputs){
               const h=samples.get(input),state=handStates.get(input);
@@ -204,7 +213,8 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 rays.push({...ray,length:hit?.t??2,panelHit:!!hit,point:hit?add(ray.origin,mul(ray.dir,hit.t)):null});}
             }
             ui.moveHover(hover);
-            prepareFrame(time);
+            prepareFrame(time,{reciprocalPanels:reciprocal.panels()});
+            const reciprocalMeshes=reciprocal.mesh();
             ui.update(display,undefined,time);
             const draw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING),read=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),vp=gl.getParameter(gl.VIEWPORT),sc=gl.getParameter(gl.SCISSOR_BOX),enabled=gl.isEnabled(gl.SCISSOR_TEST);
             try{
@@ -213,7 +223,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 const v=layer.getViewport(eye);if(!v)continue;
                 gl.viewport(v.x,v.y,v.width,v.height);gl.scissor(v.x,v.y,v.width,v.height);
                 gl.colorMask(true,true,true,true);gl.depthMask(true);
-                drawView({...scientificView(eye,display,v),display,rays,handMeshes,ui});
+                drawView({...scientificView(eye,display,v),display,rays,handMeshes,reciprocalMeshes,ui});
               }
             }finally{
               gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,draw);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read);gl.viewport(...vp);gl.scissor(...sc);if(!enabled)gl.disable(gl.SCISSOR_TEST);
@@ -227,5 +237,5 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
     finally{starting=false;notify();}
   }
   async function stop(){const s=session;if(s)await s.end();}
-  return Object.freeze({supported,start,stop,status,resetModel,sessionToken:()=>session,displayStatus:()=>display?structuredClone(display):null});
+  return Object.freeze({supported,start,stop,status,resetModel,sessionToken:()=>session,displayStatus:()=>display?structuredClone(display):null,reciprocalStatus:()=>reciprocal.state()});
 }

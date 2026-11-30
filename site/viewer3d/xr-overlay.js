@@ -24,7 +24,8 @@ export function createXROverlay(gl){
   const vao=gl.createVertexArray(),buffer=gl.createBuffer(),panelTexture=gl.createTexture(),labelTexture=gl.createTexture(),flatTexture=gl.createTexture();
   const panelCanvas=document.createElement("canvas"),atlas=document.createElement("canvas");
   panelCanvas.width=960;panelCanvas.height=840;atlas.width=2048;atlas.height=2048;
-  let labelKey="",labelUV=new Map(),flatReady=false;
+  let flatReady=false;
+  const realLabels={key:"",uv:new Map(),texture:labelTexture},recLabels={key:"",uv:new Map(),texture:null};
   const reciprocalTextures=new Map();
   function upload(texture,canvas){
     gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -32,19 +33,19 @@ export function createXROverlay(gl){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
   }
-  function updateLabels(labels,font,color,mode){
+  function updateLabels(labels,font,color,mode,cache=realLabels){
     const entries=[...new Map(labels.map(a=>[labelId(a),a])).values()].slice(0,801);
-    const key=JSON.stringify([entries.map(labelId),font,color,mode]);if(key===labelKey)return;labelKey=key;
-    const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);labelUV=new Map();
+    const key=JSON.stringify([entries.map(labelId),font,color,mode]);if(key===cache.key)return;cache.key=key;
+    const c=atlas.getContext("2d");c.clearRect(0,0,2048,2048);cache.uv=new Map();
     c.textAlign="center";c.textBaseline="middle";c.font="bold 24px "+font;c.lineJoin="round";c.lineWidth=3;c.strokeStyle="#fff";c.fillStyle=color;
     entries.forEach((a,i)=>{
       const x=(i%16)*128,y=Math.floor(i/16)*40;
       const text=mode==="both"&&!a.physical?a.symbol+subscript(a.index):a.text;
       c.fillStyle=a.color||color;
       c.strokeText(text,x+64,y+20,120);c.fillText(text,x+64,y+20,120);
-      labelUV.set(labelId(a),[x/2048,y/2048,(x+128)/2048,(y+40)/2048]);
+      cache.uv.set(labelId(a),[x/2048,y/2048,(x+128)/2048,(y+40)/2048]);
     });
-    upload(labelTexture,atlas);
+    if(!cache.texture)cache.texture=gl.createTexture();upload(cache.texture,atlas);
   }
   function batch(vertices,view,proj,texture,mode,tint,shaded=false){
     if(!vertices.length)return;
@@ -62,7 +63,7 @@ export function createXROverlay(gl){
       if(labels.length){
         updateLabels(labels,font,color,mode);const vertices=[];
         for(const a of labels.slice(0,801)){
-          const uv=labelUV.get(labelId(a));if(!uv)continue;
+          const uv=realLabels.uv.get(labelId(a));if(!uv)continue;
           const p=viewPoint(V.worldView,worldPoint(a.position,V.display)),r=a.radius*V.display.scale,h=a.height*V.display.scale,w=h*3.2;
           if(p[2]>=-.03)continue;
           quad(vertices,p[0]-w/2,p[1]-h/2+(a.physical?h:0),p[2]+r*1.01,w,h,...uv);
@@ -73,6 +74,35 @@ export function createXROverlay(gl){
       const groups=new Map();
       for(const line of scienceLines){const key=JSON.stringify(line.color);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(...line.a,0,0,...line.b,0,0);}
       for(const [key,vertices] of groups)batch(vertices,V.view,V.proj,null,gl.LINES,JSON.parse(key));
+      // Reciprocal meshes are world-space meters, with no real-space coordinate conversion.
+      const reciprocalMeshes=V.reciprocalMeshes||[],recFaces=reciprocalMeshes.flatMap(r=>r.faces),recLines=new Map(),recPoints=new Map();
+      const depth=f=>f.points.reduce((z,p)=>z+viewPoint(V.worldView,p)[2],0)/f.points.length;
+      for(const face of recFaces.sort((a,b)=>depth(a)-depth(b))){
+        const vertices=[];for(let i=1;i+1<face.points.length;i++)vertices.push(...face.points[0],0,0,...face.points[i],0,0,...face.points[i+1],0,0);
+        batch(vertices,V.worldView,V.worldProj,null,gl.TRIANGLES,face.color);
+      }
+      for(const r of reciprocalMeshes){
+        for(const line of r.lines){const key=JSON.stringify(line.color);if(!recLines.has(key))recLines.set(key,[]);recLines.get(key).push(...line.a,0,0,...line.b,0,0);}
+        for(const marker of r.points){
+          const key=JSON.stringify(marker.color);if(!recPoints.has(key))recPoints.set(key,[]);const vertices=recPoints.get(key),p=marker.position,q=marker.radius;
+          const at=(axis,sign)=>p.map((x,i)=>x+(i===axis?sign*q:0));
+          for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])vertices.push(...at(0,x),0,0,...at(1,y),0,0,...at(2,z),0,0);
+        }
+      }
+      for(const [key,vertices] of recLines)batch(vertices,V.worldView,V.worldProj,null,gl.LINES,JSON.parse(key));
+      gl.depthMask(true);gl.disable(gl.BLEND);
+      for(const [key,vertices] of recPoints)batch(vertices,V.worldView,V.worldProj,null,gl.TRIANGLES,JSON.parse(key));
+      gl.depthMask(false);gl.enable(gl.BLEND);
+      const recText=reciprocalMeshes.flatMap(r=>r.labels);
+      if(recText.length){
+        updateLabels(recText,font,"#f4f6ff","symbol",recLabels);
+        const vertices=[];for(const a of recText){
+          const uv=recLabels.uv.get(labelId(a));if(!uv)continue;
+          const p=viewPoint(V.worldView,a.position),h=a.height,w=h*3.2;if(p[2]>=-.03)continue;
+          quad(vertices,p[0]-w/2,p[1]+h*.2,p[2]+.016,w,h,...uv);
+        }
+        batch(vertices,identity,V.worldProj,recLabels.texture,gl.TRIANGLES,[1,1,1,1]);
+      }
       // Reciprocal-space panels have independent display scales; never treat k as an atom position.
       const active=new Set(reciprocal.map(r=>r.id));
       for(const [id,entry] of reciprocalTextures)if(!active.has(id)){gl.deleteTexture(entry.texture);reciprocalTextures.delete(id);}
@@ -81,7 +111,7 @@ export function createXROverlay(gl){
         if(!entry){entry={texture:gl.createTexture(),source:null};reciprocalTextures.set(r.id,entry);}
         if(entry.source!==r.canvas){upload(entry.texture,r.canvas);entry.source=r.canvas;}
         const vertices=[],width=.43,height=width*r.canvas.height/r.canvas.width;
-        quad(vertices,.22,.32-i*.46-height,-1.05,width,height);
+        quad(vertices,reciprocalMeshes.length?.97:.22,.32-i*.46-height,reciprocalMeshes.length?-1.3:-1.05,width,height);
         batch(vertices,V.worldView,V.worldProj,entry.texture,gl.TRIANGLES,[1,1,1,1]);
       }
       // Hand meshes are reference-space geometry, sampled once for both eyes.
@@ -120,6 +150,6 @@ export function createXROverlay(gl){
       for(const [flag,on] of [[gl.DEPTH_TEST,old.depth],[gl.BLEND,old.blend],[gl.CULL_FACE,old.cull]])on?gl.enable(flag):gl.disable(flag);
     }
   }
-  function dispose(){for(const entry of reciprocalTextures.values())gl.deleteTexture(entry.texture);reciprocalTextures.clear();gl.deleteTexture(panelTexture);gl.deleteTexture(labelTexture);gl.deleteTexture(flatTexture);gl.deleteBuffer(buffer);gl.deleteVertexArray(vao);gl.deleteProgram(program);}
+  function dispose(){for(const entry of reciprocalTextures.values())gl.deleteTexture(entry.texture);reciprocalTextures.clear();gl.deleteTexture(panelTexture);gl.deleteTexture(labelTexture);if(recLabels.texture)gl.deleteTexture(recLabels.texture);gl.deleteTexture(flatTexture);gl.deleteBuffer(buffer);gl.deleteVertexArray(vao);gl.deleteProgram(program);}
   return {draw,dispose};
 }

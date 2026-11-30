@@ -31,3 +31,7 @@ XR内Sliceは現行のグリッドから軸断面の3D位置プレビューを�
 
 ## 注意
 模擬XRとWebGL2で基本動作を確認した開発試験版。実機でのボタンprofile、視認性、手の追跡、長時間性能、全科学設定の組合せは未確認。対応しない機器ではVRを開始できない。安全な周囲空間で利用し、通常画面へ戻る場合はExit VRまたは機器標準の終了操作を使用する。
+
+## Reciprocal space（XR Revision 03）
+通常Viewerで2D/3D BZとk-pathを生成してからEnter VR。通常ViewerのDetached BZパネルは従来のまま使用できる。VRのControl Center → Reciprocal → XR displayを押すたびに、3D Object（既定）→ Panel → Both → Offを切り替える。Panelは通常Viewerで表示中のパネルを画像化、Objectは生成済みBZの座標から両眼立体視を描画する。2D BZも空間内の平面として描画する。Bothでは画像パネルを右奥側に移す。
+Grab / stick targetをReal space、3D BZ、2D BZから選択。片手Grip/Fistで移動・回転、両手で拡縮・回転、stickで回転・拡縮。対象を選んでReset reciprocalまたはFocus reciprocalを押すとそのBZのみ初期化・再配置する。高対称点にrayを当てTrigger/Pinchすると選択点名と座標をReciprocalページに表示する。実空間構造とは独立し、科学座標や逆格子の規約は変えない。Lattice pointsは原点と隣接格子点（3D 27点/2D 9点）の表示。2D/3Dの表示設定とOpacityは既存設定を使用。複数ページは下の‹/›で切替。データがない場合は通常Viewerで生成する。VR実機は未確認。
