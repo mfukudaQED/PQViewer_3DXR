@@ -62,3 +62,5 @@ XR Revision 03：生成済み2D/3D逆格子を真の両眼立体視で描画し�
 XR Revision 04：実空間と2D/3D BZの回転連動・方位整列、指先タッチ、ヘッダーPinch Grab、手とパネルの深度処理。模擬XR合格、実機未確認。
 
 XR Revision 05：頭部基準の近距離初期配置、パネル全面Pinch Grab、離脱確定と操作取消、イラスト付きHelp。模擬XR合格、実機未確認。
+
+XR Revision 06：人差し指だけ伸ばして直接タッチ可能。接触余裕8mm・離脱12mm、連続2frameで離脱確定。Pinch Grab優先。模擬XR合格、実機未確認。

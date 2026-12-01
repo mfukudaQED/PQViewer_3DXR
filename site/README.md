@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-xr-05**
+**DEVELOPMENT TEST VERSION · plugin-preview-xr-06**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -109,3 +109,5 @@ XR Revision 03: Reciprocal space in XR supports Object (default), Panel, Both an
 XR Revision 04: Optional linked rotation between real space and 2D/3D BZ, orientation alignment, direct fingertip panel controls, header pinch grab and hand/panel depth ordering. Mock XR passed; headset behavior remains unverified.
 
 XR Revision 05: Head-relative initial panel depth 0.55 m and model depth 0.90 m. Pinch anywhere on the panel to move it; single-finger touch commits on release. Illustrated Help. Mock XR passed; headset behavior remains unverified.
+
+XR Revision 06: Natural index-finger touch works with the other fingers curled or open. Contact/release margins are 8/12 mm, with two consecutive release samples. Pinch grab retains priority. Mock XR passed; physical headset behavior remains unverified.

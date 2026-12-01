@@ -10,6 +10,7 @@ const rotate=(R,v)=>R[0].map((_,i)=>R.reduce((n,c,k)=>n+c[i]*v[k],0));
 const inverseRotate=(R,v)=>R.map(c=>dot(c,v));
 const yaw=(v,a)=>[Math.cos(a)*v[0]+Math.sin(a)*v[2],v[1],-Math.sin(a)*v[0]+Math.cos(a)*v[2]];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const TOUCH_PRESS=.008,TOUCH_RELEASE=.012,INDEX_START=.78,INDEX_HOLD=.65;
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=v=>{const n=Math.hypot(...v);return n>1e-7?mul(v,1/n):null;};
 const rotationOf=m=>[0,1,2].map(i=>Array.from(m.slice(i*4,i*4+3)));
@@ -196,15 +197,15 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 if(!sample){loseHand(input);continue;}
                 samples.set(input,sample);handMeshes.push(handGeometry(sample));
                 let h=handStates.get(input);
-                if(!h){h={armed:false,selecting:false,grabbing:false,near:false,touchReady:false,panelReady:false,touchHeld:false,touchSlider:false,touchHit:null,directGrab:false};handStates.set(input,h);}
+                if(!h){h={armed:false,selecting:false,grabbing:false,near:false,touchReady:false,panelReady:false,touchHeld:false,touchSlider:false,touchHit:null,releaseFrames:0,directGrab:false};handStates.set(input,h);}
                 h.sample=sample;
-                const {tip,header:midHit,mid}=contactOf(sample),near=tip.near||midHit.near;
+                const {tip,header:midHit,mid}=contactOf(sample),near=tip.near||midHit.near,indexExtended=sample.indexRatio>=INDEX_START;
                 // A near gesture owns the panel until release, never also a native pinch.
                 if(h.directGrab){
                   if(!sample.pinch){endGrab(input);h.directGrab=false;h.panelReady=false;clearDirect(input);}
                   else {hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});h.near=true;continue;}
                 }
-                if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
+                if(h.grabbing&&(sample.open||sample.pinch||(tip.near&&indexExtended))){endGrab(input);h.grabbing=false;h.armed=false;}
                 if(!h.grabbing&&(near||h.touchHeld)){
                   h.near=true;h.armed=false;
                   if(h.selecting){h.selecting=false;suppressSelect.add(input);if(dragSources.delete(input))ui.cancelDrag();}
@@ -212,25 +213,26 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                   if(!sample.pinch)h.panelReady=nearSurface(midHit)||nearSurface(tip);
                   if(sample.pinch&&h.panelReady&&midHit.grabSurface&&midHit.inside&&Math.abs(midHit.distance)<.05){
                     // Pinching cancels a pending tap/slider before acquiring the panel.
-                    if(h.touchHeld){clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchHit=null;}
+                    if(h.touchHeld){clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchHit=null;h.releaseFrames=0;}
                     h.panelReady=false;h.touchReady=false;
                     if(beginGrab(input,midHit,true)){directOwner=input;h.directGrab=true;suppressSelect.add(input);hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});continue;}
                   }
                   if(h.touchHeld){
                     const same=tip.id===h.touchHit?.id;
-                    const cancel=sample.pinch||sample.curl||tip.distance<-.04||!tip.inside||(!h.touchSlider&&!same);
-                    if(cancel||tip.gap>.022){
-                      const slider=h.touchSlider,hit=h.touchHit;
-                      h.touchHeld=false;h.touchSlider=false;h.touchHit=null;h.touchReady=!cancel&&tip.near;
+                    const cancel=sample.pinch||sample.indexRatio<INDEX_HOLD||tip.distance<-.04||!tip.inside||(!h.touchSlider&&!same);
+                    h.releaseFrames=tip.gap>TOUCH_RELEASE?h.releaseFrames+1:0;
+                    if(cancel||h.releaseFrames>=2){
+                      const slider=h.touchSlider;
+                      h.touchHeld=false;h.touchSlider=false;h.touchHit=null;h.releaseFrames=0;h.touchReady=!cancel&&tip.near&&indexExtended;
                       // Release ownership before actions such as reset/exit clear input.
                       if(!cancel&&slider){ui.endDrag(actions);clearDirect(input);}
                       else{clearDirect(input);if(!cancel&&same)ui.activate(tip,actions);}
                     }else if(h.touchSlider)ui.dragAt(tip);
                   }else if(!directOwner&&!grips.size&&!dragSources.size){
-                    if(tip.inside&&tip.gap>.022&&tip.gap<.10&&!sample.pinch)h.touchReady=true;
-                    if(!tip.inside||sample.pinch||tip.distance<-.025)h.touchReady=false;
-                    if(!sample.pinch&&!sample.curl&&h.touchReady&&tip.inside&&tip.gap<=.003&&tip.distance>=-.025){
-                      h.touchReady=false;h.touchHeld=true;h.touchHit=tip;directOwner=input;suppressSelect.add(input);
+                    if(tip.inside&&tip.gap>TOUCH_RELEASE&&tip.gap<.10&&!sample.pinch&&indexExtended)h.touchReady=true;
+                    if(!tip.inside||sample.pinch||!indexExtended||tip.distance<-.025)h.touchReady=false;
+                    if(!sample.pinch&&indexExtended&&h.touchReady&&tip.inside&&tip.gap<=TOUCH_PRESS&&tip.distance>=-.025){
+                      h.touchReady=false;h.touchHeld=true;h.touchHit=tip;h.releaseFrames=0;directOwner=input;suppressSelect.add(input);
                       h.touchSlider=ui.beginDrag(tip);
                     }
                   }
@@ -241,7 +243,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 if(!p){loseHand(input);continue;}
                 if(!h.armed&&!sample.pinch&&sample.open&&!h.selecting)h.armed=true;
                 if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
-                if(h.armed&&!h.grabbing&&!h.selecting&&!sample.pinch&&sample.curl){
+                if(h.armed&&!h.grabbing&&!h.selecting&&!sample.pinch&&!indexExtended&&sample.curl){
                   h.grabbing=beginGrab(input,ui.hit(worldRay(p)));
                   h.armed=false;
                 }

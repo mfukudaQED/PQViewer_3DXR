@@ -111,7 +111,7 @@ export function createXRPanel(adapter={}){
      ordered.forEach((t,i)=>{const x=44+i%4*230,y=230+Math.floor(i/4)*131,id="page:"+t[0],disabled=snapshot.available?.[t[0]]===false;const g=c.createLinearGradient(x,y,x,y+91);g.addColorStop(0,t[2]);g.addColorStop(1,t[3]);c.globalAlpha=disabled ? .35 : 1;rr(x+60,y,91,91,24,g,hover===id?"#fff":null);icon(t[4],x+78,y+18,55);c.globalAlpha=1;txt(t[0],x+105,y+111,23,disabled?"#8791a4":"#fff",false,true);region(id,x,y,210,125,{page:t[0],disabled});});
    }else if(page==="Help"){
      const rows=[
-       ["Touch","Tap with one index finger; lift to activate.","Slide with one finger; lift to apply.","touch"],
+       ["Touch","Extend index; other fingers may curl. Lift to tap.","Slide with index finger; lift to apply.","touch"],
        ["Move Panel","Pinch anywhere on the panel — even on buttons.","Move your hand; open thumb and index to release.","pinch"],
        ["Move & Rotate Model","Open your hand, then close fingers to grab.","Move or rotate your wrist; open to release.","fist"],
        ["Scale Model","Grab with both hands; move apart or together.","Keep both grips to rotate or resize.","dual"]
