@@ -32,7 +32,11 @@ const ui=`<summary>Bader Analysis</summary><div class="foldTabBody">
 <label><input id="baderNna" type="checkbox" checked> Non-nuclear attractors</label>
 <label>Basin <select id="baderBasin"><option value="all">All</option></select></label>
 <label>Color <input id="baderColor" type="color" value="#4285c5"></label>
-<label>Opacity <input id="baderOpacity" class="miniNum" type="number" min="0" max="1" step="0.05" value="0.4"></label></div>
+<label>Opacity <input id="baderOpacity" class="miniNum" type="number" min="0" max="1" step="0.05" value="0.4"></label>
+<label>Surface method <select id="baderSurfaceMethod"><option value="voxel">Voxel</option><option value="smooth" selected>Smooth (Surface Nets)</option></select></label>
+<label>Smoothing iterations <input id="baderSmoothIterations" class="miniNum" type="number" min="0" max="10" step="1" value="3"></label>
+<label><input id="baderSmoothNormals" type="checkbox" checked> Smooth normals</label>
+<span class="small">Display only; scientific boundary integrals use Voxel faces.</span><span id="baderMeshStatus" class="status" style="flex-basis:100%"></span></div>
 <div class="subgrp"><span class="subTitle">Atomic properties</span>
 <label>Reference charge <select id="baderChargeMode"><option value="none">Unspecified</option><option value="all">All-electron Z</option><option value="explicit">Explicit Z (source atom order)</option></select></label>
 <label>Z values <input id="baderReferences" type="text" placeholder="e.g. 1, 7"></label>
@@ -85,7 +89,7 @@ export function mountBader({core,owner,requestRender}){
  const panel=document.createElement("details");panel.id="baderAnalysisTab";panel.className="foldTab";panel.innerHTML=ui;
  const host=document.querySelector("#pqviewerFeaturesPanel > .grid");if(!host)throw Error("Field panel unavailable");host.appendChild(panel);
  const $=id=>panel.querySelector("#"+id),state=()=>core.getViewerState(),sourceBoundary=()=>globalThis.pqcaSourceBoundary;
- let worker=null,result=null,mesh=[],renderer=null,colors=new Map(),sourceRef=null,integrationRef=null,stamp=null,geometry=null,sourceAtoms=[],sceneMap=[],lastSlice=null,sourceList=[],sourceSignature="",surfaceError=null,shownKey="";
+ let worker=null,surfaceWorker=null,result=null,mesh=[],renderer=null,colors=new Map(),sourceRef=null,integrationRef=null,stamp=null,geometry=null,sourceAtoms=[],sceneMap=[],lastSlice=null,sourceList=[],sourceSignature="",surfaceError=null,shownKey="";
  const topology=createBaderTopology({core,owner,requestRender});
  const integrationUI=mountBaderIntegration({panel,state,sourceData,readPartition:()=>current()&&geometry===geometryKey()?{source:sourceData(sourceRef),partition:result,options:{unit:result.unit,periodic:result.periodic,duplicate:result.duplicate}}:null,canWrite:()=>sourceBoundary().canWrite(),isBusy:()=>!!worker||topology.busy(),download});
  const status=t=>$("baderStatus").textContent=t;
@@ -114,15 +118,16 @@ export function mountBader({core,owner,requestRender}){
   return {periodic,duplicate,unit:$("baderUnit").value,vacuum:$("baderVacuum").valueAsNumber,captureRadius:$("baderCapture").valueAsNumber,integrationUnit:$("baderIntegrationUnit").value};
  }
  function current(){return result&&stamp===sourceBoundary().stamp()&&sourceRows().includes(sourceRef)&&(!integrationRef||sourceRows().includes(integrationRef));}
+ function cancelSurface(message="Surface cancelled"){if(surfaceWorker){surfaceWorker.terminate();surfaceWorker=null;$("baderMeshStatus").textContent=message;}if(!worker)$("baderCancel").disabled=true;}
  function cancel(message="Cancelled"){
-  if(worker){worker.terminate();worker=null;status(message);}
+  cancelSurface(message);if(worker){worker.terminate();worker=null;status(message);}
   $("baderCalculate").disabled=false;$("baderCancel").disabled=true;
  }
  function clear(message="No current Bader result",redraw=true){
   integrationUI.clear();cancel(message);result=null;mesh=[];sourceRef=integrationRef=null;geometry=stamp=null;lastSlice=null;sourceAtoms=[];sceneMap=[];colors.clear();shownKey="";surfaceError=null;
   if(renderer){renderer.dispose();renderer=null;}
   $("baderRows").replaceChildren();$("baderTotals").textContent="";$("baderBasin").replaceChildren(new Option("All","all"));$("baderSliceCanvas").style.display="none";$("baderSliceStatus").textContent="";
-  status(message);if(redraw)requestRender();
+  $("baderMeshStatus").textContent="";status(message);if(redraw)requestRender();
  }
  function references(){
   const mode=$("baderChargeMode").value;
@@ -145,10 +150,40 @@ export function mountBader({core,owner,requestRender}){
   result.extra.filter(x=>x.nodes).forEach(b=>append(b.kind,b.electrons,null,b.volume,b.id));
   $("baderTotals").textContent="Total "+fmt(result.totalElectrons)+" e; "+fmt(result.totalVolume)+" Å³; "+result.attractors.length+" attractors. Unresolved and vacuum are not assigned to atoms.";
  }
- function upload(){
-  if(renderer){renderer.dispose();renderer=null;}
-  if(!mesh.length)return;
-  renderer=createFieldRenderer(core);renderer.set({mesh,lines:new Float32Array(),arrows:new Float32Array(),stats:{},bytes:mesh.reduce((n,m)=>n+m.positions.byteLength+m.normals.byteLength+m.scalars.byteLength,0)});
+ function upload(next=mesh){
+  if(!next.length){if(renderer){renderer.dispose();renderer=null;}mesh=next;return;}
+  const target=renderer||createFieldRenderer(core);
+  try{target.set({mesh:next,lines:new Float32Array(),arrows:new Float32Array(),stats:{},bytes:next.reduce((n,m)=>n+m.positions.byteLength+m.normals.byteLength+m.scalars.byteLength,0)});}
+  catch(e){if(!renderer)target.dispose();throw e;}
+  renderer=target;mesh=next;shownKey="";
+ }
+ function surfaceOptions(){
+  const method=$("baderSurfaceMethod").value,iterations=$("baderSmoothIterations").valueAsNumber,smoothNormals=$("baderSmoothNormals").checked;
+  if(!["voxel","smooth"].includes(method)||!Number.isInteger(iterations)||iterations<0||iterations>10)throw Error("Smoothing iterations must be an integer from 0 to 10");
+  return {method,iterations,smoothNormals};
+ }
+ function meshStatus(options,error=null){
+  $("baderMeshStatus").textContent=error?"Surface: "+error:options.method==="smooth"?"Smooth surface complete (display only)":"Voxel surface complete";
+ }
+ function refreshSurface(){
+  try{
+   const options=surfaceOptions();cancelSurface();
+   if(!current()||worker)return;
+   const reference=result,initialGeometry=geometry;
+   const w=new Worker(new URL("../src/compute/bader/worker.js",import.meta.url),{type:"module"});surfaceWorker=w;$("baderCancel").disabled=false;
+   $("baderMeshStatus").textContent="Building display surface…";
+   const finish=()=>{if(surfaceWorker!==w)return false;w.terminate();surfaceWorker=null;$("baderCancel").disabled=!worker;return true;};
+   w.onmessage=e=>{
+    if(!finish())return;
+    if(result!==reference||!current()||initialGeometry!==geometryKey())return;
+    try{const d=e.data;if(d.error||d.surfaceError)throw Error(d.error||d.surfaceError);upload(d.mesh);surfaceError=null;meshStatus(options);displayStyle();requestRender();}
+    catch(err){meshStatus(options,err.message+"; previous mesh retained");}
+   };
+   w.onerror=e=>{if(finish())meshStatus(options,e.message||"Display worker failed");};
+   // Clone labels only for the display worker; committed scientific data stays owned by Main.
+   const {labels,dimensions,grid,origin,periodic}=reference;
+   w.postMessage({displayPartition:{labels,dimensions,grid,origin,periodic},display:options});
+  }catch(e){cancelSurface();$("baderMeshStatus").textContent=e.message;}
  }
  function displayStyle(){
   if(!result)return;
@@ -184,7 +219,7 @@ export function mountBader({core,owner,requestRender}){
    if(!options.unit||int&&!options.integrationUnit)throw Error("Select density units");
    if(!Number.isFinite(options.vacuum)||options.vacuum<0||!Number.isFinite(options.captureRadius)||options.captureRadius<0)throw Error("Invalid thresholds");
    clear("Calculating...",false);
-   const initialStamp=sourceBoundary().stamp(),initialGeometry=geometryKey();
+   const initialStamp=sourceBoundary().stamp(),initialGeometry=geometryKey(),display=surfaceOptions();
    geometry=initialGeometry;
    const w=new Worker(new URL("../src/compute/bader/worker.js",import.meta.url),{type:"module"});worker=w;$("baderCalculate").disabled=true;$("baderCancel").disabled=false;
    w.onmessage=e=>{
@@ -200,12 +235,13 @@ export function mountBader({core,owner,requestRender}){
      sceneMap=sourceAtoms.map(a=>{const candidates=scene.map((b,i)=>b.symbol===a.symbol&&Math.hypot(...b.position.map((x,j)=>x-a.position[j]))<1e-5?i:-1).filter(i=>i>=0);return candidates.length===1?candidates[0]:null;});
      $("baderBasin").replaceChildren(new Option("All","all"),...result.attractors.map(b=>new Option(label(b),String(b.id))));
      updateRows();try{upload();}catch(err){surfaceError=err.message;if(renderer){renderer.dispose();renderer=null;}}
-     shownKey="";displayStyle();status("Bader basins complete"+(surfaceError?" — surface: "+surfaceError:"")+(sceneMap.some(x=>x===null)?" — some source atoms do not match the displayed structure":""));
+     shownKey="";displayStyle();status("Bader basins complete"+(sceneMap.some(x=>x===null)?" — some source atoms do not match the displayed structure":""));
+     meshStatus(display,surfaceError);if(JSON.stringify(display)!==JSON.stringify(surfaceOptions()))refreshSurface();
      requestRender();
     }catch(err){status(err.message);}
    };
    w.onerror=e=>{if(worker===w)cancel(e.message||"Bader worker failed");};
-   w.postMessage({source,options,integration});
+   w.postMessage({source,options,integration,display});
   }catch(e){status(e.message);}
  }
  function slice(){
@@ -280,10 +316,11 @@ export function mountBader({core,owner,requestRender}){
  $("baderCalculate").onclick=calculate;$("baderCancel").onclick=()=>cancel();$("baderClear").onclick=()=>clear();$("baderExport").onclick=safe(exportCSV);$("baderSlice").onclick=safe(slice);$("baderSliceCSV").onclick=safe(exportSlice);
  for(const id of ["baderSource","baderUnit","baderIntegrationSource","baderIntegrationUnit","baderPx","baderPy","baderPz","baderDx","baderDy","baderDz","baderVacuum","baderCapture"])$(id).onchange=()=>{if(result||worker)clear("Settings changed; calculate basins again.");if(!["baderIntegrationSource","baderIntegrationUnit","baderVacuum"].includes(id))clearTopology();};
  for(const id of ["baderShow","baderShared","baderSelected","baderNna","baderOpacity","baderBasin"])$(id).onchange=()=>{if(id==="baderBasin"&&$("baderBasin").value!=="all")$("baderColor").value=baseColor(Number($("baderBasin").value));requestRender();};
+ for(const id of ["baderSurfaceMethod","baderSmoothIterations","baderSmoothNormals"])$(id).onchange=refreshSurface;
  $("baderColor").oninput=()=>{const id=$("baderBasin").value;if(id!=="all"){colors.set(Number(id),$("baderColor").value);updateRows();requestRender();}};
  for(const id of ["baderChargeMode","baderReferences"])$(id).onchange=updateRows;
  panel.addEventListener("toggle",()=>{refreshSources();integrationUI.refresh();});refreshSources();integrationUI.refresh();
- function parameters(){return [...panel.querySelectorAll("input[id],select[id]")].map(e=>({key:e.id,controlId:e.id,label:e.closest("label")?.textContent.trim()||e.id,group:"Bader Analysis",type:e.type==="checkbox"?"boolean":e.type==="number"?"number":"string",default:e.type==="checkbox"?e.checked:e.type==="number"?e.valueAsNumber:e.value,level:/^bader(?:CPGradTol|CPEigenTol|CPMerge|PathCapture|PathMaxSteps|KineticTol)$/.test(e.id)?"expert":/^bader(?:D[xyz]|Vacuum|Capture|CPColor.*|CPMinDensity|CPSize|BondColor|GradientColor|PathStep|LPColor|AuxD[xyz]|IntegralUnit|IntegralScale)$/.test(e.id)?"advanced":"basic",scope:[],updateImpact:/Show|Color|Opacity|Selected|Shared|Nna/.test(e.id)?"style":"compute"}));}
+ function parameters(){return [...panel.querySelectorAll("input[id],select[id]")].map(e=>({key:e.id,controlId:e.id,label:e.closest("label")?.textContent.trim()||e.id,group:"Bader Analysis",type:e.type==="checkbox"?"boolean":e.type==="number"?"number":"string",default:e.type==="checkbox"?e.checked:e.type==="number"?e.valueAsNumber:e.value,level:/^bader(?:CPGradTol|CPEigenTol|CPMerge|PathCapture|PathMaxSteps|KineticTol)$/.test(e.id)?"expert":/^bader(?:D[xyz]|Vacuum|Capture|CPColor.*|CPMinDensity|CPSize|BondColor|GradientColor|PathStep|LPColor|AuxD[xyz]|IntegralUnit|IntegralScale|SmoothIterations|SmoothNormals)$/.test(e.id)?"advanced":"basic",scope:[],updateImpact:/Show|Color|Opacity|Selected|Shared|Nna|SurfaceMethod|SmoothIterations|SmoothNormals/.test(e.id)?"style":"compute"}));}
  const dispose=()=>{topology.dispose();clear("Bader plugin stopped",false);panel.remove();};
  // The detached Control Panel delegates only these typed settings and actions to Main.
  function applySetting(id,value){

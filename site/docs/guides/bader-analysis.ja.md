@@ -70,3 +70,7 @@ CLI: `npm run automation -- run --recipe recipe.json --output-dir EXISTING_DIR`�
 7. 計算は Worker、取消・source/structure/setting 変更時に失効。表は各500行まで、CSVは全行。既存 Basic/Advanced/Expert、検索、別窓経路を利用。B5/B6 専用 CLI/MCP command は本版では未追加。8 Mi 点・疎重み要素8 Mi件の保護上限がある。外部コード・実FLPQデータ比較・XR実機・大規模性能は未確認。
 
 合成試験: 2 Gaussian の重み法は左右各0.99999993198474 e、mixed nodes 441、max normalization residual 2.22e−16。完全周期非直交格子の Voronoi 面14、単一最大。定数応力の64 Å²面 traction は (128,192,320) native unit × Å²。ブラウザは同じ合成モデルで region/surface CSV、別窓 Lagrange field shortcut とキーボードによるフィールド切替、ベクトル flux 64、touch viewport の開閉を確認。
+
+## Basin Surfaceの平滑化表示
+Basin > Surface methodで Smooth (Surface Nets)（既定）または Voxel を選択する。SmoothはBasin間で共有する頂点を再構成し、階段状境界を滑らかに描画する。Advanced / Expertで Smoothing iterations (0–10、既定3)、Smooth normals（既定ON）を変更する。0はSurface Netsの初期頂点位置で、元のVoxel面ではない。法線OFFは三角形ごとの陰影。Voxelを選ぶと従来表示に戻る。設定は計算済みBasinへ描画専用Workerで反映され、Calculate basinsの再実行は不要。Surface statusで完了・失敗を確認する。Cancelは描画Workerも停止できる。別窓・検索でも操作可能。失敗時は既存meshを維持する（初回には旧meshがない）。
+周期境界・非直交格子も対応するが、表示は近似面であり、複雑な多領域接触のmanifold性や厳密zero-fluxを保証しない。原子電荷・電子数・体積・Yu–Trinkle積分・科学境界面積・traction・zero-flux residual・Basin Sliceのlabelは不変。Surface Analysisは従来の未平滑化Near-grid科学セル面を使用する。Weighted surfaceは未実装。

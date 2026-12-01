@@ -72,3 +72,5 @@ Bader B3/B4：CP・Bond/Gradient Path・既存LPとの候補比較をAutomation 
 Bader GUI：Field内のCP・経路・LP比較、独立Bader graph方式、CSV、別窓、PC・タッチ模擬確認。実材料精度とXR実機未確認。
 
 Bader B5/B6：Yu–Trinkle重み・任意成分積分・運動エネルギー符号領域・離散科学境界のflux/tractionと残差。合成・PC・別窓・タッチ模擬確認。非直交開境界の重み法・連続重み境界・実材料精度は未確立。
+
+Bader平滑化表示：Voxel / Multi-label Surface Nets、制約付き平滑化、法線補間。科学領域・電荷・境界面積分は不変。合成非直交・周期・PC/別窓/タッチ模擬確認。連続zero-flux面ではない。

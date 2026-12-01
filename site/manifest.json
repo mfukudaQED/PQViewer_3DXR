@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-bader-04",
+  "candidateId": "plugin-preview-bader-05",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "44c66246db561897dc73a7f88825eaa7c69e22288ddc83eeba640cf5df7d0a09",
-      "bytes": 13998
+      "sha256": "f8e032f4da6999d5df97d1d4ebcc72b5ce3695e858cd44ce2ca551f6236aa9ff",
+      "bytes": 14295
     },
     {
       "path": "SKILL.md",
@@ -72,8 +72,8 @@
     },
     {
       "path": "docs/guides/bader-analysis.ja.md",
-      "sha256": "e4b0d135342455aa8f28b58c336ee6a55becc61988172c776f5b355b4505b3f5",
-      "bytes": 13606
+      "sha256": "2d579e0697233191ce93e59f7bc97fbfa82118f7c7c01238c61e7d31948ab823",
+      "bytes": 14818
     },
     {
       "path": "docs/guides/recipes/density.json",
@@ -431,6 +431,11 @@
       "bytes": 8177
     },
     {
+      "path": "src/compute/bader/smooth-surface.js",
+      "sha256": "6a30527452e35d37a6295412475a764857123cd510d462d67983547535e9fb77",
+      "bytes": 5155
+    },
+    {
       "path": "src/compute/bader/surface.js",
       "sha256": "d263065897de916981da8e54db211aa28d188744a7ad894cccbf77d1037024af",
       "bytes": 3192
@@ -452,8 +457,8 @@
     },
     {
       "path": "src/compute/bader/worker.js",
-      "sha256": "022f85b27f425f8e831e74a004f9714eb645d746dad86cc03b9f3241a3969c24",
-      "bytes": 1016
+      "sha256": "f2f48c3ded5162e60ebe55fa5021cda48429e5088161bd6a4f50a1615dd7fd8a",
+      "bytes": 1169
     },
     {
       "path": "src/compute/slice/contour-worker.js",
@@ -547,8 +552,8 @@
     },
     {
       "path": "viewer3d/bader-adapter.js",
-      "sha256": "918c58dae581d3acb688c8234c88989bad9e72ee4f0a3665d782dd41cd82c18a",
-      "bytes": 32439
+      "sha256": "8b8c35d8a104acc87c6a5a88eb682fc7552757ffbd1c24b715979975296cbb5b",
+      "bytes": 35604
     },
     {
       "path": "viewer3d/bader-integration.js",
@@ -1157,8 +1162,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "66930d08bbd181aca54a6bfd4831e366df710dafe1ac6d1727104b5020c2de1d",
-      "bytes": 149771
+      "sha256": "2ea13f8ebd955e84bd9d73c63788afbda7d1d3fb606367ca85aa6afc65bc9be5",
+      "bytes": 149855
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",
