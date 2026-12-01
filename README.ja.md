@@ -78,3 +78,7 @@ Bader平滑化表示：Voxel / Multi-label Surface Nets、制約付き平滑化�
 ## Plugin Architecture v2
 
 Core / Scientific Services / Official Plugins / External Plugins の4層。標準内蔵は表示切替のみ、独立Pluginは実行ON/OFFと派生資源解放。入力・設定は保持。主要演算は遅延取得するが共通コードは残る。外部ZIPは信頼済みローカルパッケージ限定。静的配布環境の動作確認を別途要する。 [利用ガイド](site/docs/guides/user-plugins.ja.md)。
+
+## Control Panelの更新
+
+Coreも順序変更でき、常時利用可能。Surface sitesはSurface Builderの内部機能。逆格子空間は初期ON。GからRへの切替は未確定移動を破棄し、開始座標とpivotで回転する。

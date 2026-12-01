@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-v2-02**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-03**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -11,7 +11,7 @@ The root opens the inherited [3D viewer](viewer3d/preview/index.html). Do not us
 
 ## What's new in U1
 
-- Open **Plugins** using the button to the right of Control Panel in the upper-right dock. Use Built-in Features for visibility and Official Plugins / User Plugins for execution. Enable all / Disable all affect independent plugins only. Drag a grip or use the up/down buttons to change the Control Panel order; Reset order restores the default. Main visibility and order persist locally. OFF hides the corresponding settings even during search. Field contains Isosurface, Slice and the other existing Field tools.
+- Open **Plugins** using the button to the right of Control Panel in the upper-right dock. Use the functional groups to reorder Core panels and plugins. Core panels have no switches; built-in service switches control visibility and independent plugin switches control execution. Enable all / Disable all affect independent plugins only. Drag a grip or use the up/down buttons to change the Control Panel order; Reset order restores the default. Main visibility and order persist locally. OFF hides the corresponding settings even during search. Field contains Isosurface, Slice and the other existing Field tools.
 - Basic, Advanced and Expert remain in Control Panel and progressively disclose the existing settings. Atom symbols scale with the projected radius, and the combined symbol/index mode uses a subscript. All checked + Expert gives access to the inherited controls.
 - Built-in switches affect visibility only. Independent plugin OFF stops owned computation and releases derived drawing resources while retaining source data and settings; active protected sessions must be closed first.
 - In U6, Main and Control popout share presentation preferences. Slice has its own detail selector.
@@ -39,7 +39,7 @@ Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows th
 
 | Feature | What to try |
 | --- | --- |
-| Plugin visibility | Built-in Features, Official Plugins and User Plugins; parent OFF takes precedence without losing child preferences. Main and Control share settings. |
+| Plugin visibility | Functional groups include always-available Core panels and switchable plugins; parent OFF preserves child preferences. Main and Control share settings. |
 | Local analysis | Build Neighbor Graph, select coordination shells, export CSV/JSON; analyze a selected atom with Local Symmetry Lens. |
 | Reciprocal space | Generate 2D and 3D BZ independently, display both, and export each dimensional result. |
 | Band unfolding | Find and select reference candidates, show mapping and reference cell, preview/export supported formats. |
@@ -125,3 +125,7 @@ Bader smooth display: Voxel / multi-label Surface Nets, constrained smoothing an
 ## Plugin Architecture v2
 
 Four layers: Core, Scientific Services, Official Plugins and External Plugins. Built-in features are always available; independent plugins load computational modules on demand and release derived resources on OFF, retaining inputs and preferences. Shared code and ESM caches may remain. User Plugins manages trusted local ZIPs, not arbitrary remote scripts. Static delivery compatibility must be checked separately. See the [user plugin guide](docs/guides/user-plugins.ja.md), [Selection Distance](docs/guides/examples/selection-distance.zip) and [Field Summary](docs/guides/examples/field-summary.zip).
+
+## Control Panel update
+
+Core panels are reorderable and always available. Surface sites is internal to Surface Builder, not an independent switch. Reciprocal Space / BZ / k-path starts enabled. Switching G to R discards the unconfirmed translation and rotates from the original coordinates and pivot.

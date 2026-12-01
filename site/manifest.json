@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-02",
+  "candidateId": "plugin-preview-v2-03",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "cf3c74350fe8e7962778f1dfafd74e06df4cc438bdc735cd36e5883c3ff4e212",
-      "bytes": 14936
+      "sha256": "0d8e9d19f6131c227008107451110bfd34dd9376c714619c131adf4ce03d2259",
+      "bytes": 15342
     },
     {
       "path": "SKILL.md",
@@ -1152,13 +1152,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "a9bf74b622acc45e02cc8a5c08c8b73106ed52c16e6ba2310167e3a4e428c9b5",
-      "bytes": 31354
+      "sha256": "067b0e4d2cf58a8b98aba42bf319eb5614b967f9cfd2dd58bb22a57715783d99",
+      "bytes": 33009
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "181f037872bdef12ee38ef363822d97c60a432fd67540cc006e4654e56fd796b",
-      "bytes": 800219
+      "sha256": "1148aea04604373c47ebfb43e838b3b0d0fa513a6dc739c67bbf815a0c30f0cf",
+      "bytes": 800448
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",

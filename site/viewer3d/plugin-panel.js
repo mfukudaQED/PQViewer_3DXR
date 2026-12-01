@@ -6,26 +6,42 @@ const controls=new Set();
 const filtered="pqvPluginUiFiltered";
 // Stable UI group identities are independent of plugin activation and scientific state.
 const parents=[
-  ["supercell","Supercell / Periodic",[],["Supercell / Periodic"]],
-  ["builder","Builder",["crystalBuilderPanel","surfaceBuilderPanel"],["Builder","Crystal Builder","Surface Builder"]],
-  ["interface","Interface Builder",["pqcaInterfaceBuilderPanel"],[]],
-  ["symmetry","Spglib / Symmetry",["spglibAnalyzerPanel","localSymmetryLensPanel"],[]],
+  ["file-data","File / Data",[],["File / Data"]],
+  ["appearance","Appearance / Rendering",[],["Appearance / Rendering"]],
+  ["atoms-bonds","Atoms / Bonds",[],["Atoms / Bonds"]],
   ["polyhedra","Polyhedra",["polyhedraPanel","neighborGraphPanel"],[]],
-  ["field","Field",["pqviewerFeaturesPanel"],[]],
+  ["supercell","Supercell / Periodic",[],["Supercell / Periodic"]],
+  ["md","MD",["pqcaOpenmxMdTab"],[]],
+  ["camera-view","Camera / View",[],["Camera / View"]],
+  ["symmetry","Spglib / Symmetry",["spglibAnalyzerPanel"],[]],
+  ["local-symmetry","Local Symmetry Lens",["localSymmetryLensPanel"],[]],
   ["reciprocal","Reciprocal Space / BZ / k-path",["reciprocalUnifiedPanel","pqseekpathPanel","twoDKPathPanel","threeDBZPanel"],[]],
   ["unfolding","Band unfolding",["pqunfoldPanel"],[]],
-  ["md","MD",["pqcaOpenmxMdTab"],[]],
+  ["builder","Builder",["crystalBuilderPanel","surfaceBuilderPanel"],["Builder","Crystal Builder","Surface Builder"]],
+  ["interface","Interface Builder",["pqcaInterfaceBuilderPanel"],[]],
+  ["field","Field",["pqviewerFeaturesPanel"],[]],
   ["objects","Objects",["pqcaObjectsPanel"],[]],
   ["speck","Speck",["pqcaSpeckPanel"],[]],
-  ["webxr","WebXR",["pqcaWebXRPanel"],[]]
+  ["webxr","WebXR",["pqcaWebXRPanel"],[]],
+  ["keymap","Keymap",[],["Keymap"]],
+  ["debug-status","Debug / Status",[],["Debug / Status"]]
 ];
+const corePanels=new Set(["file-data","appearance","atoms-bonds","supercell","camera-view","keymap","debug-status"]);
+const functionalSections=new Map([
+  ["File / Data",["file-data"]],
+  ["Structure Display",["appearance","atoms-bonds","polyhedra","supercell","md","camera-view"]],
+  ["Symmetry Analysis",["symmetry","local-symmetry"]],
+  ["Reciprocal Space",["reciprocal","unfolding"]],
+  ["Structure Building",["builder","interface"]],
+  ["Spatial Fields",["field"]],
+  ["Other Tools",["objects","speck","webxr"]],
+  ["Help / Status",["keymap","debug-status"]]
+].flatMap(([label,keys])=>keys.map(k=>[k,label])));
 const defaults=parents.map(p=>p[0]),storageKey="pqviewer.plugin-ui.v2";
 // UI ownership is separate from scientific dependencies. Shared controls stay with their parent.
 const children=[
   ["crystal-builder","Crystal Builder","builder",["#crystalBuilderPanel"]],
   ["surface-builder","Surface Builder","builder",["#surfaceBuilderPanel"]],
-  ["surface-sites","Surface sites","surface-builder",["#surfaceGenerateSites"],".subgrp"],
-  ["local-symmetry","Local Symmetry Lens","symmetry",["#localSymmetryLensPanel"]],
   ["neighbor-graph","Neighbor Graph","polyhedra",["#neighborGraphPanel"]],
   ["isosurface","Isosurface","field",["#pqviewerShowIso"],"details"],
   ["slice","Slice","field",["#pqvSlicePanel"]],
@@ -36,9 +52,10 @@ const children=[
 ];
 const childByKey=new Map(children.map(c=>[c[0],c]));
 // Built-in visibility is never an execution permission.
-const builtIns=new Set(["builder","crystal-builder","supercell","surface-builder","symmetry"]);
+const builtIns=new Set([...corePanels,"builder","crystal-builder","surface-builder","symmetry"]);
 export const isBuiltInFeature=id=>builtIns.has(id.replace(/^pqviewer\./,""));
-const category=k=>builtIns.has(k)?"builtin":externalManifests.has(k)?"user":"official";
+// Presentation order is independent of execution classification.
+const category=k=>externalManifests.has(k)?"user":"features";
 const visibilityKeys=[...defaults,...childByKey.keys()];
 const externalManifests=new Map();
 const externalKey=id=>typeof id==='string'&&/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id)&&!id.startsWith('pqviewer.');
@@ -62,9 +79,10 @@ export function setUserPluginManifests(manifests){
     state.rows=null;refreshPluginPanel(root);savePrefs(root,state);
   }
 }
-export function setPluginEnabled(root,id,value){const state=states.get(root);if(!state||!Object.hasOwn(state.visible,id))return;state.visible[id]=!!value;savePrefs(root,state);refreshControls(root);}
+export function setPluginEnabled(root,id,value){const state=states.get(root);if(!state||corePanels.has(id)||!Object.hasOwn(state.visible,id))return;state.visible[id]=!!value;savePrefs(root,state);refreshControls(root);}
 export function pluginEnabledPreference(root,id){return states.get(root)?.visible[id]===true;}
-export function effectivePluginEnabled(root,key){const state=states.get(root);return builtIns.has(key)||!!state&&Object.hasOwn(state.visible,key)&&effective(state,key);}
+// Surface sites is an internal capability of the always-available Surface Builder service.
+export function effectivePluginEnabled(root,key){if(key==="surface-sites")key="surface-builder";const state=states.get(root);return builtIns.has(key)||!!state&&Object.hasOwn(state.visible,key)&&effective(state,key);}
 function effective(state,key){
   if(state.visible[key]===false)return false;
   const parent=childByKey.get(key)?.[2];
@@ -80,25 +98,33 @@ function applyChildVisibility(root,state,desired){
       if(target&&root.contains(target))mark(target,true,desired);
     }
   }
-  if(!effective(state,"surface-sites")){
-    for(const id of ["surfaceSelectedSite","surfaceMovePivot","surfaceExportSites","adsMolBox","surfaceUsageBox"]){
-      const el=root.querySelector("#"+id);mark(el?.closest("label")||el,true,desired);
-    }
-    mark(root.querySelector(".surfaceSiteIndexControls"),true,desired);
-  }
   if(!effective(state,"brillouin-zone")){
     for(const id of ["reciprocalShow2DBZBtn","reciprocalShow3DBZBtn"])mark(root.querySelector("#"+id),true,desired);
   }
 }
-const fixedTop=["File / Data","Supercell / Periodic","Appearance / Rendering","Atoms / Bonds","Camera / View"];
-const fixedBottom=["Keymap","Debug / Status"];
 const titleOf=g=>{const h=g.querySelector(":scope > h4");return h?[...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim():"";};
 function preference(raw={}){
-  const order=Array.isArray(raw?.order)?[...new Set(raw.order.filter(k=>defaults.includes(k)))]:[];
-  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.branchDefaults===1?raw?.expanded?.[k]===true:["symmetry","polyhedra"].includes(k)||raw?.expanded?.[k]===true])),order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,raw?.analysisDefaults===1?raw?.visible?.[k]!==false:!["neighbor-graph","local-symmetry"].includes(k)&&raw?.visible?.[k]!==false]))};
+  let order=Array.isArray(raw?.order)?[...new Set(raw.order.filter(k=>defaults.includes(k)))]:[];
+  // Migrate both historical defaults; retain the relative order of customized entries.
+  const previousDefaults=[
+    ["supercell","builder","interface","symmetry","polyhedra","field","reciprocal","unfolding","md","objects","speck","webxr"],
+    ["atoms-bonds","polyhedra","supercell","builder","interface","symmetry","local-symmetry","reciprocal","unfolding","field","md","objects","speck","webxr"]
+  ];
+  if(raw?.panelOrder!==1){
+    if(previousDefaults.some(d=>d.join(",")===order.join(",")))order=[];
+    else if(order.length){
+      for(const [i,key] of defaults.entries())if(!order.includes(key)){
+        const next=defaults.slice(i+1).find(k=>order.includes(k));
+        order.splice(next?order.indexOf(next):order.length,0,key);
+      }
+    }
+  }
+  const expanded=Object.fromEntries(visibilityKeys.map(k=>[k,raw?.expanded?.[k]??["polyhedra","builder","surface-builder"].includes(k)]));
+  if(raw?.panelOrder!==1){expanded.builder=true;}
+  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded,order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,corePanels.has(k)||(raw?.analysisDefaults===1?raw?.visible?.[k]!==false:!["neighbor-graph","local-symmetry"].includes(k)&&raw?.visible?.[k]!==false)]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
-function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:[...state.order,...(state.prefs.pendingOrder||[]).filter(k=>!state.order.includes(k))],visible:{...(state.prefs.pendingVisible||{}),...state.visible},expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:[...state.order,...(state.prefs.pendingOrder||[]).filter(k=>!state.order.includes(k))],visible:{...(state.prefs.pendingVisible||{}),...state.visible},expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1,functionalOrder:1,panelOrder:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
 function refreshControls(root,branchOnly=false){
   for(const peer of controls){try{
     if(!peer.isConnected||peer.ownerDocument.defaultView?.closed){controls.delete(peer);continue;}
@@ -109,11 +135,10 @@ function groups(root){return [...root.children].filter(g=>g.classList.contains("
 function arrangeGroups(root,state,desiredHidden){
   const all=groups(root),titles=new Map(all.map(g=>[g,titleOf(g)]));
   const keys=new Map(all.map(g=>[g,parents.find(([, ,ids,names])=>ids.includes(g.id)||names.includes(titles.get(g)))?.[0]]));
-  const top=fixedTop.flatMap(t=>all.filter(g=>titles.get(g)===t)),bottom=fixedBottom.flatMap(t=>all.filter(g=>titles.get(g)===t));
-  const middle=state.order.flatMap(k=>all.filter(g=>keys.get(g)===k&&!top.includes(g)&&!bottom.includes(g)));
-  const known=new Set([...top,...middle,...bottom]);
-  const desired=[...top,...middle,...all.filter(g=>!known.has(g)),...bottom];
-  for(const g of all){const name=g.id||titles.get(g),k=keys.get(g);if(g.dataset.pqvGroupKey!==name)g.dataset.pqvGroupKey=name;if(k&&g.dataset.pqvParent!==k)g.dataset.pqvParent=k;mark(g,g.id==="localSymmetryLensPanel"?!effective(state,"local-symmetry"):!!k&&!state.visible[k],desiredHidden);}
+  const ordered=state.order.flatMap(k=>all.filter(g=>keys.get(g)===k));
+  const known=new Set(ordered);
+  const desired=[...ordered,...all.filter(g=>!known.has(g))];
+  for(const g of all){const name=g.id||titles.get(g),k=keys.get(g);if(g.dataset.pqvGroupKey!==name)g.dataset.pqvGroupKey=name;if(k&&g.dataset.pqvParent!==k)g.dataset.pqvParent=k;mark(g,g.id==="localSymmetryLensPanel"?!effective(state,"local-symmetry"):!!k&&!corePanels.has(k)&&!state.visible[k],desiredHidden);}
   // Move only existing groups, preserving DOM nodes, input values and listeners.
   if(desired.some((g,i)=>g!==all[i])){
     const after=all[all.length-1]?.nextSibling||null;
@@ -132,13 +157,21 @@ function syncRows(state,branchOnly=false){
   const rows=state.rows??=new Map([...list.children].filter(r=>r.dataset.pqvRow).map(r=>[r.dataset.pqvRow,r]));
   for(const [key,row] of rows)if(!visibilityKeys.includes(key)){row.remove();rows.delete(key);}
   for(const [key,m] of externalManifests){let row=rows.get(key);if(!row){list.insertAdjacentHTML('beforeend',userRowMarkup(m));row=list.lastElementChild;rows.set(key,row);}else{const label=row.querySelector('label'),title=m.name+' v'+m.version;if(label.textContent!==title)label.textContent=title;}}
-  const orderHeader=(name,role)=>{let h=list.querySelector('[data-pqv-section="'+role+'"]');if(!h){h=list.ownerDocument.createElement('div');h.className='small';h.dataset.pqvSection=role;h.textContent=name;}return h;};
   const originalOrder=state.order.flatMap(k=>[k,...childRows(k).map(c=>c[0])]);
-  const order=["builtin","official","user"].flatMap(role=>originalOrder.filter(k=>category(k)===role));
-  const currentOrder=[...list.children].filter(r=>r.dataset.pqvRow).map(r=>r.dataset.pqvRow);if(order.some((k,i)=>currentOrder[i]!==k))for(const k of order)if(rows.has(k))list.append(rows.get(k));
-  for(const [name,role] of [["Built-in Features","builtin"],["Official Plugins","official"],["User Plugins","user"]]){
-    const first=rows.get(order.find(k=>category(k)===role));if(!first){list.querySelector('[data-pqv-section="'+role+'"]')?.remove();continue;}
-    const header=orderHeader(name,role);if(header.nextElementSibling!==first)list.insertBefore(header,first);
+  const order=["features","user"].flatMap(role=>originalOrder.filter(k=>category(k)===role));
+  const currentOrder=[...list.children].filter(r=>r.dataset.pqvRow).map(r=>r.dataset.pqvRow);
+  if(order.length!==currentOrder.length||order.some((k,i)=>currentOrder[i]!==k))for(const k of order)if(rows.has(k))list.append(rows.get(k));
+  // Headers follow contiguous functional runs, so custom order can cross category boundaries.
+  const headings=[];let previous=null;
+  for(const key of order){
+    if(childByKey.has(key))continue;
+    const name=externalManifests.has(key)?"User Plugins":functionalSections.get(key)||"Other Tools";
+    if(name!==previous){headings.push([name,rows.get(key)]);previous=name;}
+  }
+  const existing=[...list.querySelectorAll("[data-pqv-section]")];
+  if(existing.length!==headings.length||headings.some(([name,row],i)=>existing[i]?.textContent!==name||existing[i]?.nextElementSibling!==row)){
+    for(const h of existing)h.remove();
+    for(const [name,row] of headings){const h=list.ownerDocument.createElement("div");h.className="small";h.dataset.pqvSection="functional";h.textContent=name;list.insertBefore(h,row);}
   }
   for(const [key,row] of rows){
     const hidden=!branchVisible(key,state);if(row.hidden!==hidden)row.hidden=hidden;
@@ -152,13 +185,13 @@ function syncRows(state,branchOnly=false){
   }
   for(const [i,k] of state.order.entries()){
     const row=rows.get(k),input=row.querySelector("input"),up=row.querySelector("[data-pqv-move='-1']"),down=row.querySelector("[data-pqv-move='1']");
-    if(input.checked!==state.visible[k])input.checked=state.visible[k];
+    if(input&&input.checked!==state.visible[k])input.checked=state.visible[k];
     const prev=adjacentIndex(state,k,-1),next=adjacentIndex(state,k,1);
     if(up.disabled!==(prev===i))up.disabled=prev===i;
     if(down.disabled!==(next===i))down.disabled=next===i;
   }
 }
-function switchMarkup(key){return (builtIns.has(key)?'<span class="small" title="Always available; switch changes panel visibility only">Built-in</span>':"")+'<input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" '+(builtIns.has(key)?'data-pqv-display="'+key+'" aria-label="Show '+key+' panel"':'data-pqv-plugin="'+key+'"')+'>';}
+function switchMarkup(key){if(corePanels.has(key))return '<span class="small" title="Always available">Core</span><span class="pqvCoreSwitchSpace" aria-hidden="true"></span>';return (builtIns.has(key)?'<span class="small" title="Always available; switch changes panel visibility only">Built-in</span>':"")+'<input id="pqvSwitch-'+key+'" type="checkbox" role="switch" class="pqvPluginSwitch" '+(builtIns.has(key)?'data-pqv-display="'+key+'" aria-label="Show '+key+' panel"':'data-pqv-plugin="'+key+'"')+'>';}
 function rowMarkup([key,label]){
   return '<div class="pqvPluginSwitchRow" data-pqv-row="'+key+'"><button type="button" class="pqvPluginGrip" data-pqv-grip aria-label="Drag '+label+'">⠿</button>'+branchButton(key,label)+'<label class="pqvPluginName" for="pqvSwitch-'+key+'">'+label+'</label><div class="pqvPluginMoves"><button type="button" data-pqv-move="-1" aria-label="Move '+label+' up">▲</button><button type="button" data-pqv-move="1" aria-label="Move '+label+' down">▼</button></div>'+switchMarkup(key)+'</div>';
 }
@@ -219,7 +252,7 @@ function style(doc){
 #pqvPluginsPanel>summary:before{content:"▼";position:absolute;left:7px}
 .pqvPluginSwitchRow{display:flex;align-items:center;gap:6px;padding:8px 2px;border-bottom:1px solid #ddd}
 .pqvPluginName{display:flex;flex:1;min-width:0;justify-content:space-between;flex-wrap:nowrap;overflow-wrap:anywhere;cursor:pointer}
-.pqvPluginGrip{touch-action:none;cursor:grab;padding:4px;font-size:18px;line-height:1}
+.pqvCoreSwitchSpace{flex:0 0 42px}.pqvPluginGrip{touch-action:none;cursor:grab;padding:4px;font-size:18px;line-height:1}
 .pqvPluginMoves{display:flex;flex-direction:column;gap:2px}
 .pqvPluginMoves button{font-size:10px;padding:2px 4px;line-height:1.1}
 .pqvPluginDragging{opacity:.6}.pqvPluginDrop{outline:2px solid #1976d2;outline-offset:-2px}
@@ -328,7 +361,7 @@ export function mountPluginPanel(root,schemas,previous=null){
     sync();
   }
   box.addEventListener("change",e=>{
-    const display=e.target.dataset.pqvDisplay;if(display&&builtIns.has(display)){e.stopPropagation();state.visible[display]=e.target.checked;savePrefs(root,state);refreshControls(root);return;}
+    const display=e.target.dataset.pqvDisplay;if(display&&builtIns.has(display)&&!corePanels.has(display)){e.stopPropagation();state.visible[display]=e.target.checked;savePrefs(root,state);refreshControls(root);return;}
     const id=e.target.dataset.pqvPlugin;
     if(id&&Object.hasOwn(state.visible,id)&&!e.target.disabled){e.stopPropagation();if(window.pqcaCanSetPluginEnabled?.(id,e.target.checked)===false){refreshControls(root);return;}state.visible[id]=e.target.checked;savePrefs(root,state);refreshControls(root);window.pqcaSyncPluginActivation?.();}
   });
