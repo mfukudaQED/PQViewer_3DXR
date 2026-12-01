@@ -9,6 +9,9 @@ const object=properties=>({type:"object",properties,required:Object.keys(propert
 const number={type:"number",minimum:-1e5,maximum:1e5},vec={type:"array",minItems:3,maxItems:3,items:number};
 const setting=object({id:{type:"string",maxLength:128},value:{}});
 const sliceArgs={volumeIndex:{type:"integer",minimum:0},fieldIndex:{type:"integer",minimum:-1},origin:vec,normal:vec,uDirection:vec,extent:{type:"array",minItems:4,maxItems:4,items:number},maxPx:{type:"integer",minimum:96,maximum:512}};
+const bool3={type:"array",minItems:3,maxItems:3,items:{type:"boolean"}};
+const positive={type:"number",minimum:1e-30,maximum:1e10};
+const topologyArgs={sourceKind:{type:"string",enum:["cube","field"]},sourceIndex:{type:"integer",minimum:0},unit:{type:"string",enum:["e/angstrom^3","e/bohr^3"]},periodic:bool3,duplicate:bool3,compare:{type:"boolean"},render:{type:"boolean"},minDensity:positive,gradientTolerance:positive,eigenTolerance:positive,mergeRadius:positive,captureRadius:{type:"number",minimum:0,maximum:20},matchRadius:{type:"number",minimum:1e-6,maximum:20},pathStep:positive,pathCapture:positive,pathMaxSteps:{type:"integer",minimum:1,maximum:20000},maxCandidates:{type:"integer",minimum:1,maximum:1000000},seeds:{type:"array",maxItems:64,items:vec},direction:{type:"string",enum:["up","down"]}};
 const analysis=[
   {id:"reciprocal.control",title:"Generate reciprocal space",effect:"scene-write",inputSchema:actionSchema(["generate","generate2","generate3"])},
   {id:"unfolding.control",title:"Find unfolding references",effect:"scene-write",inputSchema:actionSchema(["find"])},
@@ -19,6 +22,8 @@ const analysis=[
   {id:"lagrange.setting",title:"Set existing Lagrange parameter",effect:"scene-write",inputSchema:setting},
   {id:"lagrange.control",title:"Calculate Lagrange points, surfaces or integrals",effect:"scene-write",inputSchema:actionSchema(["build","find","integrate","clearSurface","clearPoints"])},
   {id:"lagrange.result",title:"Read current Lagrange numerical results",effect:"read",inputSchema:object({kind:{type:"string",enum:["points","integrals"]}})},
+  {id:"bader.topology",title:"Find density critical points, paths and optional current LP candidates",effect:"scene-write",inputSchema:{...object(topologyArgs),required:["sourceKind","sourceIndex","unit","periodic","duplicate","compare","render"]}},
+  {id:"bader.topology.clear",title:"Clear Bader topology overlay",effect:"scene-write",inputSchema:empty},
   {id:"slice.compute",title:"Compute a Cartesian Slice (angstrom)",effect:"read",inputSchema:object(sliceArgs)},
   {id:"slice.figure",title:"Export a Cartesian slice PNG",effect:"export",inputSchema:{...object({...sliceArgs,width:{type:"integer",minimum:220,maximum:2000},height:{type:"integer",minimum:180,maximum:2000},colormapId:{type:"string",enum:["RainbowRGB","blueWhiteRed","viridis","turbo","gray"]},contours:{type:"boolean"},rangeMode:{type:"string",enum:["auto","symmetric"]}}),required:[...Object.keys(sliceArgs),"width","height","colormapId","contours"]}},
   {id:"md.load",title:"Load OpenMX MD text",effect:"asset-write",inputSchema:object({name:{type:"string",maxLength:256},text:{type:"string",maxLength:2097152}})},
@@ -35,7 +40,7 @@ export function createAutomation({owner,inspectScene,runAnalysis,alive=()=>true}
   // Keep only the most recent artifact of each supported scientific output kind.
   const artifacts=new Map();
   function publish(kind,mimeType,data,metadata={}){
-    if(typeof data!=="string"||data.length>32*1024*1024||!["slice","figure","sliceFigure","lagrange"].includes(kind))throw Error("Artifact budget exceeded");
+    if(typeof data!=="string"||data.length>32*1024*1024||!["slice","figure","sliceFigure","lagrange","baderTopology","baderCriticalPoints","baderPaths","baderComparison"].includes(kind))throw Error("Artifact budget exceeded");
     const entry={id:kind+"-"+(++serial),kind,mimeType,...copy(metadata)};
     artifacts.set(kind,{entry,data});return copy(entry);
   }

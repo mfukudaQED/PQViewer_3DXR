@@ -64,3 +64,11 @@ XR Revision 04：実空間と2D/3D BZの回転連動・方位整列、指先タ�
 XR Revision 05：頭部基準の近距離初期配置、パネル全面Pinch Grab、離脱確定と操作取消、イラスト付きHelp。模擬XR合格、実機未確認。
 
 XR Revision 06：人差し指だけ伸ばして直接タッチ可能。接触余裕8mm・離脱12mm、連続2frameで離脱確定。Pinch Grab優先。模擬XR合格、実機未確認。
+
+Bader B1/B2：電子密度の領域分割、電荷・体積積分、離散境界面、断面、CSV。合成密度・PC操作確認済み、外部コード比較・XR実機未確認。
+
+Bader B3/B4：CP・Bond/Gradient Path・既存LPとの候補比較をAutomation Recipeで利用可能。合成密度とブラウザ確認済み。独立LP原子対確定、実材料精度、専用GUI操作部品は対象外。
+
+Bader GUI：Field内のCP・経路・LP比較、独立Bader graph方式、CSV、別窓、PC・タッチ模擬確認。実材料精度とXR実機未確認。
+
+Bader B5/B6：Yu–Trinkle重み・任意成分積分・運動エネルギー符号領域・離散科学境界のflux/tractionと残差。合成・PC・別窓・タッチ模擬確認。非直交開境界の重み法・連続重み境界・実材料精度は未確立。

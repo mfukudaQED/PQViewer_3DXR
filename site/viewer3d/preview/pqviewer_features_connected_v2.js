@@ -1222,7 +1222,7 @@ function readLagrangeResult(kind){
   cfg();const recipe=lagRecipe();
   if(kind==='points'){
     if(!sameLagRecipe(lagPointRecipe,recipe))throw Error('Find current Lagrange points first');
-    return {kind,coordinateUnit:'angstrom',field:recipe.f.name,fieldUnit:recipe.f.metadata?.valueUnit||'unknown',settings:recipe.settings,points:structuredClone(S.lagrangePoints||[])};
+    return {kind,coordinateUnit:'angstrom',fieldIndex:S.fields.indexOf(recipe.f),field:recipe.f.name,fieldUnit:recipe.f.metadata?.valueUnit||'unknown',settings:recipe.settings,points:structuredClone(S.lagrangePoints||[])};
   }
   if(kind==='integrals'){
     if(!integralCurrent())throw Error('Integrate current Lagrange surfaces first');
@@ -1231,7 +1231,7 @@ function readLagrangeResult(kind){
   }
   throw Error('Unknown Lagrange result');
 }
-Object.assign(API,{applyLagrangePanelSetting,applyLagrangePanelAction,invalidateIntegral,readLagrangeResult});
+Object.assign(API,{applyLagrangePanelSetting,applyLagrangePanelAction,invalidateIntegral,readLagrangeResult,isLagrangePointResultCurrent:()=>!!S&&lagResultCurrent(lagPointRecipe)&&JSON.stringify(lagPointRecipe.settings)===JSON.stringify(lagSettings(lagCalcKeys))});
 function lagBind(){for(const id of [...integralKeys,...lagCalcKeys,'lagrangeFieldSelect']){const el=L$(id);if(el&&!el.dataset.lagIntegralBound){el.dataset.lagIntegralBound='1';el.addEventListener('change',()=>{cfg();if(integralKeys.includes(id))integralSetting(id);else invalidateIntegral();});}}['showLagrangeSurface','showLagrangePoints','lagrangeShowOnlyInsideScalarIso','lagrangeClipByIso','lagrangeClipVolumeSelect','lagrangeClipUseCurrentIsoValue','lagrangeClipIsoValue','lagrangeOpacity','lagrangeColor','lagrangePointColor','lagrangePointMarkerSize','lagrangePointMarkerShape'].forEach(id=>{const e=L$(id);if(e&&!e.dataset.lagConn){e.dataset.lagConn='1';e.addEventListener('input',()=>lagApplyInput(id))}});[['buildLagrangeSurfaceBtn',window.buildLagrangeBasinBoundarySurface,'Building Lagrange surface...'],['clearLagrangeSurfaceBtn',window.clearLagrangeSurface,null],['exportLagrangeObjBtn',window.exportLagrangeObj,null],['findLagrangePointsBtn',window.findLagrangePoints,'Finding Lagrange points...'],['clearLagrangePointsBtn',window.clearLagrangePoints,null],['exportLagrangePointsCsvBtn',window.exportLagrangePointsCsv,null],['integrateLagrangePairSurfaceBtn',window.integrateLagrangePairSurface,null],['exportLagrangeIntegralsCsvBtn',window.exportLagrangeIntegralsCsv,null]].forEach(([id,fn,label])=>{const e=L$(id);if(e&&!e.dataset.lagConn){e.dataset.lagConn='1';e.addEventListener('click',()=>label?lagRunWithLoading(label,fn):fn())}});window.refreshLagrangeFieldSelect&&window.refreshLagrangeFieldSelect()}
 const _lagInstall=install;install=function(){const ok=_lagInstall();if(ok){try{lagEnhanceUI();lagWriteControls();lagBind()}catch(e){console.warn('Lagrange install failed',e)}}return ok};
 const _lagUpdatePanel=updatePanel;updatePanel=function(){const r=_lagUpdatePanel();try{lagEnhanceUI();lagWriteControls();lagBind()}catch(e){}return r};

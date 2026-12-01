@@ -128,24 +128,35 @@
   function adjacency(edges,n){const a=Array.from({length:n},()=>new Set());for(const e of edges){a[e.source].add(e.target);a[e.target].add(e.source);}return a;}
   function histogram(edges,n){const adj=adjacency(edges,n), counts=adj.map(s=>s.size), bins={};for(const c of counts)bins[c]=(bins[c]||0)+1;return {counts,bins};}
   let graphSource=null;
-  function sourceKey(){return JSON.stringify([S.atoms.map(a=>[sym(a),a.position]),S.cell,S.origin,cfg()]);}
+  function sourceKey(){const c=cfg();return JSON.stringify([S.atoms.map(a=>[sym(a),a.position]),S.cell,S.origin,c]);}
   function invalidate(){const state=PQCA.neighborGraph.state;
+    if(state.baderGraph&&!window.pqcaBader?.readBaderEdges()){state.baderGraph=null;updateGraphViews();}
     if(state.graph&&(!hasState()||graphSource!==sourceKey())){
       state.graph=null;graphSource=null;updateGraphViews();say('Structure or parameters changed. Press Build neighbor graph.');
     }
   }
-  function currentGraph(){invalidate();return PQCA.neighborGraph.state.graph;}
+  function currentGraph(){invalidate();return cfg().method==='bader'?PQCA.neighborGraph.state.baderGraph:PQCA.neighborGraph.state.graph;}
   function buildGraph(){
     if(!hasState()||!S.atoms.length){say('No atoms.');return null;}
-    const c=cfg(), cand=candidateEdges(c), near=nearest(cand); let edges=cand.filter(e=>accept(e,c,near));
+    const c=cfg();
+    if(c.method==='bader')return buildBaderGraph();
+    const cand=candidateEdges(c), near=nearest(cand); let edges=cand.filter(e=>accept(e,c,near));
     if(c.method==='gabriel')edges=edges.filter(e=>gabriel(e,S.atoms.map(a=>a.position)));
     const nodes=S.atoms.map((a,i)=>({index:i+1,zeroIndex:i,symbol:sym(a),position:a.position.slice(),fractional:typeof cartToFrac==='function'?cartToFrac(a.position):null}));
     const graph={createdAt:new Date().toISOString(),plugin:PLUGIN_ID,config:c,nodes,edges,histogram:histogram(edges,nodes.length)};
     graphSource=sourceKey();PQCA.neighborGraph.state.graph=graph; updateGraphViews(); say(summary(graph)); return graph;
   }
-  function summary(g){return `Neighbor graph built: ${g.nodes.length} nodes, ${g.edges.length} edges. CN histogram ${JSON.stringify(g.histogram.bins)}.`;}
+  function buildBaderGraph(){
+    const edges=window.pqcaBader?.readBaderEdges();
+    if(!edges){PQCA.neighborGraph.state.baderGraph=null;updateGraphViews();say('Find current Bader critical points and bond paths first.');return null;}
+    const nodes=S.atoms.map((a,i)=>({index:i+1,zeroIndex:i,symbol:sym(a),position:a.position.slice(),fractional:typeof cartToFrac==='function'?cartToFrac(a.position):null}));
+    const graph={createdAt:new Date().toISOString(),plugin:PLUGIN_ID,config:{method:'bader'},nodes,edges,histogram:histogram(edges,nodes.length)};
+    PQCA.neighborGraph.state.baderGraph=graph;updateGraphViews();say(summary(graph));return graph;
+  }
+  function refreshBader(){PQCA.neighborGraph.state.baderGraph=null;if(q('ngMethod')?.value==='bader'){updateGraphViews();say('Bader topology changed. Press Build neighbor graph.');}}
+  function summary(g){return `${g.config.method==='bader'?'Bader bond-path graph':'Neighbor graph'} built: ${g.nodes.length} nodes, ${g.edges.length} edges. CN histogram ${JSON.stringify(g.histogram.bins)}.`;}
   function updateGraphViews(){
-    const g=PQCA.neighborGraph.state.graph;
+    const g=cfg().method==='bader'?PQCA.neighborGraph.state.baderGraph:PQCA.neighborGraph.state.graph;
     const hist=q('ngHistogram'), sel=q('ngSelectionInfo');
     if(hist)hist.innerHTML=g?histogramHtml(g):'No graph. Press <b>Build neighbor graph</b> first.';
     if(sel)sel.textContent=selectionText(g);
@@ -175,8 +186,8 @@
     const picked=includeSeed?Array.from(visited):Array.from(layer); selectBaseSet(picked,`Neighbor shell selection: ${picked.length} atom(s).`);return true;
   }
   function edgeCSV(g){const rows=[['source','target','source_symbol','target_symbol','distance_A','image_a','image_b','image_c','dx_A','dy_A','dz_A','method'].join(',')];for(const e of g.edges)rows.push([e.source+1,e.target+1,e.sourceSymbol,e.targetSymbol,e.distance.toFixed(10),e.shift[0],e.shift[1],e.shift[2],e.vector[0].toFixed(10),e.vector[1].toFixed(10),e.vector[2].toFixed(10),e.method].map(esc).join(','));return rows.join('\n')+'\n';}
-  function exportCSV(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob('pqca_neighbor_graph_edges.csv',new Blob([edgeCSV(g)],{type:'text/csv'}));return true;}
-  function exportJSON(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob('pqca_neighbor_graph.json',new Blob([JSON.stringify(g,null,2)],{type:'application/json'}));return true;}
+  function exportCSV(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob(g.config.method==='bader'?'pqca_bader_graph_edges.csv':'pqca_neighbor_graph_edges.csv',new Blob([edgeCSV(g)],{type:'text/csv'}));return true;}
+  function exportJSON(){const g=currentGraph()||buildGraph();if(!g)return false;downloadBlob(g.config.method==='bader'?'pqca_bader_graph.json':'pqca_neighbor_graph.json',new Blob([JSON.stringify(g,null,2)],{type:'application/json'}));return true;}
 
   function injectUI(){
     if(q('neighborGraphPanel'))return; const control=q('controlPanel'); if(!control)return;
@@ -192,7 +203,7 @@
         </ol>
       </div></details>
       <details class="foldTab" open><summary>Build graph</summary><div class="foldTabBody">
-        <label>method <select id="ngMethod"><option value="covalent" selected>covalent-radius cutoff</option><option value="fixed">fixed cutoff</option><option value="gabriel">Voronoi-like / Gabriel graph</option><option value="crystal">CrystalNN-like simplified</option></select></label>
+        <label>method <select id="ngMethod"><option value="covalent" selected>covalent-radius cutoff</option><option value="fixed">fixed cutoff</option><option value="gabriel">Voronoi-like / Gabriel graph</option><option value="crystal">CrystalNN-like simplified</option><option value="bader">Bader bond paths (topological)</option></select></label>
         <label>fixed cutoff Å <input class="miniNum" id="ngCutoff" min="0" step="0.05" type="number" value="${DEFAULTS.cutoff}"></label>
         <label>covalent scale <input class="miniNum" id="ngCovalentScale" min="0" step="0.01" type="number" value="${DEFAULTS.covalentScale}"></label>
         <label>skin Å <input class="miniNum" id="ngCovalentSkin" step="0.01" type="number" value="${DEFAULTS.covalentSkin}"></label>
@@ -228,15 +239,15 @@
     }
   }
   function bindGraphUI(){
-    injectUI(); const map={ngBuildBtn:buildGraph,ngClearBtn:()=>{PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph cleared.');},ngFirstShellBtn:()=>shell(1,false),ngSecondShellBtn:()=>shell(2,false),ngSeedFirstShellBtn:()=>shell(1,true),ngSeedSecondShellBtn:()=>shell(2,true),ngExportCsvBtn:exportCSV,ngExportJsonBtn:exportJSON};
+    injectUI(); const map={ngBuildBtn:buildGraph,ngClearBtn:()=>{if(cfg().method==='bader')PQCA.neighborGraph.state.baderGraph=null;else PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph cleared.');},ngFirstShellBtn:()=>shell(1,false),ngSecondShellBtn:()=>shell(2,false),ngSeedFirstShellBtn:()=>shell(1,true),ngSeedSecondShellBtn:()=>shell(2,true),ngExportCsvBtn:exportCSV,ngExportJsonBtn:exportJSON};
     for(const [id,fn] of Object.entries(map)){const e=q(id);if(e)e.onclick=fn;}
-    ['ngMethod','ngCutoff','ngCovalentScale','ngCovalentSkin','ngMaxCutoff','ngCrystalTol','ngPeriodic','ngSelfImages','ngMaxImageRange'].forEach(id=>{const e=q(id);if(e)e.addEventListener('change',()=>{PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph parameters changed. Press Build neighbor graph.');});});
+    ['ngMethod','ngCutoff','ngCovalentScale','ngCovalentSkin','ngMaxCutoff','ngCrystalTol','ngPeriodic','ngSelfImages','ngMaxImageRange'].forEach(id=>{const e=q(id);if(e)e.addEventListener('change',()=>{if(cfg().method!=='bader')PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph parameters changed. Press Build neighbor graph.');});});
   }
   function wrapSelectionUpdate(){
     if(typeof window.updateSelectionPanel==='function'&&!window.updateSelectionPanel.__ngV2Wrapped){const old=window.updateSelectionPanel;window.updateSelectionPanel=function(){old.apply(this,arguments);try{invalidate();updateGraphViews();}catch(e){}};window.updateSelectionPanel.__ngV2Wrapped=true;}
   }
   function init(){bindColorFix();bindGraphUI();wrapSelectionUpdate();syncColorInputsFromHex(q('selectedAtomColor')&&q('selectedAtomColor').value||'#ffcc00');}
 
-  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null},buildGraph,exportCSV,exportJSON,shell,invalidate,applySelectedAtomColor,clearSelectedAtomColor,histogram};
+  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null,baderGraph:null},buildGraph,refreshBader,exportCSV,exportJSON,shell,invalidate,applySelectedAtomColor,clearSelectedAtomColor,histogram};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0)); else setTimeout(init,0);
 })();

@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-xr-06.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-bader-04.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 
@@ -99,3 +99,11 @@ XR Revision 04: Optional linked rotation between real space and 2D/3D BZ, orient
 XR Revision 05: Head-relative initial panel depth 0.55 m and model depth 0.90 m. Pinch anywhere on the panel to move it; single-finger touch commits on release. Illustrated Help. Mock XR passed; headset behavior remains unverified.
 
 XR Revision 06: Natural index-finger touch works with the other fingers curled or open. Contact/release margins are 8/12 mm, with two consecutive release samples. Pinch grab retains priority. Mock XR passed; physical headset behavior remains unverified.
+
+Bader B1/B2: density basin partition, integrated charge and volume, discrete boundary surfaces, categorical slices and CSV. Synthetic and desktop UI tests passed; quantitative external-code comparison and physical XR remain unverified.
+
+Bader B3/B4: critical points, bond/gradient paths, and candidate comparison with current Lagrange points via the existing Automation recipe. Synthetic and live browser tests passed; independent LP pair assignment, real-material accuracy and dedicated GUI controls are not included.
+
+Bader GUI: critical point, path and LP comparison controls in Field, separate topological Neighbor Graph mode, CSV, detached controls, desktop and touch emulation checked. Real materials and physical XR remain unverified.
+
+Bader B5/B6: fractional Yu–Trinkle volume integration, scalar/vector/tensor field components, kinetic sign regions, discrete scientific boundary flux/traction and residuals. Synthetic tests and desktop/detached/touch emulation passed; mixed/open skew weighted integration, continuous weighted surfaces and real-material accuracy are not established.

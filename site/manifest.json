@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-xr-06",
+  "candidateId": "plugin-preview-bader-04",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "0394b6d1414e8358dff72cc634c740a3f9b7686ba675a5ab167365259a16e426",
-      "bytes": 12899
+      "sha256": "44c66246db561897dc73a7f88825eaa7c69e22288ddc83eeba640cf5df7d0a09",
+      "bytes": 13998
     },
     {
       "path": "SKILL.md",
@@ -69,6 +69,11 @@
       "path": "docs/guides/automation.ja.md",
       "sha256": "29f5934dde812575fbebb45393e67ee190e4d82cd9c69abdc0b27dfc655520a3",
       "bytes": 5079
+    },
+    {
+      "path": "docs/guides/bader-analysis.ja.md",
+      "sha256": "e4b0d135342455aa8f28b58c336ee6a55becc61988172c776f5b355b4505b3f5",
+      "bytes": 13606
     },
     {
       "path": "docs/guides/recipes/density.json",
@@ -121,6 +126,16 @@
       "bytes": 274
     },
     {
+      "path": "plugins/bader/index.js",
+      "sha256": "7d541a32243bb5078a8e79bdf6679d44de536658a6932069e04f26c305bd9920",
+      "bytes": 395
+    },
+    {
+      "path": "plugins/bader/plugin.json",
+      "sha256": "fcea114e9931f167b8346ebae10d820b73b47abb744220a867f23bdc3c6000b3",
+      "bytes": 349
+    },
+    {
       "path": "plugins/brillouin-zone/index.js",
       "sha256": "d2a9e9b0d12768007c59fcd3c52004264ad55dc0a875722289d82a20d7942d8a",
       "bytes": 433
@@ -142,8 +157,8 @@
     },
     {
       "path": "plugins/catalog.js",
-      "sha256": "14e5f9778462b6899edb67cf2e387ae80fb4f6e6a69adffa6d0a276d0ee98e22",
-      "bytes": 6242
+      "sha256": "aac19302d77973cc73a2eaf734215372f6cd573f4bfd190dc7a32a6ed7b70435",
+      "bytes": 6551
     },
     {
       "path": "plugins/crystal-builder/index.js",
@@ -372,8 +387,8 @@
     },
     {
       "path": "src/compat/legacy-glyph3d.js",
-      "sha256": "54e693b4b234b09b821cecbaac88735e9d9e9fc8b0a384ef438c726ee52d9209",
-      "bytes": 6638
+      "sha256": "334b244458dc9cee58b03a6e6440e719e4faa58bf9d10d45ad23feb8a21ae298",
+      "bytes": 6645
     },
     {
       "path": "src/compat/legacy-lagrange-surface.js",
@@ -382,8 +397,8 @@
     },
     {
       "path": "src/compat/legacy-lagrange.js",
-      "sha256": "df24a62267697fa0c572169bfa3783cd10ccd7cea740f91fcdeec89f209e52ac",
-      "bytes": 14074
+      "sha256": "0b3fcd0b9a02b5878d26a3634ea0a95e3797991abe32262d7ba5eedd83e7c369",
+      "bytes": 14174
     },
     {
       "path": "src/compat/legacy-marching.js",
@@ -394,6 +409,51 @@
       "path": "src/compat/legacy-readers.js",
       "sha256": "bbba8ee0fcff9b452dd5ef2fb98933375c49b95f6991734a0aae48071c0dd288",
       "bytes": 11460
+    },
+    {
+      "path": "src/compute/bader/basin.js",
+      "sha256": "493c348b66fc069e5b39a011292beed0673ac9d9c87ac267f79daa76d7154644",
+      "bytes": 9503
+    },
+    {
+      "path": "src/compute/bader/comparison.js",
+      "sha256": "5db21ae936ff51144511c24057495b162dd561e565df5b9c82c24ae899d5039b",
+      "bytes": 6148
+    },
+    {
+      "path": "src/compute/bader/integration-worker.js",
+      "sha256": "23b333115ba760adfeb93ce48f6854b3f8c17a0bbcb330063ac23795902d4081",
+      "bytes": 388
+    },
+    {
+      "path": "src/compute/bader/integration.js",
+      "sha256": "8ced4c32ac1eb045b416b11e7a8238ec3b5b379aa2ffafc99db651a7a022e928",
+      "bytes": 8177
+    },
+    {
+      "path": "src/compute/bader/surface.js",
+      "sha256": "d263065897de916981da8e54db211aa28d188744a7ad894cccbf77d1037024af",
+      "bytes": 3192
+    },
+    {
+      "path": "src/compute/bader/topology-worker.js",
+      "sha256": "da80cee35b4a1e2ebd541fdd5d141e17f42d73d3b20d716b095cf9d9287f4a11",
+      "bytes": 716
+    },
+    {
+      "path": "src/compute/bader/topology.js",
+      "sha256": "a4c553575a0ddaf2102712b43c6ec0f790d49273df685c421cc21b4e15533871",
+      "bytes": 10479
+    },
+    {
+      "path": "src/compute/bader/weights.js",
+      "sha256": "7f2e063d3305c24d8a808af7f0144754c5358175cb458df2aeeeeb7d7e12e551",
+      "bytes": 5795
+    },
+    {
+      "path": "src/compute/bader/worker.js",
+      "sha256": "022f85b27f425f8e831e74a004f9714eb645d746dad86cc03b9f3241a3969c24",
+      "bytes": 1016
     },
     {
       "path": "src/compute/slice/contour-worker.js",
@@ -432,8 +492,8 @@
     },
     {
       "path": "src/core/automation.js",
-      "sha256": "c36f63a11d1190e5961f080894511b2ae83a786394b7fd2aa47d54593657a797",
-      "bytes": 7577
+      "sha256": "988ae08e9aa4faa5c1205a329ec850bf752a8fb23172c174db79b2dddd2aa9d8",
+      "bytes": 8812
     },
     {
       "path": "src/core/host.js",
@@ -484,6 +544,26 @@
       "path": "viewer3d/automation-slice-figure.js",
       "sha256": "9ee7455b9b5735d10362103913846e773829d04a72fe746f058e0539a8862d68",
       "bytes": 1674
+    },
+    {
+      "path": "viewer3d/bader-adapter.js",
+      "sha256": "918c58dae581d3acb688c8234c88989bad9e72ee4f0a3665d782dd41cd82c18a",
+      "bytes": 32439
+    },
+    {
+      "path": "viewer3d/bader-integration.js",
+      "sha256": "f42f79a8d1c10cbe5afd25be3d3a1c5841fa34b1c1c7a6941acbb05900763156",
+      "bytes": 9929
+    },
+    {
+      "path": "viewer3d/bader-topology.js",
+      "sha256": "38646900a9522d0876d7f47e6d009bddd835c24a0d321f60d7d3c54c60054a93",
+      "bytes": 7863
+    },
+    {
+      "path": "viewer3d/field-renderer.js",
+      "sha256": "1b9ee5d1c7c12f68e3ef85abbd566b9b1c17b75e2b50667f57dfa293a29d8def",
+      "bytes": 12630
     },
     {
       "path": "viewer3d/legacy/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWg89XgHPyhRMw.woff2",
@@ -982,8 +1062,8 @@
     },
     {
       "path": "viewer3d/legacy/pqca_neighbor_graph.js",
-      "sha256": "efc8e8cdcd46e616334e1f601c1323f539c04067e57c8f6d3b4ee0966f4b5eeb",
-      "bytes": 20227
+      "sha256": "d753e20ec96cb883cd9828fad1fe983d66da9bf3cbd8dfc4da845eebbc6496b0",
+      "bytes": 21713
     },
     {
       "path": "viewer3d/legacy/pqca_reciprocal_bz_kpath.js",
@@ -1007,13 +1087,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "184cfbcbe7ab5bacf98e4ecaa06db56baf732edb6ea666013aebf657c3402bd4",
-      "bytes": 23579
+      "sha256": "8e91423e202f5b3928ee5b0e890018c66f7c83a162223e6b7fe7e84a6f924162",
+      "bytes": 23639
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "a754b25dc2d245725e83bcb230850d80a84a5381483331804a1019a0d2085ba2",
-      "bytes": 796983
+      "sha256": "7c72deb85bd0d57496a844f73b007fdad1be5d1228d1eb16952ea541d0542c31",
+      "bytes": 798333
     },
     {
       "path": "viewer3d/preview/panel-control.html",
@@ -1057,8 +1137,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "47b5e4075355031e1eebb0dd74edf0d04a2ab71e7abdc2a47d89de30d332c891",
-      "bytes": 352586
+      "sha256": "bf2d8cb5d364b6b9851c7602f2052c870449377ceab9f6a3adef0dbe51ae6324",
+      "bytes": 352779
     },
     {
       "path": "viewer3d/preview/slice-window.html",
@@ -1077,8 +1157,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "e530683a67eaaa12d46fd684ca86e0c0b07dc55eacd75cca8403f799511c7a76",
-      "bytes": 146306
+      "sha256": "66930d08bbd181aca54a6bfd4831e366df710dafe1ac6d1727104b5020c2de1d",
+      "bytes": 149771
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

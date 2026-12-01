@@ -71,6 +71,8 @@ export const portableAnalysisFields=Object.freeze([
 ]);
 const lagrangeButtons=Object.freeze({buildLagrangeSurfaceBtn:"build",findLagrangePointsBtn:"find",clearLagrangeSurfaceBtn:"clearSurface",clearLagrangePointsBtn:"clearPoints",exportLagrangeObjBtn:"exportOBJ",exportLagrangePointsCsvBtn:"exportCSV",integrateLagrangePairSurfaceBtn:"integrate",exportLagrangeIntegralsCsvBtn:"exportIntegrals"});
 const lagrangeFields=Object.freeze([...portableAnalysisFields.filter(id=>id.startsWith("lagrange")),"lagrangeFieldSelect","lagrangeClipVolumeSelect","showLagrangeSurface","showLagrangePoints","lagrangePairSelect","lagrangeIntegralSourceType","lagrangeIntegralSourceSelect","lagrangeIntegralQuantity","lagrangeIntegralSampling"]);
+const baderFields=Object.freeze(['baderSource','baderUnit','baderIntegrationSource','baderIntegrationUnit','baderPx','baderPy','baderPz','baderDx','baderDy','baderDz','baderVacuum','baderCapture','baderShow','baderShared','baderSelected','baderNna','baderBasin','baderColor','baderOpacity','baderChargeMode','baderReferences','baderSliceMode','baderSliceAxis','baderSlicePos','baderCPShow','baderCPSize','baderCPMinDensity','baderCPGradTol','baderCPEigenTol','baderCPMerge','baderBondShow','baderBondColor','baderGradientShow','baderGradientColor','baderGradientSeeds','baderGradientDirection','baderPathStep','baderPathCapture','baderPathMaxSteps','baderLPMatchRadius','baderLPShow','baderLPColor','baderCPTypeNCP','baderCPColorNCP','baderCPTypeBCP','baderCPColorBCP','baderCPTypeRCP','baderCPColorRCP','baderCPTypeCCP','baderCPColorCCP','baderCPTypedegenerate','baderCPColordegenerate','baderIntegralField','baderWeightMethod','baderKineticField','baderAuxDx','baderAuxDy','baderAuxDz','baderIntegralUnit','baderIntegralScale','baderKineticTol','baderSurfaceShared']);
+const baderButtons=Object.freeze({baderCalculate:'calculate',baderCancel:'cancel',baderClear:'clear',baderSlice:'slice',baderExport:'exportCSV',baderSliceCSV:'exportSlice',baderCPFind:'cpFind',baderCPCancel:'cpCancel',baderCPClear:'cpClear',baderCPCSV:'cpCSV',baderPathCSV:'pathCSV',baderLPCompare:'lpCompare',baderLPCSV:'lpCSV',baderIntegrate:'integrateRegions',baderSurfaceIntegrate:'integrateSurface',baderIntegralCancel:'integralCancel',baderSurfaceCancel:'surfaceCancel',baderIntegralCSV:'integralCSV',baderSurfaceCSV:'surfaceCSV',baderUseLPField:'useLPField'});
 const surfaceButtons=Object.freeze({surfaceBuildSlab:"build",surfaceApplyVacuum:"vacuum",surfaceAnalyzeTermination:"analyze",surfaceGenerateSites:"generate",surfaceClearSites:"clear",surfaceMovePivot:"move",surfaceExportSites:"exportSites",surfaceExportTermination:"exportTermination",adsMolPlaceSelected:"ads.place",adsMolCheck:"ads.check",adsMolPlacePattern:"ads.pattern",adsMolPeriodicBtn:"ads.periodic",adsMolRotateGizmo:"ads.rotate"});
 const interfaceButtons=Object.freeze({ibBuildBtn:"build",ibCsvBtn:"csv",ibFindBtn:"find",ibJsonBtn:"json",ibNegfBlockBtn:"negfBlock",ibNegfBuildBtn:"negfBuild",ibNegfJsonBtn:"negfJson",ibNegfLeftBtn:"negfLeft",ibNegfRightBtn:"negfRight",ibRegCsvBtn:"regCsv",ibScanBtn:"scan"});
 const objectButtons=Object.freeze({pqcaObjAdd:"add",pqcaObjDuplicate:"duplicate",pqcaObjDelete:"delete",pqcaObjSelectAll:"all",pqcaObjClearSelection:"clear",pqcaObjExport:"export",pqcaApplyTransform:"transform",pqcaResetTransform:"reset",p3apply:"mesh",p4apply:"orbital"});
@@ -197,7 +199,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     // The trusted Main supplies the exact serializer also used by snapshot().
     const extras=JSON.stringify({atomKeys:atomEditing?atomRows():null,pivotSelected:s.pivotSelected,activePivotKey:s.activePivotKey,
       objects:globalThis.PQCA?.Objects?.state?.panelRevision??0,surface:globalThis.PQCA?.SurfaceBuilderPlugin?.state?.panelRevision??0,interface:globalThis.PQCA?.InterfaceBuilder?.panelRevision?.()??0,
-      io:[...Object.keys(ioSettings),...recommendationFields,...Object.keys(networkFields),...new Set([...extensionFields,...portableAnalysisFields,...lagrangeFields])].map(id=>{const el=getControl(id);return el?(el.type==="checkbox"?el.checked:el.value):null;}),
+      io:[...Object.keys(ioSettings),...recommendationFields,...Object.keys(networkFields),...new Set([...extensionFields,...portableAnalysisFields,...lagrangeFields,...baderFields])].map(id=>{const el=getControl(id);return el?(el.type==="checkbox"?el.checked:el.value):null;}),
       files:[...getControl("fpLoadedList")?.querySelectorAll("input[data-fp-key]")||[]].map(el=>[el.dataset.fpKey,el.checked]),
       undo:s.undoStack.length,redo:s.redoStack.length,source:sourceAccess?sourceStamp():null,blocked:reading||!!gesture||!!typed||!!cropCheckpoint||!!blocked()});
     const current='{"state":'+stateJSON+','+extras.slice(1);
@@ -1018,6 +1020,8 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
         ops.set("unfolding.select",{validate:a=>exact(a,["rank"])&&Number.isSafeInteger(a.rank)&&[...panel.querySelectorAll("#pqunfoldCandidateList button[data-pqunfold-rank]")].some(b=>Number(b.dataset.pqunfoldRank)===a.rank),apply:a=>legacyPanelAction("unfolding.select",a)});
         ops.set("lagrange.setting",{validate:a=>exact(a,["id","value"])&&lagrangeFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.setting",a,alive,expected)});
         ops.set("lagrange.control",{validate:a=>exact(a,["action"])&&Object.entries(lagrangeButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.control",a,alive,expected)});
+        ops.set("bader.setting",{validate:a=>exact(a,["id","value"])&&baderFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("bader.setting",a,alive,expected)});
+        ops.set("bader.control",{validate:a=>exact(a,["action"])&&Object.entries(baderButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("bader.control",a,alive,expected)});
         ops.set("source.control",{validate:a=>exact(a,["action"])&&Object.entries(sourceButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.control",a,alive,expected)});
         if(available("periodicIso")||available("pqviewerPeriodicIso"))ops.set("source.periodic",{validate:a=>exact(a,["value"])&&typeof a.value==="boolean",applyAsync:(a,expected,alive)=>legacyPanelAction("source.periodic",a,alive,expected)});
         if(available("pqcaMdFileInput"))ops.set("md.files",{files:true,validate:a=>exact(a,["files"])&&Array.isArray(a.files)&&a.files.length===1&&/\.md$/i.test(a.files[0].name),applyAsync:(a,expected,alive)=>legacyPanelAction("md.files",a,alive,expected)});
@@ -1156,14 +1160,16 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         state["extension:"+id]=signature;
       }
     }
-    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor","lagrangeFieldSelect","lagrangeClipVolumeSelect","lagrangePairSelect","lagrangeIntegralSourceSelect","lagrangeIntegralQuantity"]){
+    for(const id of ["surfaceSelectedSite","surfaceTopTermination","surfaceBottomTermination","adsMolAnchor","lagrangeFieldSelect","lagrangeClipVolumeSelect","lagrangePairSelect","lagrangeIntegralSourceSelect","lagrangeIntegralQuantity","baderSource","baderIntegrationSource","baderBasin","baderIntegralField","baderKineticField"]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a?.tagName==="SELECT"&&b?.tagName==="SELECT"&&!b.dataset.pqcaSettingDraft){if(a.innerHTML!==b.innerHTML)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));if(a.value!==b.value)b.value=a.value;}
     }
     for(const id of ["ibSourceBlockA","ibSourceBlockB","ibPatternWrapA","ibPatternWrapB","adsMolBox"]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(!a||!b)continue;
       for(const cl of ["ibShowSourceCurrent","ibShowSourcePaste","ibShowSourceFile","ibShowSourcePreset","ibShowCustomPattern","atomMode"])b.classList.toggle(cl,a.classList.contains(cl));
     }
-    for(const id of ["ibFileStatusA","ibFileStatusB","ibStatus","ibNegfStatus","adsMolStatus","surfaceBuilderStatus","surfaceTerminationTable","pqcaObjStatus","ngStatus","ngHistogram","ngSelectionInfo","lslStatus","lslOutput","reciprocalUnifiedStatus","pqseekpathStatus","twoDDetectedStatus","twoDBZStatus","threeDBZStatus","twoDKPathPreview","twoDMeshStatus","pqunfoldStatus","lagrangeStatus","lagrangeIntegralStatus"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&a.textContent!==b.textContent)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));}
+    for(const id of ["ibFileStatusA","ibFileStatusB","ibStatus","ibNegfStatus","adsMolStatus","surfaceBuilderStatus","surfaceTerminationTable","pqcaObjStatus","ngStatus","ngHistogram","ngSelectionInfo","lslStatus","lslOutput","reciprocalUnifiedStatus","pqseekpathStatus","twoDDetectedStatus","twoDBZStatus","threeDBZStatus","twoDKPathPreview","twoDMeshStatus","pqunfoldStatus","lagrangeStatus","lagrangeIntegralStatus","baderStatus","baderTotals","baderRows","baderSliceStatus","baderCPStatus","baderPathStatus","baderLPStatus","baderCPRows","baderPathRows","baderLPRows","baderIntegralStatus","baderSurfaceStatus","baderIntegralRows","baderSurfaceRows"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&a.textContent!==b.textContent)b.replaceChildren(...[...a.childNodes].map(n=>n.cloneNode(true)));}
+    for(const id of Object.keys(baderButtons)){const a=srcPanel.querySelector('#'+id),b=state.clone?.querySelector('#'+id);if(a&&b)b.disabled=a.disabled;}
+    const bs=srcPanel.querySelector('#baderSliceCanvas'),bd=state.clone?.querySelector('#baderSliceCanvas');if(bs&&bd){bd.style.display=bs.style.display;if(bs.style.display!=='none'&&bs.width&&bs.height&&(bs.dataset.baderSliceRevision!==bd.dataset.baderSliceRevision||!bd.dataset.baderSliceCopied)){bd.width=bs.width;bd.height=bs.height;bd.getContext('2d').drawImage(bs,0,0);bd.dataset.baderSliceRevision=bs.dataset.baderSliceRevision||'';bd.dataset.baderSliceCopied='1';}}
     for(const id of ["pqseekpathOutput","reciprocalUnifiedOutput","pqunfoldOutput"]){const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);if(a&&b&&b!==b.ownerDocument.activeElement&&a.value!==b.value)b.value=a.value;}
     for(const b of state.clone.querySelectorAll("#pqunfoldCandidateList button[data-pqunfold-rank]"))b.dataset.pqcaRevision=rev;
     for(const cl of Object.keys(objectClassButtons)){const a=srcPanel.querySelector("."+cl),b=state.clone?.querySelector("."+cl);if(a&&b)b.disabled=a.disabled;}
@@ -1213,11 +1219,11 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
     if(kind==="control"&&!root.dataset.pqcaBuilderDraft&&root.dataset.pqcaBuilderRevision!==rev)root.dataset.pqcaBuilderRevision=rev;
     syncAtomRows(rev);
     if(kind==="control")syncDynamicSettings(rev);
-    for(const id of [...Object.keys(displayRules),...(kind==="control"?[...Object.keys(controlSettings),...u6Settings]:[])]){
+    for(const id of [...Object.keys(displayRules),...(kind==="control"?[...Object.keys(controlSettings),...u6Settings,...baderFields]:[])]){
       const a=srcPanel.querySelector("#"+id),b=state.clone?.querySelector("#"+id);
       if(a&&b&&!b.dataset.pqcaSettingDraft){
         // Reconcile a completed or rejected setting even while it still has focus.
-        if(kind==="control"&&(own(controlSettings,id)||u6Settings.includes(id))){if(a.type==="checkbox")b.checked=a.checked;else if(b.value!==a.value)b.value=a.value;}
+        if(kind==="control"&&(own(controlSettings,id)||u6Settings.includes(id)||baderFields.includes(id))){if(a.type==="checkbox")b.checked=a.checked;else if(b.value!==a.value)b.value=a.value;}
         if(b.dataset.pqcaRevision!==rev&&(a.type==="checkbox"?a.checked===b.checked:a.value===b.value))b.dataset.pqcaRevision=rev;
       }
     }
@@ -1398,6 +1404,7 @@ export function startLegacyPanelClient(local=window){
     }
     if(kind==="control"&&el.closest("#pqcaObjTransformEditor"))return;
     if(kind==="control"&&structureCropSetting(el.id)){if(!beginAsync("crop.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Crop setting unavailable");return;}
+    if(kind==="control"&&baderFields.includes(el.id)){if(!beginAsync("bader.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Bader setting unavailable");return;}
     if(kind==="control"&&lagrangeFields.includes(el.id)){if(!beginAsync("lagrange.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Lagrange setting unavailable");return;}
     if(kind==="control"&&localSourceSetting(el.id)){if(!beginAsync("source.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Source setting unavailable");return;}
     if(kind==="control"&&["periodicIso","pqviewerPeriodicIso"].includes(el.id)){if(!beginAsync("source.periodic",{value:el.checked}))local.alert("Source operation unavailable");return;}
@@ -1509,6 +1516,7 @@ export function startLegacyPanelClient(local=window){
       }
     }
     if(kind==="control"&&b?.id==="pqviewerFeaturesOpenBtn"&&root.contains(b)){e.preventDefault();root.querySelector("#pqviewerFeaturesFileInput")?.click();return;}
+    if(kind==="control"&&b&&root.contains(b)&&own(baderButtons,b.id)){e.preventDefault();if(!beginAsync("bader.control",{action:baderButtons[b.id]}))local.alert("Bader operation unavailable");return;}
     if(kind==="control"&&b&&root.contains(b)&&own(lagrangeButtons,b.id)){e.preventDefault();if(!beginAsync("lagrange.control",{action:lagrangeButtons[b.id]}))local.alert("Lagrange operation unavailable");return;}
     if(kind==="control"&&b&&root.contains(b)&&own(sourceButtons,b.id)){e.preventDefault();if(!beginAsync("source.control",{action:sourceButtons[b.id]}))local.alert("Source operation unavailable");return;}
     if(kind==="control"&&b?.id==="pqcaMdOpen"&&root.contains(b)){e.preventDefault();root.querySelector("#pqcaMdFileInput")?.click();return;}

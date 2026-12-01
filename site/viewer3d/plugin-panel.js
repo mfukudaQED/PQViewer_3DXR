@@ -29,6 +29,7 @@ const children=[
   ["isosurface","Isosurface","field",["#pqviewerShowIso"],"details"],
   ["slice","Slice","field",["#pqvSlicePanel"]],
   ["lagrange","Lagrange","field",["#lagrangeSurfaceTab"]],
+  ["bader","Bader Analysis","field",["#baderAnalysisTab"]],
   ["k-path","k-path","reciprocal",["#reciprocalKPathTab"]],
   ["brillouin-zone","Brillouin zone","reciprocal",["#reciprocalBZ2DTab","#reciprocalBZ3DTab"]]
 ];
