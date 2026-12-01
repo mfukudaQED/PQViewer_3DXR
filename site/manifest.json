@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-xr-04",
+  "candidateId": "plugin-preview-xr-05",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "eaaec3e0a423912bbaf6fddbf7a07dd3ed7b90da1380f202955cb918398ca19b",
-      "bytes": 12411
+      "sha256": "4a8d0524ca4898c635739d7923feedecce936d549df5c42ecbb4d70b06b24ba7",
+      "bytes": 12644
     },
     {
       "path": "SKILL.md",
@@ -107,8 +107,8 @@
     },
     {
       "path": "docs/guides/webxr.ja.md",
-      "sha256": "168d29025dc61bb5cd7fe264bec5d5a76be9d65b8c20e8cf21a30830b5537151",
-      "bytes": 6079
+      "sha256": "25d13a173f0c4d776f73a56eb09055b797e57478878be10ac730b98094ac7c96",
+      "bytes": 7876
     },
     {
       "path": "index.html",
@@ -1107,8 +1107,8 @@
     },
     {
       "path": "viewer3d/xr-panel.js",
-      "sha256": "f85277b794f1f7016c2f780fd4adb131d724167701c4272598d521953817b4c8",
-      "bytes": 13798
+      "sha256": "2b7c7a400e975d31acf7b2539402a31c6e1f1024f58fd6417797ab36b35d8441",
+      "bytes": 15872
     },
     {
       "path": "viewer3d/xr-reciprocal.js",
@@ -1117,8 +1117,8 @@
     },
     {
       "path": "viewer3d/xr-session.js",
-      "sha256": "39a0bd506a97b8e386d1ce1d959c7ee2bb0c2d58d74d01b0726487b3d35197ed",
-      "bytes": 21446
+      "sha256": "432d1e70b85fca45a9ac34ed680ff24da21451c2de07cd58d3dd6d0a9fd3d637",
+      "bytes": 22060
     },
     {
       "path": "viewer3d/xr-settings.js",

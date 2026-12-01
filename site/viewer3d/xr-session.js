@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import {createXRPanel} from "./xr-panel.js";
+import {createXRPanel,levelHead} from "./xr-panel.js";
 import {readHand,handGeometry} from "./xr-hands.js";
 import {createXRReciprocal} from "./xr-reciprocal.js";
 // Only the display transform uses meters; scientific view-space remains angstroms.
@@ -48,11 +48,11 @@ export function updateDisplay(d,input,dt){
   if(Number.isFinite(input.zoom))d.scale=clamp(d.scale*Math.exp(input.zoom*dt),d.initialScale*.1,d.initialScale*10);
   return d;
 }
-export function createDisplayTransform(bounds){
+export function createDisplayTransform(bounds,head=null){
   const center=bounds.min.map((v,i)=>(v+bounds.max[i])*.5);
   const diameter=Math.max(1,Math.hypot(...bounds.max.map((v,i)=>v-bounds.min[i])));
   if(!center.every(Number.isFinite)||!Number.isFinite(diameter))throw Error("Invalid XR scene bounds");
-  const scale=1/diameter,offset=[0,0,-1.5];
+  const scale=1/diameter,{position,rotation}=levelHead(head),offset=add(position,mul(rotation[2],-.90));
   return {center,scale,initialScale:scale,offset,rotation:identity()};
 }
 export function scientificView(xrView,display,viewport){
@@ -79,7 +79,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
   const actions={reset:()=>resetModel(),exit:()=>stop().catch(onError),recenter:()=>ui?.recenter(head)};
   const status=()=>({active:!!session&&ready,starting,error});
   const notify=()=>onState(status());
-  function resetModel(){if(display){const rotation=display.rotation;display=createDisplayTransform(bounds());if(reciprocal.linked())display.rotation=rotation;clearInput();}}
+  function resetModel(){if(display){const rotation=display.rotation;display=createDisplayTransform(bounds(),head);if(reciprocal.linked())display.rotation=rotation;clearInput();}}
   function setDisplayPose(kind,next){
     const old=kind==="model"?display:reciprocal.pose(kind);if(!old)return;
     if(reciprocal.linked()&&old.rotation.some((v,i)=>v.some((x,j)=>Math.abs(x-next.rotation[i][j])>1e-12))){
@@ -110,10 +110,11 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
       if(session!==s)throw Error("XR session ended");
       display=createDisplayTransform(bounds());ui=createXRPanel(adapter);ready=true;notify();
       const focused=()=>!s.visibilityState||s.visibilityState==="visible";
-      function beginGrab(input,hit){
+      function beginGrab(input,hit,direct=false){
         if((directOwner&&directOwner!==input)||dragSources.size||[...handStates.values()].some(h=>h.selecting)||[...grips.values()].includes("panel"))return false;
-        if(hit&&hit.id!=="header"||hit?.id==="header"&&grips.size||grips.size>=2)return false;
-        const kind=hit?.id==="header"?"panel":reciprocal.targetKind();
+        const panelGrab=direct||hit?.id==="header";
+        if(hit&&!panelGrab||panelGrab&&grips.size||grips.size>=2)return false;
+        const kind=panelGrab?"panel":reciprocal.targetKind();
         if(grips.size&&[...grips.values()].some(x=>x!==kind))return false;
         grips.set(input,kind);grab=null;return true;
       }
@@ -182,6 +183,7 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
           const pose=f.getViewerPose(space),layer=s.renderState.baseLayer;
           const dt=lastTime===null?0:clamp((time-lastTime)*.001,0,.05);lastTime=time;
           if(pose&&layer){
+            if(!head){display=createDisplayTransform(bounds(),pose);ui.recenter(pose);}
             head=pose;const inputs=focused()?Array.from(s.inputSources||[]):[],rays=[],hands=[],handMeshes=[],samples=new Map();
             if(!focused())clearInput();
             reciprocal.update(reciprocalSource(time),display.rotation);
@@ -194,44 +196,48 @@ export function createXRSessionController({getGL,bounds,drawView,prepareFrame,re
                 if(!sample){loseHand(input);continue;}
                 samples.set(input,sample);handMeshes.push(handGeometry(sample));
                 let h=handStates.get(input);
-                if(!h){h={armed:false,selecting:false,grabbing:false,near:false,touchReady:false,headerReady:false,touchHeld:false,touchSlider:false,directGrab:false};handStates.set(input,h);}
+                if(!h){h={armed:false,selecting:false,grabbing:false,near:false,touchReady:false,panelReady:false,touchHeld:false,touchSlider:false,touchHit:null,directGrab:false};handStates.set(input,h);}
                 h.sample=sample;
-                const {tip,header,mid}=contactOf(sample),near=tip.near||header.near;
+                const {tip,header:midHit,mid}=contactOf(sample),near=tip.near||midHit.near;
                 // A near gesture owns the panel until release, never also a native pinch.
                 if(h.directGrab){
-                  if(!sample.pinch){endGrab(input);h.directGrab=false;h.headerReady=false;clearDirect(input);}
+                  if(!sample.pinch){endGrab(input);h.directGrab=false;h.panelReady=false;clearDirect(input);}
                   else {hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});h.near=true;continue;}
                 }
                 if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}
                 if(!h.grabbing&&(near||h.touchHeld)){
                   h.near=true;h.armed=false;
                   if(h.selecting){h.selecting=false;suppressSelect.add(input);if(dragSources.delete(input))ui.cancelDrag();}
+                  const nearSurface=q=>q.grabSurface&&q.inside&&q.distance>=-.015&&q.distance<=.06;
+                  if(!sample.pinch)h.panelReady=nearSurface(midHit)||nearSurface(tip);
+                  if(sample.pinch&&h.panelReady&&midHit.grabSurface&&midHit.inside&&Math.abs(midHit.distance)<.05){
+                    // Pinching cancels a pending tap/slider before acquiring the panel.
+                    if(h.touchHeld){clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchHit=null;}
+                    h.panelReady=false;h.touchReady=false;
+                    if(beginGrab(input,midHit,true)){directOwner=input;h.directGrab=true;suppressSelect.add(input);hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});continue;}
+                  }
                   if(h.touchHeld){
-                    if(sample.pinch||sample.curl||tip.distance<-.04||!tip.inside){
-                      clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchReady=false;
-                    }else if(tip.gap>.022){
-                      if(h.touchSlider)ui.endDrag(actions);
-                      clearDirect(input);h.touchHeld=false;h.touchSlider=false;h.touchReady=true;
+                    const same=tip.id===h.touchHit?.id;
+                    const cancel=sample.pinch||sample.curl||tip.distance<-.04||!tip.inside||(!h.touchSlider&&!same);
+                    if(cancel||tip.gap>.022){
+                      const slider=h.touchSlider,hit=h.touchHit;
+                      h.touchHeld=false;h.touchSlider=false;h.touchHit=null;h.touchReady=!cancel&&tip.near;
+                      // Release ownership before actions such as reset/exit clear input.
+                      if(!cancel&&slider){ui.endDrag(actions);clearDirect(input);}
+                      else{clearDirect(input);if(!cancel&&same)ui.activate(tip,actions);}
                     }else if(h.touchSlider)ui.dragAt(tip);
                   }else if(!directOwner&&!grips.size&&!dragSources.size){
-                    const headerNear=(header.id==="header"&&header.distance>=-.015&&header.distance<=.06)||(tip.id==="header"&&tip.distance>=-.015&&tip.distance<=.06);
-                    if(!sample.pinch)h.headerReady=headerNear;
-                    else if(header.distance>.10||header.distance<-.04)h.headerReady=false;
-                    if(sample.pinch&&h.headerReady&&header.id==="header"&&Math.abs(header.distance)<.05){
-                      h.headerReady=false;h.touchReady=false;
-                      if(beginGrab(input,header)){directOwner=input;h.directGrab=true;suppressSelect.add(input);hands.push({input,kind:"panel",pose:{...sample.wrist,position:mid}});continue;}
-                    }
                     if(tip.inside&&tip.gap>.022&&tip.gap<.10&&!sample.pinch)h.touchReady=true;
+                    if(!tip.inside||sample.pinch||tip.distance<-.025)h.touchReady=false;
                     if(!sample.pinch&&!sample.curl&&h.touchReady&&tip.inside&&tip.gap<=.003&&tip.distance>=-.025){
-                      h.touchReady=false;h.touchHeld=true;directOwner=input;suppressSelect.add(input);
+                      h.touchReady=false;h.touchHeld=true;h.touchHit=tip;directOwner=input;suppressSelect.add(input);
                       h.touchSlider=ui.beginDrag(tip);
-                      if(!h.touchSlider)ui.activate(tip,actions);
                     }
                   }
                   if(tip.inside&&tip.distance>=-.04)h.hover=tip;else h.hover=null;
                   continue;
                 }
-                if(h.near){h.near=false;h.hover=null;h.touchReady=false;h.headerReady=false;h.armed=false;}
+                if(h.near){h.near=false;h.hover=null;h.touchReady=false;h.panelReady=false;h.armed=false;}
                 if(!p){loseHand(input);continue;}
                 if(!h.armed&&!sample.pinch&&sample.open&&!h.selecting)h.armed=true;
                 if(h.grabbing&&(sample.open||sample.pinch)){endGrab(input);h.grabbing=false;h.armed=false;}

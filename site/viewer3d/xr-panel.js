@@ -12,16 +12,24 @@ const tiles=[
 ];
 const HELP="pqviewer.xr.help.v1";
 function dismissed(){try{return localStorage.getItem(HELP)==="1";}catch{return false;}}
+// Level head-relative frame; retain a usable horizontal heading when looking straight up.
+export function levelHead(head){
+ const m=head?.transform?.matrix;
+ if(!m)return {position:[0,0,0],rotation:[[1,0,0],[0,1,0],[0,0,1]]};
+ const n=Math.hypot(m[8],m[10]),r=Math.hypot(m[0],m[2]);
+ const z=n>1e-5?[m[8]/n,0,m[10]/n]:r>1e-5?[-m[2]/r,0,m[0]/r]:[0,0,1];
+ return {position:Array.from(m.slice(12,15)),rotation:[[z[2],0,-z[0]],[0,1,0],z]};
+}
 export function createXRPanel(adapter={}){
  let page=dismissed()?"Home":"Help",open=true,hover="",scroll=0,level="basic",remember=false,error="",pending=false;
- let pose={origin:[-.48,-.19,-1.1],rotation:[[1,0,0],[0,1,0],[0,0,1]],width:.65,height:.57};
+ let pose={origin:[-.29,-.13,-.55],rotation:[[1,0,0],[0,1,0],[0,0,1]],width:.50,height:.44};
  let snapshot={},regions=[],key="",dirty=true,drag=null,lastRead=-Infinity,settings={};
  function change(){dirty=true;}
  function navigate(next){page=next;open=true;scroll=0;error="";change();}
  function back(){if(page!=="Home")navigate("Home");else{open=false;change();}}
  function toggle(){open=!open;if(open)page="Home";scroll=0;change();}
  function help(){if(open&&page==="Help")navigate("Home");else navigate("Help");}
- function recenter(head){const m=head?.transform?.matrix;if(!m)return;const R=[0,1,2].map(i=>Array.from(m.slice(i*4,i*4+3)));const t=Array.from(m.slice(12,15));pose={...pose,origin:t.map((x,i)=>x-R[0][i]*.42-R[1][i]*.12-R[2][i]*1.15),rotation:R};open=true;change();}
+ function recenter(head){const {position:t,rotation:R}=levelHead(head);pose={...pose,origin:t.map((x,i)=>x-R[0][i]*.29-R[1][i]*.13-R[2][i]*.55),rotation:R};open=true;change();}
  function setPose(origin,rotation){pose={...pose,origin,rotation};}
  function surface(){return open?pose:{...pose,width:.13,height:.13};}
  function hit(ray){
@@ -42,7 +50,7 @@ export function createXRPanel(adapter={}){
    const inside=x>=0&&x<=W&&y>=0&&y<=H;
    const region=inside?regions.find(a=>x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h):null;
    const near=Math.abs(u)<=q.width/2+.035&&Math.abs(v)<=q.height/2+.035&&distance>=-.08&&distance<=.10;
-   return {x,y,id:region?.id||"panel",region,inside,near,distance,gap:distance-radius};
+   return {x,y,id:region?.id||"panel",region,inside,near,distance,gap:distance-radius,grabSurface:open};
  }
  function moveHover(h){const next=h?.id||"";if(hover!==next){hover=next;change();}}
  function update(display,selected,time=0){
@@ -102,9 +110,27 @@ export function createXRPanel(adapter={}){
      const visible=snapshot.plugins||{},order=snapshot.order||[];const ordered=tiles.filter(t=>visible[t[1]]!==false).sort((a,b)=>{const rank=t=>t[1]==="core"?-1:order.indexOf(({isosurface:"field",slice:"field",lagrange:"field"})[t[1]]||t[1]);return rank(a)-rank(b);});
      ordered.forEach((t,i)=>{const x=44+i%4*230,y=230+Math.floor(i/4)*131,id="page:"+t[0],disabled=snapshot.available?.[t[0]]===false;const g=c.createLinearGradient(x,y,x,y+91);g.addColorStop(0,t[2]);g.addColorStop(1,t[3]);c.globalAlpha=disabled ? .35 : 1;rr(x+60,y,91,91,24,g,hover===id?"#fff":null);icon(t[4],x+78,y+18,55);c.globalAlpha=1;txt(t[0],x+105,y+111,23,disabled?"#8791a4":"#fff",false,true);region(id,x,y,210,125,{page:t[0],disabled});});
    }else if(page==="Help"){
-     const rows=[["Touch / Trigger / Pinch","Tap with your index finger, or point and select."],["Grip / Fist","Open hand first; close fingers to grab."],["Two hands / Stick","Two grips/fists: scale; stick: rotate/zoom."],["Panel","Pinch header directly; X: toggle; hold X: recall."],["Shortcuts","Y: Help; A: MD; B: back (Quest Touch)."]];
-     rows.forEach((r,i)=>{const y=140+i*87;rr(30,y,900,75,20,"#29334a");txt(r[0],50,y+22,27,"#b8d1ff",true);txt(r[1],50,y+53,25);});
-     btn("remember",(remember?"☑":"☐")+" Don't show again",32,590,460,63);btn("start","Start exploring",510,590,418,63);
+     const rows=[
+       ["Touch","Tap with one index finger; lift to activate.","Slide with one finger; lift to apply.","touch"],
+       ["Move Panel","Pinch anywhere on the panel — even on buttons.","Move your hand; open thumb and index to release.","pinch"],
+       ["Move & Rotate Model","Open your hand, then close fingers to grab.","Move or rotate your wrist; open to release.","fist"],
+       ["Scale Model","Grab with both hands; move apart or together.","Keep both grips to rotate or resize.","dual"]
+     ];
+     function gesture(kind,x,y){
+       c.save();c.translate(x,y);c.scale(1.15,1.15);
+       const hand="#c1cce2",edge="#8799ba",accent="#83e8bf";
+       const line=(pts,col=accent)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.strokeStyle=col;c.lineWidth=2;c.lineCap="round";c.lineJoin="round";c.stroke();};
+       const fist=(a,b,k=1)=>{c.save();c.translate(a,b);c.scale(k,k);rr(4,14,30,26,9,hand,edge);for(let i=0;i<4;i++)rr(3+i*8,4+i%2*2,9,20,4,hand,edge);rr(-3,19,11,19,5,hand,edge);c.restore();};
+       if(kind==="touch"){rr(61,8,12,57,4,"#8579d7");rr(57,24,12,18,3,"#b9b0ff");rr(7,32,33,24,9,hand,edge);rr(28,23,33,10,5,hand,edge);line([[46,12],[58,12],[53,8]]);}
+       else if(kind==="pinch"){rr(21,5,54,45,6,"#6879ab");rr(32,13,14,12,3,"#9aabdd");rr(53,13,14,12,3,"#9aabdd");rr(6,41,30,23,8,hand,edge);line([[18,42],[26,23],[40,27],[45,35]],hand);line([[21,49],[35,45],[45,36]],hand);c.beginPath();c.arc(45,35,5,0,Math.PI*2);c.strokeStyle=accent;c.stroke();line([[49,58],[73,58],[68,54]]);}
+       else if(kind==="fist"){fist(24,18);line([[15,13],[27,6],[39,8]]);line([[35,3],[39,8],[33,11]]);}
+       else{fist(7,24,.8);fist(49,24,.8);line([[31,12],[7,12],[13,7]]);line([[48,12],[73,12],[67,7]]);}
+       c.restore();
+     }
+     rows.forEach((r,i)=>{const y=132+i*112;rr(30,y,900,102,20,"#29334a");rr(42,y+8,112,86,14,"#20283a");gesture(r[3],53,y+13);txt(r[0],174,y+23,27,"#b8d1ff",true);txt(r[1],174,y+52,23);txt(r[2],174,y+80,23);});
+     txt("Far away: point + Pinch / Trigger. Grip header with controller.",42,598,23,"#c2cde2");
+     txt("Quest: X panel / hold X recall · Y Help · A MD · B back",42,632,23,"#c2cde2");
+     btn("remember",(remember?"☑":"☐")+" Don't show again",32,667,460,63);btn("start","Start exploring",510,667,418,63);
    }else{
      for(const [i,l] of ["basic","advanced","expert"].entries())btn("level:"+l,l[0].toUpperCase()+l.slice(1),32+i*302,124,290,62,{disabled:false});
      const data=(snapshot.pages?.[page]||[]).filter(a=>["basic","advanced","expert"].indexOf(a.level||"basic")<=["basic","advanced","expert"].indexOf(level));
