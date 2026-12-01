@@ -35,7 +35,7 @@ const exact=(v,keys)=>v&&Object.getPrototypeOf(v)===Object.prototype&&Object.key
 const sameRevision=(a,b)=>exact(a,["structureId","revision","stateEpoch"])&&Object.keys(a).every(k=>a[k]===b[k]);
 const copy=v=>structuredClone(v);
 
-export function createAutomation({owner,inspectScene,runAnalysis,alive=()=>true}){
+export function createAutomation({owner,inspectScene,runAnalysis,pluginCommands=()=>[],executePlugin=null,available=()=>true,alive=()=>true}){
   let active=null,serial=0;
   // Keep only the most recent artifact of each supported scientific output kind.
   const artifacts=new Map();
@@ -49,7 +49,7 @@ export function createAutomation({owner,inspectScene,runAnalysis,alive=()=>true}
     if(!a)throw Error("Unknown or replaced artifact");
     return {...copy(a.entry),data:a.data};
   }
-  const list=()=>[...owner.list().filter(d=>safeIds.has(d.id)||/^(?:appearance|display|polyhedra\.setting)\./.test(d.id)),...analysis].map(copy);
+  const list=()=>[...owner.list().filter(d=>safeIds.has(d.id)||/^(?:appearance|display|polyhedra\.setting)\./.test(d.id)),...analysis,...pluginCommands()].filter(d=>available(d.id)).map(copy);
   const describe=id=>{const d=list().find(v=>v.id===id);if(!d)throw Error("Unsupported automation command: "+id);return d;};
   function inspect(){return {ownerRevision:owner.readRevision(),busy:!!active,scene:copy(inspectScene())};}
   function plan(recipe){
@@ -70,11 +70,14 @@ export function createAutomation({owner,inspectScene,runAnalysis,alive=()=>true}
       for(const step of prepared.steps){
         if(token.cancelled||!alive())throw Error("Automation cancelled");
         if(!sameRevision(revision,owner.readRevision()))throw Error("Stale owner revision");
+        if(!available(step.command))throw Error('Plugin disabled: '+step.command);
         let result;
         if(analysis.some(d=>d.id===step.command)){
           const report=await runAnalysis(step.command,step.args,()=>!token.cancelled&&alive(),revision,(...args)=>{if(token.cancelled||!alive())throw Error("Cancelled artifact");return publish(...args);},fn=>{token.cancel=fn;});
           token.cancel=null;
           result={status:"ok",command:step.command,ownerRevision:owner.readRevision(),report};
+        }else if(executePlugin&&pluginCommands().some(d=>d.id===step.command)){
+          const report=await executePlugin(step.command,step.args,revision);if(token.cancelled||!alive())throw Error('Automation cancelled');result={status:'ok',command:step.command,ownerRevision:owner.readRevision(),report};
         }else result=owner.execute(step.command,step.args,revision);
         results.push(result);revision=result.ownerRevision;
       }

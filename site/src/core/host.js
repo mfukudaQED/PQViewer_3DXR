@@ -92,7 +92,7 @@ export class CommandRegistry {
   async runRecipe(recipe){if(recipe.schemaVersion!==1||!Array.isArray(recipe.steps)||recipe.steps.length>100)throw Error("Invalid recipe");const results=[];for(const step of recipe.steps)results.push(await this.execute(step.command,step.args));return results;}
 }
 export class PluginHost {
-  #active=new Map();#catalog=new Map();
+  #active=new Map();#catalog=new Map();#loading=new Map();#stopping=new Map();#leases=new Map();#queue=Promise.resolve();
   constructor({data=new DataStore(),commands=new CommandRegistry()}={}){this.data=data;this.commands=commands;this.parameters=new Map();}
   discover(entries){
     const next=new Map(this.#catalog);
@@ -101,16 +101,48 @@ export class PluginHost {
       next.set(m.id,{manifest:clone(m),load});
     }this.#catalog=next;
   }
-  async activate(id,visiting=new Set()){
+  manifests(){return [...this.#catalog.values()].map(e=>clone(e.manifest));}
+  activeIds(){return [...this.#active.keys()];}
+  remove(id){if(this.#active.has(id)||this.#loading.has(id)||this.#stopping.has(id))throw Error('Plugin in use');this.#catalog.delete(id);}
+  #checkDependencies(id,path=new Set(),done=new Set()){
+    if(path.has(id))throw Error('Dependency cycle');if(done.has(id))return;const e=this.#catalog.get(id);if(!e)throw Error('Unknown plugin '+id);path.add(id);
+    for(const d of e.manifest.dependencies){if(this.#catalog.get(d.id)?.manifest.version!==d.version)throw Error('Dependency version mismatch: '+d.id);this.#checkDependencies(d.id,path,done);}path.delete(id);done.add(id);
+  }
+  leaseStatus(){return [...this.#leases].map(([id,owners])=>({id,requesters:[...owners]}));}
+  #serial(fn){const task=this.#queue.then(fn);this.#queue=task.catch(()=>{});return task;}
+  #closure(id){this.#checkDependencies(id);const ids=new Set();const visit=k=>{if(ids.has(k))return;for(const d of this.#catalog.get(k).manifest.dependencies)visit(d.id);ids.add(k);};visit(id);return ids;}
+  #leaseKey(id,requester){if(typeof requester!=="string"||!requester)throw Error("Invalid plugin requester");return JSON.stringify([id,requester]);}
+  async #collect(){for(const id of [...this.#active.keys()].reverse())if(!this.#leases.get(id)?.size)await this.#stop(id);}
+  acquire(id,requester="default"){return this.#serial(async()=>{
+    const closure=this.#closure(id),key=this.#leaseKey(id,requester),added=[];
+    try{
+      for(const k of closure){let owners=this.#leases.get(k);if(!owners)this.#leases.set(k,owners=new Set());if(!owners.has(key)){owners.add(key);added.push(k);}}
+      await this.#ensure(id);
+    }catch(error){for(const k of added){const owners=this.#leases.get(k);owners.delete(key);if(!owners.size)this.#leases.delete(k);}await this.#collect();throw error;}
+  });}
+  release(id,requester="default"){return this.#serial(async()=>{
+    const key=this.#leaseKey(id,requester);
+    for(const [k,owners] of this.#leases){owners.delete(key);if(!owners.size)this.#leases.delete(k);}
+    await this.#collect();
+  });}
+  activate(id){return this.acquire(id);}
+  deactivate(id){return this.release(id);}
+  async #ensure(id){
+    this.#checkDependencies(id);if(this.#stopping.has(id))await this.#stopping.get(id);if(this.#active.has(id))return;
+    if(this.#loading.has(id))return this.#loading.get(id);
+    const pending=Promise.resolve().then(()=>this.#activate(id));this.#loading.set(id,pending);
+    try{return await pending;}finally{if(this.#loading.get(id)===pending)this.#loading.delete(id);}
+  }
+  async #activate(id,visiting=new Set()){
     if(this.#active.has(id))return;if(visiting.has(id))throw Error("Dependency cycle");const e=this.#catalog.get(id);if(!e)throw Error("Unknown plugin");
     // Initial SDK accepts exact dependency versions only.
     visiting.add(id);const scope=new ResourceScope();
     try{
-      for(const d of e.manifest.dependencies){if(this.#catalog.get(d.id)?.manifest.version!==d.version)throw Error("Dependency version mismatch");await this.activate(d.id,visiting);}
+      for(const d of e.manifest.dependencies){if(this.#catalog.get(d.id)?.manifest.version!==d.version)throw Error("Dependency version mismatch");await this.#ensure(d.id);}
       const p=await e.load();
       const ctx={data:this.data,commands:{register:(d,h)=>scope.own(this.commands.register(d,h)),execute:(id,args,expectedRevision)=>this.commands.execute(id,args,expectedRevision)},parameters:{register:(key,s)=>{if(this.parameters.has(key))throw Error("Duplicate parameter");this.parameters.set(key,clone(s));scope.own(()=>this.parameters.delete(key));}},resources:scope,capabilities:Object.freeze({spatial2d:true,xr:false,mcp:false,graph:false})};
       await p.activate(ctx);this.#active.set(id,{scope,p,ctx});
     }catch(e){scope.dispose();throw e;}finally{visiting.delete(id);}
   }
-  async deactivate(id){const a=this.#active.get(id);if(!a)return;for(const k of this.#active.keys())if(k!==id&&this.#catalog.get(k).manifest.dependencies.some(d=>d.id===id))throw Error("Active dependent");try{await a.p.deactivate?.(a.ctx)}finally{a.scope.dispose();this.#active.delete(id);}}
+  async #stop(id){if(this.#loading.has(id))await this.#loading.get(id);if(this.#stopping.has(id))return this.#stopping.get(id);const a=this.#active.get(id);if(!a)return;for(const k of [...this.#active.keys(),...this.#loading.keys()])if(k!==id&&this.#catalog.get(k).manifest.dependencies.some(d=>d.id===id))throw Error('Active dependent');const task=Promise.resolve().then(async()=>{try{await a.p.deactivate?.(a.ctx)}finally{a.scope.dispose();this.#active.delete(id);}});this.#stopping.set(id,task);try{return await task;}finally{this.#stopping.delete(id);}}
 }

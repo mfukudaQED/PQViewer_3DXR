@@ -516,6 +516,7 @@
   };
 
   const UIState = { candidates: [], selected: null, overlayTimer: null, sourceKey:null };
+  let active=false,generation=0,overlayListeners=null,overlayFrame=null;
 
   function numberValue(id, fallback) { const el = $(id); return el ? asNumber(el.value, fallback) : fallback; }
   function selectValue(id, fallback) { const el = $(id); return el ? el.value : fallback; }
@@ -686,6 +687,7 @@
   }
 
   function updateViewerOverlay() {
+    if(!active)return;
     const showCell = $('pqunfoldShowRefCell') && $('pqunfoldShowRefCell').checked;
     const showLabels = $('pqunfoldShowMapLabels') && $('pqunfoldShowMapLabels').checked;
     const c = UIState.selected;
@@ -765,7 +767,7 @@
   }
 
   function ensureOverlayLoop() {
-    if (UIState.overlayTimer) return;
+    if (!active||UIState.overlayTimer) return;
     UIState.overlayTimer = global.setInterval(function () {
       const active = ($('pqunfoldShowRefCell') && $('pqunfoldShowRefCell').checked) || ($('pqunfoldShowMapLabels') && $('pqunfoldShowMapLabels').checked);
       if (active) updateViewerOverlay();
@@ -773,14 +775,10 @@
   }
 
   function bindOverlayEvents() {
-    const box = plotBox();
-    if (box && !box.dataset.pqunfoldOverlayBound) {
-      box.dataset.pqunfoldOverlayBound = '1';
-      ['mousedown','mousemove','mouseup','wheel','touchstart','touchmove','touchend'].forEach(function (name) {
-        box.addEventListener(name, function () { global.requestAnimationFrame(updateViewerOverlay); }, { passive: true });
-      });
-    }
-    global.addEventListener('resize', function () { global.requestAnimationFrame(updateViewerOverlay); });
+    if(overlayListeners)return;overlayListeners=new AbortController();
+    const box=plotBox(),signal=overlayListeners.signal,schedule=()=>{if(overlayFrame!==null)return;overlayFrame=global.requestAnimationFrame(()=>{overlayFrame=null;updateViewerOverlay();});};
+    if(box)for(const name of ['mousedown','mousemove','mouseup','wheel','touchstart','touchmove','touchend'])box.addEventListener(name,schedule,{passive:true,signal});
+    global.addEventListener('resize',schedule,{signal});
   }
 
   function candidateSummaryLine(c) {
@@ -848,15 +846,16 @@
   }
   function clearView(){UIState.sourceKey=null;UIState.candidates=[];UIState.selected=null;PQCA.lastUnfoldingReferenceCandidates=[];PQCA.lastUnfoldingReferenceCandidate=null;renderCandidateList();clearViewerOverlay();updatePreview('openmx');}
   async function findCandidates(valid=null) {
+    if(!active)throw Error('Band unfolding disabled');const token=generation;
     try {
       const owner=global.pqcaValidatedOwner;
       const revision=owner&&JSON.stringify(owner.readRevision());
       const check=typeof valid==='function'?valid:()=>!owner||(!owner.isBlocked()||(owner.cropActive()||owner.sourceActive())&&!owner.selectionBlocked()&&!owner.sourceBusy())&&revision===JSON.stringify(owner.readRevision());
       const structure=structureFromScene(),opts=optionsFromUI(),key=sourceKey(structure,opts);
       setBusy(true); msg('Finding unfolding reference candidates...'); await new Promise(function (resolve) { setTimeout(resolve, 0); });
-      if(!check())return null;
+      if(!active||token!==generation||!check())return null;
       const candidates=rankCandidates(structure,opts);
-      if(!check()||key!==sourceKey())return null;
+      if(!active||token!==generation||!check()||key!==sourceKey())return null;
       UIState.sourceKey=key;UIState.candidates=candidates;
       UIState.selected = UIState.candidates[0] || null;
       PQCA.lastUnfoldingReferenceCandidates = UIState.candidates;
@@ -866,7 +865,7 @@
       return UIState.candidates;
     } catch (e) {
       console.error(e); msg('Unfolding reference search failed: ' + (e && e.message ? e.message : e)); return [];
-    } finally { setBusy(false); }
+    } finally { if(token===generation)setBusy(false); }
   }
 
   function exportSelected(kind) {
@@ -984,6 +983,7 @@
 
   PQCA.UnfoldingReferenceMapper = Core;
   function readXRGeometry(){
+    if(!active)return {lines:[],labels:[]};
     invalidate();
     const c=UIState.selected;
     if(!c)return {lines:[],labels:[]};
@@ -998,10 +998,12 @@
     }
     return {lines,labels};
   }
-  PQCA.UnfoldingReferenceUI = { readXRGeometry,version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, prepareView, commitView, clearView, selectCandidate, invalidate, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
+  function start(){if(active)return;active=true;generation++;installPanel();bindOverlayEvents();}
+  function stop(){active=false;generation++;clearInterval(UIState.overlayTimer);UIState.overlayTimer=null;overlayListeners?.abort();overlayListeners=null;if(overlayFrame!==null)global.cancelAnimationFrame(overlayFrame);overlayFrame=null;clearView();setBusy(false);}
+  PQCA.UnfoldingReferenceUI = { start,stop,readXRGeometry,version: VERSION, state: UIState, installPanel: installPanel, findCandidates: findCandidates, prepareView, commitView, clearView, selectCandidate, invalidate, exportSelected: exportSelected, updatePreview: updatePreview, updateViewerOverlay: updateViewerOverlay, clearViewerOverlay: clearViewerOverlay };
 
-  if (global.document) {
-    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', installPanel);
-    else installPanel();
+  if (global.document?.currentScript) {
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', start,{once:true});
+    else start();
   }
 })(typeof window !== 'undefined' ? window : globalThis);

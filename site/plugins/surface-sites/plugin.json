@@ -9,7 +9,7 @@
     "Tool"
   ],
   "activation": {
-    "onStartup": false
+    "onStartup": true
   },
   "dependencies": [{"id":"pqviewer.surface-builder","version":"0.1.0"}],
   "license": "MPL-2.0"

@@ -259,6 +259,7 @@ function commitAnalysis(result){
   return result;
 }
 function analyzeCurrent(){
+  if(!state.installed)return null;
   const S=getBridgeState(),bases=S?selectedBaseIndices(S):[];
   if(!bases.length){clearOverlay();return fail('Select one atom to inspect local symmetry.');}
   try{return commitAnalysis(prepareAnalysis(S,bases.at(-1),{cutoff:num(val('lslCutoff'),2.6),ligands:val('lslLigands'),maxLigands:Math.max(1,Math.floor(num(val('lslMaxLigands'),8))),periodic:checked('lslPeriodic')}));}
@@ -381,6 +382,7 @@ function drawOverlay(result){
   svg.classList.remove('hidden');
 }
 function tick(){
+  if(!state.installed)return;
   const current=getBridgeState();if(state.reportHash&&current&&state.reportHash!==structureHash(current))invalidateReport();
   if(!state.enabled || !checked('lslEnabled')){
     if(state.lastResult || (state.svg && !state.svg.classList.contains('hidden'))) clearOverlay();
@@ -462,24 +464,24 @@ function installUI(){
     const el=$(id); if(el) el.addEventListener('change', ()=>panelSetting(id));
   }
 }
+let listeners=null,pendingTick=null;
 function install(){
   if(state.installed) return;
-  injectCss();
-  installUI();
-  ensureOverlay();
-  const enableEl = $('lslEnabled');
-  state.enabled = !!(enableEl && enableEl.checked);
-  state.poll = global.setInterval(tick, 350);
-  global.addEventListener('resize', ()=>{ if(state.lastResult) drawOverlay(state.lastResult); });
-  const canvas = $('plot');
-  if(canvas) canvas.addEventListener('click', ()=>setTimeout(tick, 80), true);
-  document.addEventListener('keyup', ()=>setTimeout(tick, 80), true);
-  state.installed = true;
+  injectCss();installUI();ensureOverlay();
+  state.enabled=!!$('lslEnabled')?.checked;
+  state.installed=true;listeners=new AbortController();
+  const signal=listeners.signal;
+  state.poll=global.setInterval(tick,350);
+  global.addEventListener('resize',()=>{if(state.lastResult)drawOverlay(state.lastResult);},{signal});
+  const schedule=()=>{clearTimeout(pendingTick);pendingTick=setTimeout(tick,80);};
+  $('plot')?.addEventListener('click',schedule,{capture:true,signal});
+  document.addEventListener('keyup',schedule,{capture:true,signal});
   tick();
 }
-
+function stop(){if(!state.installed)return;state.installed=false;clearInterval(state.poll);clearTimeout(pendingTick);listeners?.abort();listeners=null;state.poll=null;state.enabled=false;clearResult();state.svg?.remove();state.svg=null;}
 // Reuse the same ideal geometry before the desktop SVG projection.
 function readXRGeometry(){
+  if(!state.installed)return [];
   invalidateReport();
   const r=state.lastResult;
   if(!r||!state.enabled||!checked('lslEnabled')||!checked('lslShowGhost'))return [];
@@ -490,8 +492,7 @@ function readXRGeometry(){
   if(len(polar)>1e-5)lines.push({a:center.position,b:add(center.position,mul(norm(polar),Math.max(meanBond*.75,len(polar)))),color:[1,.23,.19,.95]});
   return lines;
 }
-PQCA.LocalSymmetryLens = {readXRGeometry,version:VERSION, install, analyze:analyzeCurrent, prepareAnalysis, commitAnalysis, clearResult, drawOverlay, clearOverlay, panelSetting, invalidateReport, reportText, state};
-if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
-else install();
+PQCA.LocalSymmetryLens = {readXRGeometry,version:VERSION, install, stop, analyze:analyzeCurrent, prepareAnalysis, commitAnalysis, clearResult, drawOverlay, clearOverlay, panelSetting, invalidateReport, reportText, state};
+if(document.currentScript){if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install,{once:true});else install();}
 
 })(window);

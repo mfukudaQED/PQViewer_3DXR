@@ -9,7 +9,7 @@
     "Tool"
   ],
   "activation": {
-    "onStartup": false
+    "onStartup": true
   },
   "dependencies": [],
   "license": "MPL-2.0"

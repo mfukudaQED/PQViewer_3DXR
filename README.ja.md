@@ -74,3 +74,7 @@ Bader GUI：Field内のCP・経路・LP比較、独立Bader graph方式、CSV、
 Bader B5/B6：Yu–Trinkle重み・任意成分積分・運動エネルギー符号領域・離散科学境界のflux/tractionと残差。合成・PC・別窓・タッチ模擬確認。非直交開境界の重み法・連続重み境界・実材料精度は未確立。
 
 Bader平滑化表示：Voxel / Multi-label Surface Nets、制約付き平滑化、法線補間。科学領域・電荷・境界面積分は不変。合成非直交・周期・PC/別窓/タッチ模擬確認。連続zero-flux面ではない。
+
+## Plugin Architecture v2
+
+Core / Scientific Services / Official Plugins / External Plugins の4層。標準内蔵は表示切替のみ、独立Pluginは実行ON/OFFと派生資源解放。入力・設定は保持。主要演算は遅延取得するが共通コードは残る。外部ZIPは信頼済みローカルパッケージ限定。静的配布環境の動作確認を別途要する。 [利用ガイド](site/docs/guides/user-plugins.ja.md)。

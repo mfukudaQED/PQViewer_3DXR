@@ -136,7 +136,7 @@
     }
   }
   function currentGraph(){invalidate();return cfg().method==='bader'?PQCA.neighborGraph.state.baderGraph:PQCA.neighborGraph.state.graph;}
-  function buildGraph(){
+  function buildGraph(){if(!graphActive)return false;
     if(!hasState()||!S.atoms.length){say('No atoms.');return null;}
     const c=cfg();
     if(c.method==='bader')return buildBaderGraph();
@@ -244,10 +244,11 @@
     ['ngMethod','ngCutoff','ngCovalentScale','ngCovalentSkin','ngMaxCutoff','ngCrystalTol','ngPeriodic','ngSelfImages','ngMaxImageRange'].forEach(id=>{const e=q(id);if(e)e.addEventListener('change',()=>{if(cfg().method!=='bader')PQCA.neighborGraph.state.graph=null;updateGraphViews();say('Neighbor graph parameters changed. Press Build neighbor graph.');});});
   }
   function wrapSelectionUpdate(){
-    if(typeof window.updateSelectionPanel==='function'&&!window.updateSelectionPanel.__ngV2Wrapped){const old=window.updateSelectionPanel;window.updateSelectionPanel=function(){old.apply(this,arguments);try{invalidate();updateGraphViews();}catch(e){}};window.updateSelectionPanel.__ngV2Wrapped=true;}
+    if(typeof window.updateSelectionPanel==='function'&&!window.updateSelectionPanel.__ngV2Wrapped){const old=window.updateSelectionPanel;window.updateSelectionPanel=function(){old.apply(this,arguments);if(graphActive)try{invalidate();updateGraphViews();}catch(e){}};window.updateSelectionPanel.__ngV2Wrapped=true;}
   }
-  function init(){bindColorFix();bindGraphUI();wrapSelectionUpdate();syncColorInputsFromHex(q('selectedAtomColor')&&q('selectedAtomColor').value||'#ffcc00');}
-
-  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null,baderGraph:null},buildGraph,refreshBader,exportCSV,exportJSON,shell,invalidate,applySelectedAtomColor,clearSelectedAtomColor,histogram};
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0)); else setTimeout(init,0);
+  let graphActive=false;
+  function init(){if(graphActive)return;graphActive=true;if(!q('neighborGraphPanel'))bindGraphUI();wrapSelectionUpdate();}
+  function stop(){graphActive=false;PQCA.neighborGraph.state.graph=null;PQCA.neighborGraph.state.baderGraph=null;updateGraphViews();}
+  window.PQCA=window.PQCA||{}; PQCA.neighborGraph={version:PLUGIN_ID,state:{graph:null,baderGraph:null},buildGraph,refreshBader,exportCSV,exportJSON,shell,invalidate,applySelectedAtomColor,clearSelectedAtomColor,histogram,install:init,stop};
+  if(document.currentScript){const start=()=>{bindColorFix();init();syncColorInputsFromHex(q('selectedAtomColor')?.value||'#ffcc00');};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(start,0));else setTimeout(start,0);}
 })();

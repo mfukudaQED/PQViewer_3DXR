@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-bader-05**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-02**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -11,9 +11,9 @@ The root opens the inherited [3D viewer](viewer3d/preview/index.html). Do not us
 
 ## What's new in U1
 
-- Open **Plugins** using the button to the right of Control Panel in the upper-right dock. Use the vertical sliding switches for the original nine parent plugins (Builder, Interface Builder, Spglib / Symmetry, Polyhedra, Field, Reciprocal Space, Band unfolding, MD, Objects), or Show all / Hide all. Drag a grip or use the up/down buttons to change the Control Panel order; Reset order restores the default. Main visibility and order persist locally. OFF hides the corresponding settings even during search. Field contains Isosurface, Slice and the other existing Field tools.
+- Open **Plugins** using the button to the right of Control Panel in the upper-right dock. Use Built-in Features for visibility and Official Plugins / User Plugins for execution. Enable all / Disable all affect independent plugins only. Drag a grip or use the up/down buttons to change the Control Panel order; Reset order restores the default. Main visibility and order persist locally. OFF hides the corresponding settings even during search. Field contains Isosurface, Slice and the other existing Field tools.
 - Basic, Advanced and Expert remain in Control Panel and progressively disclose the existing settings. Atom symbols scale with the projected radius, and the combined symbol/index mode uses a subscript. All checked + Expert gives access to the inherited controls.
-- These switches affect settings visibility only; they do not clear data, change a mesh, alter a calculation or stop an active Slice session.
+- Built-in switches affect visibility only. Independent plugin OFF stops owned computation and releases derived drawing resources while retaining source data and settings; active protected sessions must be closed first.
 - In U6, Main and Control popout share presentation preferences. Slice has its own detail selector.
 - Standard Builder, Selection, shared source loading and the other inherited controls remain available.
 
@@ -29,7 +29,7 @@ Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows th
 
 ## U6: plugin hierarchy and shared Control settings
 
-- Ten parent plugin groups, including Speck, organize the existing controls. Twelve additional plugin entries register existing controls and setting metadata with the shared host.
+- Built-in features and independent plugins organize the existing controls and share the host.
 - Polyhedra lighting is under Polyhedra. Basic / Advanced / Expert progressively disclose settings.
 - Main and the Control popout share plugin visibility, ordering and detail level. Visibility and order persist locally; detail level is session-only. Slice retains its own detail selector.
 - Additional existing settings synchronize through Main, including representative rapid setting changes. Changing the 3D BZ neighbor range in the popout rebuilds the zone from an existing 3D k-path. Dynamic Field/Lagrange choices follow Main.
@@ -39,7 +39,7 @@ Use local XYZ/CIF, Cube and supported FieldCube files. Open auxiliary windows th
 
 | Feature | What to try |
 | --- | --- |
-| Plugin visibility | Ten parent and ten child switches; parent OFF takes precedence without losing child preferences. Main and Control share settings. |
+| Plugin visibility | Built-in Features, Official Plugins and User Plugins; parent OFF takes precedence without losing child preferences. Main and Control share settings. |
 | Local analysis | Build Neighbor Graph, select coordination shells, export CSV/JSON; analyze a selected atom with Local Symmetry Lens. |
 | Reciprocal space | Generate 2D and 3D BZ independently, display both, and export each dimensional result. |
 | Band unfolding | Find and select reference candidates, show mapping and reference cell, preview/export supported formats. |
@@ -96,7 +96,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status
 
-Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck P1 receiver deployment is independent; Live Sync is unavailable. Plugin visibility does not unload runtime modules. Existing capacity limits remain.
+Representative Chromium development checks cover the features above. This is a test version, not a stable release or formal scientific acceptance. Crop with Unfolding/Lens, all MD/Field combinations, all inherited operations, physical-device Safari/touch and complete PNG overlay/label pixel fidelity remain unverified. Main PNG includes supported BZ, unfolding and Lens graphics, not panel controls; other overlays such as symmetry arrows are not fully covered. Speck P1 receiver deployment is independent; Live Sync is unavailable. Independent plugins release derived resources when disabled; shared code and JavaScript module caches may remain. Existing capacity limits remain.
 
 ## License and source
 
@@ -121,3 +121,7 @@ Bader GUI: critical point, path and LP comparison controls in Field, separate to
 Bader B5/B6: fractional Yu–Trinkle volume integration, scalar/vector/tensor field components, kinetic sign regions, discrete scientific boundary flux/traction and residuals. Synthetic tests and desktop/detached/touch emulation passed; mixed/open skew weighted integration, continuous weighted surfaces and real-material accuracy are not established.
 
 Bader smooth display: Voxel / multi-label Surface Nets, constrained smoothing and optional smooth normals. Scientific labels, charge and boundary integrals are unchanged. Synthetic skew/periodic and desktop/detached/touch-emulated checks passed; not a reconstructed continuous zero-flux surface.
+
+## Plugin Architecture v2
+
+Four layers: Core, Scientific Services, Official Plugins and External Plugins. Built-in features are always available; independent plugins load computational modules on demand and release derived resources on OFF, retaining inputs and preferences. Shared code and ESM caches may remain. User Plugins manages trusted local ZIPs, not arbitrary remote scripts. Static delivery compatibility must be checked separately. See the [user plugin guide](docs/guides/user-plugins.ja.md), [Selection Distance](docs/guides/examples/selection-distance.zip) and [Field Summary](docs/guides/examples/field-summary.zip).

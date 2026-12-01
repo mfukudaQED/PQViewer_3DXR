@@ -8,7 +8,7 @@
     "Representation3D"
   ],
   "activation": {
-    "onStartup": false
+    "onStartup": true
   },
   "dependencies": [
     {

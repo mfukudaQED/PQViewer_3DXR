@@ -19,9 +19,9 @@
   if (globalScope) {
     const pqca = globalScope.PQCA = globalScope.PQCA || {};
     pqca.OpenMXMD = Object.assign(pqca.OpenMXMD || {}, api);
-    if (globalScope.document && typeof api.installUi === 'function') {
+    if (globalScope.document?.currentScript && typeof api.installUi === 'function') {
       const install = () => {
-        api.installUi();
+        api.mountPlugin();
         // Main owns the frame session and the single draw hook.
       };
       if (globalScope.document.readyState === 'loading') globalScope.document.addEventListener('DOMContentLoaded', install, { once: true });
@@ -700,6 +700,7 @@
   let loadGeneration=0;
   function prepareLoad(){
     if(typeof document==='undefined')return null;
+    if(!pluginActive)throw Error('MD unavailable: enable MD in Plugins first');
     const owner=globalThis.pqcaValidatedOwner;
     if(!owner||owner.isBlocked()&&!getAdapter().sessionToken)throw Error('Viewer busy');
     return {revision:owner.readRevision(),generation:++loadGeneration};
@@ -728,7 +729,7 @@
   }
   function setFrame(index) { return typeof document==='undefined'?getAdapter().setFrame(index):ensurePlaybackController().seek(index); }
   function stop(options = {}) { loadGeneration++;return typeof document==='undefined'?getAdapter().stop(options):ensurePlaybackController().stop(options); }
-  function getViewerAdapterState() { return getAdapter().getPlaybackState(); }
+  function getViewerAdapterState() { if(typeof document!=='undefined'&&!pluginActive)return Object.freeze({loaded:false,sourceName:null,currentFrame:-1,frameCount:0,hasSnapshot:false});return getAdapter().getPlaybackState(); }
 
 
   class PlaybackController {
@@ -887,6 +888,19 @@
   let playbackController = null;
   let uiInstalled = false;
   let uiDisposers = [];
+  let pluginActive=false,savedPluginSettings={};
+  function mountPlugin(){
+    if(pluginActive)return;pluginActive=true;
+    if(!installUi()){pluginActive=false;throw Error('MD panel unavailable');}
+    for(const [id,value] of Object.entries(savedPluginSettings)){const el=uiElement(id);if(el){if(el.type==='checkbox')el.checked=value;else el.value=value;}}
+    ensurePlaybackController().configure(readPlaybackOptions());configurePhysicalVisualization(readPhysicalOptions());
+  }
+  function stopPlugin(){
+    if(!pluginActive)return;if(activeAdapter?.trajectory)throw Error('Stop the active MD trajectory first');
+    const tab=uiElement('pqcaOpenmxMdTab');
+    savedPluginSettings=Object.fromEntries([...(tab?.querySelectorAll('input[id],select[id]')||[])].filter(el=>el.type!=='file'&&el.id!=='pqcaMdFrame').map(el=>[el.id,el.type==='checkbox'?el.checked:el.value]));
+    pluginActive=false;loadGeneration++;initialRows=null;dispose();document.getElementById('pqcaMdSelectionPhysical')?.remove();
+  }
 
   function dispatchEventSafe(name, detail) {
     if (typeof globalThis.CustomEvent === 'function' && typeof globalThis.dispatchEvent === 'function') {
@@ -996,6 +1010,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
 
   let initialRows=null;
   function syncInitialSpin(state,mdActive){
+    if(typeof document!=='undefined'&&!pluginActive)return;
     if(mdActive){initialRows=null;return;}
     const rows=state.displayAtoms||state.atoms;
     if(rows===initialRows&&physicalVisualization.frame?.source==="initial")return;
@@ -1384,6 +1399,7 @@ precision highp float;in vec4 vColor;in vec3 vAView;in vec3 vBView;in vec2 vRadi
     getState: getViewerAdapterState,
     PlaybackController,
     installUi,
+    mountPlugin,stopPlugin,
     play,
     pause,
     dispose,

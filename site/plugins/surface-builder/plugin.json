@@ -8,7 +8,7 @@
     "Tool"
   ],
   "activation": {
-    "onStartup": false
+    "onStartup": true
   },
   "dependencies": [
     {
@@ -16,5 +16,6 @@
       "version": "0.1.0"
     }
   ],
-  "license": "MPL-2.0"
+  "license": "MPL-2.0",
+  "classification": "service"
 }

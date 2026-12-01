@@ -11,7 +11,12 @@ try{
   throw e;
 }
 import {openAutomationBrowser} from "./automation-browser.js";
-const writable=process.argv.includes("--allow-write");
+let writable=false;const trustedPlugins=[];
+for(let i=2;i<process.argv.length;i++){
+  if(process.argv[i]==="--allow-write")writable=true;
+  else if(process.argv[i]==="--trusted-plugin"&&process.argv[i+1]&&!process.argv[i+1].startsWith("--"))trustedPlugins.push(process.argv[++i]);
+  else throw Error("Invalid MCP startup option");
+}
 const object=properties=>({type:"object",properties,required:Object.keys(properties),additionalProperties:false});
 const recipe={type:"object",properties:{schemaVersion:{type:"integer",enum:[1]},steps:{type:"array",minItems:1,maxItems:100,items:object({command:{type:"string"},args:{type:"object"}})}},required:["schemaVersion","steps"],additionalProperties:false};
 const revision=object({structureId:{type:"string"},revision:{type:"integer"},stateEpoch:{type:"integer"}});
@@ -31,7 +36,7 @@ const definitions=[
 ];
 const server=new Server({name:"pqviewer-automation",version:"0.1.0"},{capabilities:{tools:{}}});
 let browserPromise;
-const browser=()=>browserPromise??=openAutomationBrowser().catch(e=>{browserPromise=null;throw e;});
+const browser=()=>browserPromise??=openAutomationBrowser({trustedPlugins}).catch(e=>{browserPromise=null;throw e;});
 server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:definitions}));
 server.setRequestHandler(CallToolRequestSchema,async req=>{
   try{

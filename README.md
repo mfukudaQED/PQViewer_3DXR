@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-bader-05.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Plugin visibility hides settings; it does not unload modules. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-v2-02.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 
@@ -109,3 +109,7 @@ Bader GUI: critical point, path and LP comparison controls in Field, separate to
 Bader B5/B6: fractional Yu–Trinkle volume integration, scalar/vector/tensor field components, kinetic sign regions, discrete scientific boundary flux/traction and residuals. Synthetic tests and desktop/detached/touch emulation passed; mixed/open skew weighted integration, continuous weighted surfaces and real-material accuracy are not established.
 
 Bader smooth display: Voxel / multi-label Surface Nets, constrained smoothing and optional smooth normals. Scientific labels, charge and boundary integrals are unchanged. Synthetic skew/periodic and desktop/detached/touch-emulated checks passed; not a reconstructed continuous zero-flux surface.
+
+## Plugin Architecture v2
+
+Four layers: Core, Scientific Services, Official Plugins and External Plugins. Built-in features are always available; independent plugins load computational modules on demand and release derived resources on OFF, retaining inputs and preferences. Shared code and ESM caches may remain. User Plugins manages trusted local ZIPs, not arbitrary remote scripts. Static delivery compatibility must be checked separately. See the [user plugin guide](site/docs/guides/user-plugins.ja.md), [Selection Distance](site/docs/guides/examples/selection-distance.zip) and [Field Summary](site/docs/guides/examples/field-summary.zip).

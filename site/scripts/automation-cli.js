@@ -3,13 +3,14 @@ import {readFile,writeFile,stat} from "node:fs/promises";
 import {resolve,dirname,basename} from "node:path";
 import {openAutomationBrowser} from "./automation-browser.js";
 const method=process.argv[2]||"list";
-if(!["list","describe","inspect","plan","run"].includes(method))throw Error("Usage: npm run automation -- list|describe|inspect|plan|run [--recipe FILE] [--output-dir DIR]");
-let recipePath=null,outputDir=null;
+if(!["list","describe","inspect","plan","run"].includes(method))throw Error("Usage: npm run automation -- list|describe|inspect|plan|run [--recipe FILE] [--output-dir DIR] [--trusted-plugin ZIP]");
+let recipePath=null,outputDir=null;const trustedPlugins=[];
 for(let i=3;i<process.argv.length;i+=2){
   const key=process.argv[i],value=process.argv[i+1];
   if(!value)throw Error("Missing option value: "+key);
   if(key==="--recipe"&&!recipePath&&["plan","run"].includes(method))recipePath=resolve(value);
   else if(key==="--output-dir"&&!outputDir&&method==="run")outputDir=resolve(value);
+  else if(key==="--trusted-plugin")trustedPlugins.push(resolve(value));
   else throw Error("Invalid option: "+key);
 }
 async function boundedText(path,limit){
@@ -41,7 +42,7 @@ if(["describe","plan","run"].includes(method)){
   if(recipePath)input=await hydrate(input,dirname(recipePath));
 }
 if(outputDir&&!(await stat(outputDir)).isDirectory())throw Error("Output directory must already exist");
-const browser=await openAutomationBrowser();
+const browser=await openAutomationBrowser({trustedPlugins});
 try{
   let result;
   if(method==="run"){
@@ -49,7 +50,7 @@ try{
     result=await browser.call("run",input,plan.ownerRevision);
     if(outputDir){
       for(const meta of await browser.call("listArtifacts")){
-        const a=await browser.call("getArtifact",meta.id),name=a.id+(a.mimeType==="image/png"?".png":".json");
+        const a=await browser.call("getArtifact",meta.id),name=a.id+(a.mimeType==="image/png"?".png":a.mimeType==="text/csv"?".csv":".json");
         const path=resolve(outputDir,name);
         await writeFile(path,a.encoding==="base64"?Buffer.from(a.data,"base64"):a.data,{flag:"wx"});
         (result.artifacts??=[]).push({...meta,path});

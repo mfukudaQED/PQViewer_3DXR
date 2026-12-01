@@ -175,7 +175,9 @@
     global.removeEventListener('message',session.handler);
     clearTimeout(session.timer);session=null;
   }
+  let bridgeActive=false;
   function sendToSpeck(){
+    if(!bridgeActive)return false;
     let peer=null;
     try{
       if(session){report('A Speck transfer is already pending');return false;}
@@ -217,6 +219,7 @@
   function pingSpeck(){report(session?'Speck Crystal transfer pending.':'Use Send to speck to start a new P1 transfer.');return false;}
   function clearPending(){try{global.localStorage.removeItem(STORAGE_KEY);}catch(_){} report('Cleared pending speck payload.');}
   function installUi(){
+    bridgeActive=true;if($('sendToSpeckBtn'))return;
     const html='<span class="subTitle">&lt;Speck bridge&gt;</span><button id="sendToSpeckBtn" type="button">Send to speck</button><button id="exportSpeckJsonBtn" type="button">Export speck JSON</button><button id="clearSpeckPendingBtn" type="button">Clear pending</button><button id="pingSpeckBtn" type="button">Ping speck</button><label>speck URL <input id="pqcaSpeckUrl" type="text" value="'+DEFAULT_SPECK_URL+'" style="width:14em"></label><label><input id="pqcaSpeckSelectedOnly" type="checkbox"> selected only</label><label><input id="pqcaSpeckExplicitBonds" type="checkbox" checked> explicit bonds</label><label><input id="pqcaSpeckSubcellLines" type="checkbox"> subcell lines</label><label>frame <input class="miniNum" id="pqcaSpeckRepX" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepY" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepZ" type="number" min="1" step="1" value="1"></label><label>center <select id="pqcaSpeckCenterMode"><option selected value="cell">cell</option><option value="atoms">atoms</option><option value="none">none</option></select></label><label><input id="pqcaSpeckSyncCamera" type="checkbox" checked> camera metadata</label><label><input id="pqcaSpeckLiveSync" type="checkbox"> live sync</label><span class="small" id="pqcaSpeckStatus">Phase 4 merged bridge: ready.</span>';
     let row=$('pqcaSpeckBridgeControls');
     if(!row){ row=document.createElement('div'); row.className='subgrp'; row.id='pqcaSpeckBridgeControls'; const anchor=$('exportSceneBtn'); const parent=anchor&&anchor.parentElement?anchor.parentElement:document.querySelector('.appToolbar'); if(parent) parent.appendChild(row); }
@@ -227,8 +230,8 @@
     report('Speck bridge controls installed: ' + BRIDGE_VERSION + '.');
   }
   // P1 transfers a committed structure only. Legacy export remains local.
-  PQCA.SpeckBridge={version:BRIDGE_VERSION, storageKey:STORAGE_KEY, buildPayload:buildPayload, sendToSpeck:sendToSpeck, exportJson:exportJson, clearPending:clearPending, pingSpeck:pingSpeck, installUi:installUi};
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', installUi); else installUi();
+  PQCA.SpeckBridge={version:BRIDGE_VERSION, storageKey:STORAGE_KEY, buildPayload:buildPayload, sendToSpeck:sendToSpeck, exportJson:exportJson, clearPending:clearPending, pingSpeck:pingSpeck, installUi:installUi,stop:()=>{bridgeActive=false;closeSession();}};
+  if(document.currentScript){if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', installUi); else installUi();}
 })(window);
 
 /* --- Appearance / Rendering foldTab relocation patch --- */
@@ -317,6 +320,5 @@
   }
   global.PQCA = global.PQCA || {};
   global.PQCA.SpeckBridgeUiPatch = {version: PATCH_VERSION, relocate: relocateSpeckBridgeControls, patchInstallUi: patchInstallUi};
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  if(document.currentScript){if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);else init();}
 })(window);

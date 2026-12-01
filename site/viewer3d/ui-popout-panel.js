@@ -1020,6 +1020,8 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
         ops.set("unfolding.select",{validate:a=>exact(a,["rank"])&&Number.isSafeInteger(a.rank)&&[...panel.querySelectorAll("#pqunfoldCandidateList button[data-pqunfold-rank]")].some(b=>Number(b.dataset.pqunfoldRank)===a.rank),apply:a=>legacyPanelAction("unfolding.select",a)});
         ops.set("lagrange.setting",{validate:a=>exact(a,["id","value"])&&lagrangeFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.setting",a,alive,expected)});
         ops.set("lagrange.control",{validate:a=>exact(a,["action"])&&Object.entries(lagrangeButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("lagrange.control",a,alive,expected)});
+        ops.set("userPlugin.setting",{validate:a=>exact(a,["id","value"])&&typeof a.id==="string"&&a.id.startsWith("pqv-user-")&&available(a.id)&&getControl(a.id).dataset.pqvUserSetting==="1"&&(typeof a.value==="boolean"||typeof a.value==="string"&&a.value.length<=1024||Number.isFinite(a.value)),applyAsync:(a,expected,alive)=>legacyPanelAction("userPlugin.setting",a,alive,expected)});
+        ops.set("userPlugin.command",{validate:a=>exact(a,["id"])&&typeof a.id==="string"&&a.id.startsWith("pqv-user-")&&available(a.id)&&getControl(a.id).dataset.pqvUserCommand==="1",applyAsync:(a,expected,alive)=>legacyPanelAction("userPlugin.command",a,alive,expected)});
         ops.set("bader.setting",{validate:a=>exact(a,["id","value"])&&baderFields.includes(a.id)&&available(a.id),applyAsync:(a,expected,alive)=>legacyPanelAction("bader.setting",a,alive,expected)});
         ops.set("bader.control",{validate:a=>exact(a,["action"])&&Object.entries(baderButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("bader.control",a,alive,expected)});
         ops.set("source.control",{validate:a=>exact(a,["action"])&&Object.entries(sourceButtons).some(([id,action])=>action===a.action&&available(id)),applyAsync:(a,expected,alive)=>legacyPanelAction("source.control",a,alive,expected)});
@@ -1258,7 +1260,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
   }});
   operations.set("panel.refresh",{validate:a=>exact(a,[])&&initialized&&samePage(),apply:()=>{renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();}});
   host=createPopoutHost({local,peer,origin,kind,token,operations,readRevision:owner.readRevision,
-    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files"||mdSceneDisplay.has(action)||action==="appearance.structureOpacity")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.cropActive()||owner.sourceActive())&&!owner.sourceBusy()&&["reciprocal.control","unfolding.control","unfolding.select","analysis.localSymmetry","extension.setting"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
+    isBlocked:action=>!samePage()||owner.isBlocked()&&!(!owner.selectionBlocked()&&(owner.frameActive()&&(action==="md.control"||action==="md.files"||mdSceneDisplay.has(action)||action==="appearance.structureOpacity")||owner.sourceActive()&&!owner.cropActive()&&["source.periodic","source.files","source.control","source.setting","io.files","io.exportView","lagrange.setting","lagrange.control"].includes(action)||owner.cropActive()&&["crop.setting","io.exportView"].includes(action)||(owner.cropActive()||owner.sourceActive())&&!owner.sourceBusy()&&["reciprocal.control","unfolding.control","unfolding.select","analysis.localSymmetry","extension.setting","userPlugin.command"].includes(action)||(owner.frameActive()||owner.sourceActive()||owner.cropActive())&&["panel.fold","panel.refresh","panel.collapseAll","panel.search","atom.pick","selection.clear"].includes(action))),onClose:cleanup});
   timer=local.setInterval(()=>{
     if(peer.closed){host.dispose();return;}
     if(!host.ready)return;
@@ -1269,6 +1271,11 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         if(!root)throw Error("Original panel root missing");
         copyStyles(peer.document);renderClone(peer,srcPanel,root,state);stamp();syncSearch();initialized=true;
       }else if(peer.document.getElementById("pqcaPopoutLiveSync")?.checked&&(!owner.isBlocked()||owner.frameActive()||(owner.sourceActive()||owner.cropActive())&&!owner.selectionBlocked())){
+        // Lifecycle changes can add or remove entire plugin groups after the popup opens.
+        if(kind==="control"&&!root.dataset.pqcaBuilderDraft&&!root.dataset.pqcaObjectDraft&&!root.dataset.pqcaSearchDraft&&!state.clone.querySelector("[data-pqca-setting-draft]")&&!state.clone.ownerDocument.activeElement?.matches("input,select,textarea")){
+          const signature=panel=>[...panel.querySelectorAll(".grp[id],details.foldTab[id]")].map(n=>n.id).sort().join("|");
+          if(signature(srcPanel)!==signature(state.clone)){renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();return;}
+        }
         const draftIds=kind==="selection"?[...(root.dataset.pqcaCoordDraft?Object.values(coordFields).flat():[]),...(root.dataset.pqcaColorDraft?selectedColorFields:[])]:kind==="control"&&root.dataset.pqcaBuilderDraft?builderFields:[];
         if(kind==="control"&&root.dataset.pqcaObjectDraft)draftIds.push(...[...state.clone.querySelectorAll("#pqcaObjTransformEditor input[id],#pqcaObjTransformEditor select[id]")].map(el=>el.id));
         const draft=draftIds.map(id=>{const el=state.clone.querySelector("#"+id);return [id,el?.value,el?.type==="checkbox"?el.checked:null];});
@@ -1404,6 +1411,7 @@ export function startLegacyPanelClient(local=window){
     }
     if(kind==="control"&&el.closest("#pqcaObjTransformEditor"))return;
     if(kind==="control"&&structureCropSetting(el.id)){if(!beginAsync("crop.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Crop setting unavailable");return;}
+    if(kind==="control"&&el.dataset.pqvUserSetting==="1"){if(!beginAsync("userPlugin.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Plugin setting unavailable");return;}
     if(kind==="control"&&baderFields.includes(el.id)){if(!beginAsync("bader.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Bader setting unavailable");return;}
     if(kind==="control"&&lagrangeFields.includes(el.id)){if(!beginAsync("lagrange.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Lagrange setting unavailable");return;}
     if(kind==="control"&&localSourceSetting(el.id)){if(!beginAsync("source.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Source setting unavailable");return;}
@@ -1472,6 +1480,7 @@ export function startLegacyPanelClient(local=window){
   function click(e){
     if(!e.isTrusted)return;
     const b=e.target.closest?.("button");
+    if(kind==="control"&&b?.dataset.pqvUserCommand==="1"&&root.contains(b)){e.preventDefault();if(!beginAsync("userPlugin.command",{id:b.id}))local.alert("Plugin command unavailable");return;}
     if(kind==="selection"&&b&&root.contains(b)){
       if(["applySelectedAtomColorBtn","clearSelectedAtomColorBtn"].includes(b.id)){
         e.preventDefault();const action=b.id==="applySelectedAtomColorBtn"?"selection.color":"selection.clearColor";
