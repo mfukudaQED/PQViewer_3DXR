@@ -74,16 +74,9 @@ export function findCriticalPoints(s,opt={},progress=()=>{}){
  const idx=(i,j,k)=>((i*n[1]+j)*n[2]+k)*3;
  for(let i=0;i<n[0];i++)for(let j=0;j<n[1];j++)for(let k=0;k<n[2];k++)g.set(I.nodeGradient([i,j,k]),idx(i,j,k));
  let candidates=0,failed=0;
- const counts=n.map((x,a)=>s.periodic[a]?x:x-1);
- for(let i=0;i<counts[0];i++){for(let j=0;j<counts[1];j++)for(let k=0;k<counts[2];k++){
-  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];let density=0;
-  for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++){
-   const t=idx((i+a)%n[0],(j+b)%n[1],(k+c)%n[2]);density=Math.max(density,s.values[t/3]*s.factor);
-   for(let d=0;d<3;d++){lo[d]=Math.min(lo[d],g[t+d]);hi[d]=Math.max(hi[d],g[t+d]);}
-  }
-  if(density<minDensity||lo.some((x,a)=>x>0||hi[a]<0))continue;
-  if(++candidates>maxCandidates)throw Error("Critical point candidate budget exceeded; increase density cutoff");
-  const seed=world(s,[i+.5,j+.5,k+.5]);let p=seed,ev=null;
+ // Share exactly the same bounded Newton refinement for both seed sources.
+ function refine(seed){
+  let p=seed,ev=null;
   for(let step=0;step<40;step++){
    ev=I.evaluate(p);if(!ev||ev.rho<minDensity)break;
    const r=norm(ev.gradient);if(r<=gradTol)break;
@@ -93,11 +86,38 @@ export function findCriticalPoints(s,opt={},progress=()=>{}){
    let accepted=false;for(let l=0;l<10;l++){const next=add(p,mul(d,2**-l)),e=I.evaluate(next,1);if(e&&norm(e.gradient)<r&&norm(sub(next,seed))<=2*Math.max(...s.grid.map(norm))){p=next;accepted=true;break;}}if(!accepted)break;
   }
   ev=I.evaluate(p);
-  if(!ev||ev.rho<minDensity||norm(ev.gradient)>gradTol||I.inv(p).some((x,a)=>!s.periodic[a]&&(x<=1e-6||x>=n[a]-1-1e-6))){failed++;continue;}
-  p=I.canonical(p);if(pts.some(x=>imagesWithin(s,p,x.position,merge).length))continue;
-  const cl=classifyHessian(ev.hessian,eigTol),match=cl.type==="NCP"?nuclearMatch(s,p,opt.captureRadius??.35):null;
+  if(!ev||ev.rho<minDensity||norm(ev.gradient)>gradTol||I.inv(p).some((x,a)=>!s.periodic[a]&&(x<=1e-6||x>=n[a]-1-1e-6)))return null;
+  return {p:I.canonical(p),ev};
+ }
+ function addPoint({p,ev},maximaOnly=false){
+  if(pts.some(x=>imagesWithin(s,p,x.position,merge).length))return;
+  const cl=classifyHessian(ev.hessian,eigTol);
+  if(maximaOnly&&cl.type!=="NCP")return;
+  const match=cl.type==="NCP"?nuclearMatch(s,p,opt.captureRadius??.35):null;
   pts.push({id:pts.length,position:p,rho:ev.rho,gradientNorm:norm(ev.gradient),...cl,atomIndex:match?.atomIndex??null,atomImage:match?.image??null,attractorKind:cl.type==="NCP"?(match?"nuclear":"non-nuclear"):null});
+ }
+ const counts=n.map((x,a)=>s.periodic[a]?x:x-1);
+ for(let i=0;i<counts[0];i++){for(let j=0;j<counts[1];j++)for(let k=0;k<counts[2];k++){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];let density=0;
+  for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++){
+   const t=idx((i+a)%n[0],(j+b)%n[1],(k+c)%n[2]);density=Math.max(density,s.values[t/3]*s.factor);
+   for(let d=0;d<3;d++){lo[d]=Math.min(lo[d],g[t+d]);hi[d]=Math.max(hi[d],g[t+d]);}
+  }
+  if(density<minDensity||lo.some((x,a)=>x>0||hi[a]<0))continue;
+  if(++candidates>maxCandidates)throw Error("Critical point candidate budget exceeded; increase density cutoff");
+  const result=refine(world(s,[i+.5,j+.5,k+.5]));
+  if(!result){failed++;continue;}
+  addPoint(result);
  }progress(.75*(i+1)/counts[0]);}
+ // Nuclear positions are additional seeds, never forced critical points.
+ for(const atom of s.atoms){
+  const p=atom.position;if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))continue;
+  const q=I.inv(p);if(q.some((x,a)=>!Number.isFinite(x)||!s.periodic[a]&&(x<0||x>n[a]-1)))continue;
+  if(++candidates>maxCandidates)throw Error("Critical point candidate budget exceeded; increase density cutoff");
+  const result=refine(I.canonical(p));
+  if(!result){failed++;continue;}
+  addPoint(result,true);
+ }
  return {points:pts,candidates,failed,interpolation:"C2 quintic Hermite",minDensity,gradientTolerance:gradTol,eigenTolerance:eigTol,mergeRadius:merge};
 }
 export function traceGradient(s,I,start,maxima,opt={}){

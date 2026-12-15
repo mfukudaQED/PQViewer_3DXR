@@ -7,8 +7,10 @@ const filtered="pqvPluginUiFiltered";
 // Stable UI group identities are independent of plugin activation and scientific state.
 const parents=[
   ["file-data","File / Data",[],["File / Data"]],
+  ["blender-export","Blender Export",["blenderExportGroup"],[]],
   ["appearance","Appearance / Rendering",[],["Appearance / Rendering"]],
   ["atoms-bonds","Atoms / Bonds",[],["Atoms / Bonds"]],
+  ["materials","Materials",["materialsGroup"],[]],
   ["polyhedra","Polyhedra",["polyhedraPanel","neighborGraphPanel"],[]],
   ["supercell","Supercell / Periodic",[],["Supercell / Periodic"]],
   ["md","MD",["pqcaOpenmxMdTab"],[]],
@@ -28,8 +30,8 @@ const parents=[
 ];
 const corePanels=new Set(["file-data","appearance","atoms-bonds","supercell","camera-view","keymap","debug-status"]);
 const functionalSections=new Map([
-  ["File / Data",["file-data"]],
-  ["Structure Display",["appearance","atoms-bonds","polyhedra","supercell","md","camera-view"]],
+  ["File / Data",["file-data","blender-export"]],
+  ["Structure Display",["appearance","atoms-bonds","materials","polyhedra","supercell","md","camera-view"]],
   ["Symmetry Analysis",["symmetry","local-symmetry"]],
   ["Reciprocal Space",["reciprocal","unfolding"]],
   ["Structure Building",["builder","interface"]],
@@ -121,7 +123,7 @@ function preference(raw={}){
   }
   const expanded=Object.fromEntries(visibilityKeys.map(k=>[k,raw?.expanded?.[k]??["polyhedra","builder","surface-builder"].includes(k)]));
   if(raw?.panelOrder!==1){expanded.builder=true;}
-  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded,order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,corePanels.has(k)||(raw?.analysisDefaults===1?raw?.visible?.[k]!==false:!["neighbor-graph","local-symmetry"].includes(k)&&raw?.visible?.[k]!==false)]))};
+  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded,order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,corePanels.has(k)||(["materials","blender-export"].includes(k)?raw?.visible?.[k]===true:raw?.analysisDefaults===1?raw?.visible?.[k]!==false:!["neighbor-graph","local-symmetry"].includes(k)&&raw?.visible?.[k]!==false)]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
 function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:[...state.order,...(state.prefs.pendingOrder||[]).filter(k=>!state.order.includes(k))],visible:{...(state.prefs.pendingVisible||{}),...state.visible},expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1,functionalOrder:1,panelOrder:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
@@ -273,6 +275,7 @@ function style(doc){
 #controlPanel .controlSearchBox[hidden]{display:none!important}
 #pqvControlTop{position:sticky;top:var(--pqvControlTopInset,36px);z-index:3;background:#fbfbfb;padding:1px 0 0;isolation:isolate}
 .pqcaPopoutWrap #pqvControlTop{z-index:9}
+.pqcaPopoutWrap :is(#materialsGroup,#blenderExportGroup){display:none!important}
 #pqvControlTop .controlSearchBox{position:static;z-index:auto}
 #pqvControlTop #pqvSettingsDetail{margin-bottom:4px}
 @media(max-width:720px){#pqvPluginsPanel{width:calc(100vw - 24px)}}
@@ -310,6 +313,7 @@ export function refreshPluginPanel(root){
   arrangeGroups(root,state,desired);
   if(!find(root,"controlSearchInput")?.value.trim()){
     filterParameters(root,state.schemas(),state,undefined,desired);
+    for(const el of root.querySelectorAll("[data-pqv-min-level]")){const hide=levels.indexOf(el.dataset.pqvMinLevel)>levels.indexOf(state.level);const focused=hide&&el.contains(root.ownerDocument.activeElement);if(focused)state.focusExempt.add(el);mark(el,hide&&!focused,desired);}
     const light=find(root,"polyLightMode")?.closest("details"),focused=light?.contains(root.ownerDocument.activeElement);
     if(light&&state.level==="basic"&&focused)state.focusExempt.add(light);
     mark(light,state.level==="basic"&&!focused,desired);

@@ -35,10 +35,11 @@ function localSourceSetting(id){
   return /^pqv(?:Iso|Field)Cb(?:Visible|Title|Cmap|RangeMode|Min|Max|Format|Digits|Decimals|Font|FontSize)$/.test(id)||["pqviewerShowIso","pqviewerShowIsoPositive","pqviewerShowIsoNegative","pqviewerIsoOpacity","pqviewerIsoPositiveColor","pqviewerIsoNegativeColor","pqviewerIsoColormap","pqviewerIsoValue","pqviewerIsoGaussian","pqviewerIsoGaussianSigma","pqviewerIsoColorMode","pqviewerShowField","pqviewerFieldRepresentation","pqviewerFieldScale","pqviewerFieldStride","pqviewerFieldNormalize","pqviewerFieldAnchorMode","pqviewerFieldColorMode","pqviewerFieldSolidColor","pqviewerFieldOpacity","pqviewerShowFieldColorbar","pqvTensorShape","pqvTensorDegenerateEps","pqvFieldMaxGlyphsDF","pqvFieldDebounceMs","pqvDropStrictExtensions","pqvLargeFileWorkerThreshold","pqvCropIsoEnable","pqvCropIsoFillCaps","pqvCropFieldEnable","pqvFieldClipEnable","pqvFieldClipMin","pqvFieldClipMax","pqvCropIsoUseCommon","pqvCropFieldUseCommon","pqvCropUseCommon"].includes(id)||/^pqvCrop(?:Iso|Field)?(?:Coord|[XYZ](?:Min|Max)(?:Slider)?)$/.test(id);
 }
 const sourceButtons=Object.freeze({pqviewerFeaturesClearDataBtn:"clear",pqviewerBuildIsoBtn:"buildIso",pqviewerClearIsoBtn:"clearIso",pqviewerBuildFieldBtn:"buildField"});
-const surfaceFields=["surfaceH","surfaceK","surfaceL","surfaceOffset","surfacePreviewVisible","surfaceSlabThickness","surfaceSlabLayers","surfaceRepeatU","surfaceRepeatV","surfaceMergeTol","surfaceLayerTol","surfaceTopTermination","surfaceBottomTermination","surfaceCenterSlab","surfaceVacuum","surfaceVacMode","surfaceSide","surfaceSite_top","surfaceSite_bridge","surfaceSite_hollow3","surfaceAdsHeight","surfaceMarkerSize","surfaceBondCutoff","surfaceAdsorbate","surfaceElementFilter","surfaceLayerOnly","surfaceLayerDepth","surfaceSiteTol","surfaceSelectedSite","surfaceShowSiteLabels","surfaceSiteLabelMode","adsMolPreset","adsMolAtomElement","adsMolAnchor","adsMolHeight","adsMolTilt","adsMolAzimuth","adsMolMinDist","adsMolBlockClose","adsMolCoverage","adsMolRandomCount","adsMolSiteMinDist"];
+const surfaceFields=["surfaceH","surfaceK","surfaceL","surfaceOffset","surfacePreviewVisible","surfaceSlabThickness","surfaceSlabLayers","surfaceRepeatU","surfaceRepeatV","surfaceCellPreset","surfaceRotation","surfaceMatrix00","surfaceMatrix01","surfaceMatrix10","surfaceMatrix11","surfaceMergeTol","surfaceLayerTol","surfaceTopTermination","surfaceBottomTermination","surfaceCenterSlab","surfaceVacuum","surfaceVacMode","surfaceSide","surfaceSite_top","surfaceSite_bridge","surfaceSite_hollow3","surfaceAdsHeight","surfaceMarkerSize","surfaceBondCutoff","surfaceAdsorbate","surfaceElementFilter","surfaceLayerOnly","surfaceLayerDepth","surfaceSiteTol","surfaceSelectedSite","surfaceShowSiteLabels","surfaceSiteLabelMode","adsMolPreset","adsMolAtomElement","adsMolAnchor","adsMolHeight","adsMolTilt","adsMolAzimuth","adsMolMinDist","adsMolBlockClose","adsMolCoverage","adsMolRandomCount","adsMolSiteMinDist"];
 const interfaceFields=["ibAh","ibAk","ibAl","ibApplyMode","ibBh","ibBk","ibBl","ibContactWarn","ibDistMax","ibDistMin","ibDistSteps","ibDistance","ibLayerGroups","ibMaxAngle","ibMaxArea","ibMaxMat","ibMaxRot","ibMaxStrain","ibMergeTol","ibNegfAxis","ibNegfBuffer","ibNegfCalcName","ibNegfCutoff","ibNegfHksLeft","ibNegfHksRight","ibNegfLeftLen","ibNegfRightLen","ibNeutralize","ibPatternA","ibPatternB","ibRegU","ibRegV","ibRotStep","ibShiftU","ibShiftV","ibSlabA","ibSlabB","ibTermA","ibTermB","ibType","ibVacuum",...["A","B"].flatMap(side=>["ibName","ibPreset","ibSource","ibText"].map(p=>p+side))];
 // Explicit setting routes only; no generic DOM events or remote button execution.
 const u6Settings=[
+  "surfaceCellPreset","surfaceRotation","surfaceMatrix00","surfaceMatrix01","surfaceMatrix10","surfaceMatrix11",
   "crystalBuilderPrototype","crystalBuilderElemA","crystalBuilderElemB","crystalBuilderElemX","crystalBuilderA","crystalBuilderB","crystalBuilderC","crystalBuilderAlpha","crystalBuilderBeta","crystalBuilderGamma","crystalBuilderNx","crystalBuilderNy","crystalBuilderNz","crystalBuilderMode","crystalBuilderGroupName",
   "ngMethod","ngCutoff","ngCovalentScale","ngCovalentSkin","ngMaxCutoff","ngCrystalTol","ngPeriodic","ngSelfImages","ngMaxImageRange",
   "lslEnabled","lslCutoff","lslLigands","lslMaxLigands","lslPeriodic","lslAuto","lslShowGhost",
@@ -50,13 +51,15 @@ const u6Settings=[
   "pqunfoldMode","pqunfoldVacuumAxis","pqunfoldSizeMode","pqunfoldSupercellSize","pqunfoldMaxDet","pqunfoldTopN","pqunfoldMaxCandidates","pqunfoldPositionTol","pqunfoldSpeciesMode","pqunfoldSpeciesAlias","pqunfoldShowRefCell","pqunfoldShowMapLabels","pqunfoldDigits",
   "pqcaSpeckUrl","pqcaSpeckSelectedOnly","pqcaSpeckExplicitBonds","pqcaSpeckSubcellLines","pqcaSpeckRepX","pqcaSpeckRepY","pqcaSpeckRepZ","pqcaSpeckCenterMode","pqcaSpeckSyncCamera"
 ];
-const extensionFields=[...surfaceFields,...interfaceFields,"pqcaObjType",...u6Settings];
+const matrixFields=Array.from({length:9},(_,i)=>"superMatrix"+Math.floor(i/3)+(i%3));
+const extensionFields=[...new Set([...surfaceFields,...interfaceFields,"pqcaObjType",...u6Settings])];
 const chainedSetting=id=>u6Settings.includes(id)&&id!=="crystalBuilderPrototype";
 const revisionKey=r=>r?JSON.stringify([r.structureId,r.revision,r.stateEpoch]):"";
 
 // Portable analysis inputs only, never source text, filenames or result selectors.
 export const portableAnalysisFields=Object.freeze([
   "spgSymprec","spgAngleTol","polyCenterRecommendMinCN","polyCenterRecommendScale","polyCenterRecommendMaxImage",
+  ...matrixFields,
   ...surfaceFields.filter(id=>!["surfacePreviewVisible","surfaceTopTermination","surfaceBottomTermination","surfaceSelectedSite"].includes(id)),
   ...interfaceFields.filter(id=>!["ibNameA","ibNameB","ibSourceA","ibSourceB","ibTextA","ibTextB","ibNegfCalcName","ibNegfHksLeft","ibNegfHksRight"].includes(id)),
   "pqcaObjType","pqvSliceAutoSync",
@@ -153,7 +156,7 @@ const structureActions=Object.freeze({
   mirrorSelectedBtn:["mirror",{editAxis:["x","y","z"]}],invertSelectedBtn:["invert",{}],alignSelectedBtn:["align",{editAxis:["x","y","z"]}],
   mergeDuplicateAtomsBtn:["merge",{mergeTol:"nonnegative"}],
   applyCellBtn:["cell",{...Object.fromEntries(cellFields.map(id=>[id,["cellA","cellB","cellC"].includes(id)?"positive":"number"])),cellAtomMode:["cart","frac"]}],
-  fitCellBtn:["fitCell",{}],wrapAtomsCellBtn:["wrap",{}],buildSupercellBtn:["supercell",{}],
+  fitCellBtn:["fitCell",{}],wrapAtomsCellBtn:["wrap",{}],buildSupercellBtn:["supercell",{}],buildMatrixSupercellBtn:["supercellMatrix",Object.fromEntries(matrixFields.map(id=>[id,"number"]))],resetSuperMatrixBtn:["resetSuperMatrix",{}],
   pqcaSortAtomsBtn:["sort",{pqcaAtomSortOrder:["xyz","xzy","yxz","yzx","zxy","zyx","abc","acb","bac","bca","cab","cba"],pqcaAtomSortReverse:"boolean"}]
 });
 const validStructureArgs=(rules,a)=>exact(a,Object.keys(rules))&&Object.entries(rules).every(([id,rule])=>{

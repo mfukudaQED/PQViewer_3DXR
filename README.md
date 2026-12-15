@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-v2-03.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-v2-04.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 
@@ -117,3 +117,9 @@ Four layers: Core, Scientific Services, Official Plugins and External Plugins. B
 ## Control Panel update
 
 Core panels are reorderable and always available. Surface sites is internal to Surface Builder, not an independent switch. Reciprocal Space / BZ / k-path starts enabled. Switching G to R discards the unconfirmed translation and rotates from the original coordinates and pivot.
+
+## Materials, Blender Export and lattice transformations
+
+Materials and Blender Export are optional built-in official plugins, disabled by default. Export displayed atoms, bonds, coordination polyhedra, vectors, Objects and isosurfaces as local JSON (v1–v4); import into Blender with the included Python script. Lighting and shaders are not pixel-identical. Surface Builder supports hexagonal sqrt(3), sqrt(7), sqrt(13) rotated cells and arbitrary 2x2 integer matrices; Supercell supports 3x3 integer matrices. Skew-cell adsorption sites include periodic images. Bader nuclear critical point refinement is also improved. This is a test release, not formal scientific validation.
+
+[Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)

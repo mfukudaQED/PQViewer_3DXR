@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-03",
+  "candidateId": "plugin-preview-v2-04",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,13 +52,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "0d8e9d19f6131c227008107451110bfd34dd9376c714619c131adf4ce03d2259",
-      "bytes": 15342
+      "sha256": "3cf2a616b651ff40ed77df7356870c0a9c153c2893c23c398fe0cc7d148f9620",
+      "bytes": 16178
     },
     {
       "path": "SKILL.md",
-      "sha256": "a08225d58148d1998fb444b11a45f4ce112c3b0c9bd8e5161e89e1d52bb8623d",
-      "bytes": 1062
+      "sha256": "7a410cac9c9599a88903a213b87931d6ccfbf41c6497e93c058253aea8d1e577",
+      "bytes": 1904
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -76,6 +76,11 @@
       "bytes": 14818
     },
     {
+      "path": "docs/guides/blender-export.ja.md",
+      "sha256": "5dd61bf77cd1253b004b13dbf14792de4f141384dbdfde909aa88673489431fe",
+      "bytes": 4128
+    },
+    {
       "path": "docs/guides/examples/field-summary.zip",
       "sha256": "6dbec29e583f6d5a9e8b46929c689b37ad18c3bae44c0f64081cd1f1d7a87cfc",
       "bytes": 3982
@@ -84,6 +89,16 @@
       "path": "docs/guides/examples/selection-distance.zip",
       "sha256": "c6a146589781579d8ff4fdd1cf2193584e3af69b1946910fad5b0cfb4cc40cf4",
       "bytes": 3375
+    },
+    {
+      "path": "docs/guides/lattice-supercell.ja.md",
+      "sha256": "63a51f134ec2a5d1fedd7507b589333848f99eb3a6994d087af42d8188b60d6c",
+      "bytes": 2160
+    },
+    {
+      "path": "docs/guides/materials.ja.md",
+      "sha256": "a9f833137b784a8761adc411a9a274a61165e4358d0eff3c1adec3a2096d3344",
+      "bytes": 1745
     },
     {
       "path": "docs/guides/recipes/density.json",
@@ -151,6 +166,26 @@
       "bytes": 348
     },
     {
+      "path": "plugins/blender-export/import_scene.py",
+      "sha256": "62d38a37782df60bbadcd9540c01c69d09834f20dd07e04f7b8dcb62eda6b564",
+      "bytes": 34383
+    },
+    {
+      "path": "plugins/blender-export/index.js",
+      "sha256": "7e6254f637f7b3730084cf0be867a7f315b0ebf00ea47d27b7525bc2e48809e2",
+      "bytes": 2466
+    },
+    {
+      "path": "plugins/blender-export/overlays.js",
+      "sha256": "454406432131a819f0a6717136832b5d52409fa0e845dca10274dd0562e2f608",
+      "bytes": 6797
+    },
+    {
+      "path": "plugins/blender-export/plugin.json",
+      "sha256": "2ffc9315dbfd2b4640f42366c4f33a1a7b4cdb0ecc98ad4598db06137a1de8cd",
+      "bytes": 259
+    },
+    {
       "path": "plugins/brillouin-zone/index.js",
       "sha256": "d2a9e9b0d12768007c59fcd3c52004264ad55dc0a875722289d82a20d7942d8a",
       "bytes": 433
@@ -172,8 +207,8 @@
     },
     {
       "path": "plugins/catalog.js",
-      "sha256": "85fe5d393341a674197a026d30b2533697ba701b9a63998221e95c4771d2e1e6",
-      "bytes": 6653
+      "sha256": "5c496038b32483deaddd1433fc90b54960093aa82ba7fef337d9534930938e2a",
+      "bytes": 7181
     },
     {
       "path": "plugins/crystal-builder/index.js",
@@ -254,6 +289,16 @@
       "path": "plugins/local-symmetry/plugin.json",
       "sha256": "021f96b4a6662e6049725f133090115ae8d881e9a50016efccb4a9dfd5b010f7",
       "bytes": 365
+    },
+    {
+      "path": "plugins/materials/index.js",
+      "sha256": "26624865aeecc7c9a4767cff9b15b5dfa6528445f2fa2aa267fc27f22bc59bca",
+      "bytes": 6804
+    },
+    {
+      "path": "plugins/materials/plugin.json",
+      "sha256": "c107f51135e5e3dcbd540d6174a95f93aef98d32ec958c3931e190225db3ce11",
+      "bytes": 273
     },
     {
       "path": "plugins/md/index.js",
@@ -362,8 +407,8 @@
     },
     {
       "path": "plugins/surface-sites/geometry.js",
-      "sha256": "926284acf4ddfa07c22ae85851559c00e5d2186502e6df45d2635acbd87bb5d9",
-      "bytes": 1747
+      "sha256": "883398e54b31ad302917ad34c8ad16dfddc878bcd3377d29800e45ebb2c23f19",
+      "bytes": 2472
     },
     {
       "path": "plugins/surface-sites/index.js",
@@ -487,8 +532,8 @@
     },
     {
       "path": "src/compute/bader/topology.js",
-      "sha256": "a4c553575a0ddaf2102712b43c6ec0f790d49273df685c421cc21b4e15533871",
-      "bytes": 10479
+      "sha256": "edd881aa83fcceb766fe1568fd586d8ae4d9c447d421b2d1a20ea1c6640397b6",
+      "bytes": 11266
     },
     {
       "path": "src/compute/bader/weights.js",
@@ -499,6 +544,11 @@
       "path": "src/compute/bader/worker.js",
       "sha256": "f2f48c3ded5162e60ebe55fa5021cda48429e5088161bd6a4f50a1615dd7fd8a",
       "bytes": 1169
+    },
+    {
+      "path": "src/compute/lattice/supercell.js",
+      "sha256": "079b768b79303e110fd6d1ebd0412766f74d2422a497205410989a307c12a705",
+      "bytes": 5857
     },
     {
       "path": "src/compute/slice/contour-worker.js",
@@ -1146,19 +1196,24 @@
       "bytes": 742107
     },
     {
+      "path": "viewer3d/materials-renderer.js",
+      "sha256": "93e9f2e248c777cfec965fa6bc4ec41529ad45de52dfe6029939c36a23e27c0a",
+      "bytes": 3784
+    },
+    {
       "path": "viewer3d/plugin-field-access.js",
       "sha256": "fd91ead3218c6bdb86f7df79f8d6acb8dfa5f94f7745f88bf8fb8914fdb0dd51",
       "bytes": 2256
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "067b0e4d2cf58a8b98aba42bf319eb5614b967f9cfd2dd58bb22a57715783d99",
-      "bytes": 33009
+      "sha256": "76ba1c3cbb9b447633c3cc828b1770e412f5bd1de0c1fd0e6afb1503d35c3f34",
+      "bytes": 33585
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "1148aea04604373c47ebfb43e838b3b0d0fa513a6dc739c67bbf815a0c30f0cf",
-      "bytes": 800448
+      "sha256": "1d83454b615c153256f327c6b57d518bf6b9138fb86a29ccc49c00ad3e066945",
+      "bytes": 811478
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1187,8 +1242,8 @@
     },
     {
       "path": "viewer3d/preview/pqca_objects.js",
-      "sha256": "d94b298597b49f86368cbbe7e266cb2d808785d5dbd8020ccdd57c478bc4d3f6",
-      "bytes": 117669
+      "sha256": "e5ae9b8f332315f37d477289f99c69dbecba518977267d80693f63b24cc2d095",
+      "bytes": 117962
     },
     {
       "path": "viewer3d/preview/pqca_openmx_md_animation.js",
@@ -1207,8 +1262,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "a1aba2ab20489fcc5c4d311e945d2d6d954b113b425a67c0cb8d5da5cfe862fa",
-      "bytes": 339777
+      "sha256": "c7c310936620063af1dcb7d09cbeb393c3f3ad70361f020867a05076e01f7ada",
+      "bytes": 340435
     },
     {
       "path": "viewer3d/preview/selected-color.js",
@@ -1232,8 +1287,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "2c4867b2712c245ce6e230ddb2f22b887a3ca6cedabb2707a0d11df0fb8f4ca7",
-      "bytes": 151581
+      "sha256": "df9684bbcfa2d807c7b3c2efc73dd9fc623e4668fceb148739dc5d5db53c0252",
+      "bytes": 152067
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

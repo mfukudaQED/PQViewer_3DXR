@@ -1390,6 +1390,16 @@ function syncRepresentationLifecycle(){
  if(changed){updateGpuMemoryStatus();reqRender();}
 }
 API.syncRepresentationLifecycle=syncRepresentationLifecycle;
+// Expose the committed draw inputs without copying mesh buffers or running the worker.
+API.blenderIsosurfaceSnapshot=()=>{
+ const S=st(),c=S?.config;
+ if(!global.pqcaPluginExecutionEnabled?.('pqviewer.blender-export')||!c||
+    !representationEnabled('isosurface')||c.showIsosurface===false||!(c.isoOpacity>0))return null;
+ const meshes=(S.isoMeshes||[]).filter(m=>m.count>0);
+ if(!meshes.length)return null;
+ return {meshes,shifts:shifts(S),opacity:c.isoOpacity,positive:hex(c.positiveColor),
+   negative:hex(c.negativeColor),colormap:c.isoColorMode==='solid'?null:['blueWhiteRed','viridis','RainbowRGB'].includes(c.isoColormap)?c.isoColormap:'turbo'};
+};
 function drawXRView(V){const S=st(),g=gl();if(!S||!g)throw Error('XR feature state unavailable');try{drawIso(g,S,V);drawField(g,S,V);drawSlicePlanePreview(g,S,V);}finally{kCleanGL();}}
 Object.assign(API,{drawXRView,hasDetachedSliceSource:()=>!!detachedSliceSource,install,refresh:updatePanel,setPeriodicIso,applySourceSetting,sourceSettingIds,checkedSourceSetting,isosurfaceParameterSchemas,fieldParameterSchemas,captureFieldHistorySettings,restoreFieldHistorySettings,collectSourceSettings,checkSourceSettings,writeSourceSettings,sourceFilesForView,collectSourceColorbars,checkedSourceColorbars,writeSourceColorbars,currentSourceView,captureSliceView,checkedSliceView,stageSliceView,prepareDetachedSliceState,prepareSourceView,prepareSourceConfig,commitPreparedSourceView,getHostState:st,getHostCore:core,parseCubeVolume,parseFieldCube,loadDataFiles,buildIsosurface,buildFieldGlyphs,clearIsosurface:clearIso,clearLoadedData:clearData,drawIsosurfaceLayer:draw,debugInfo,runRegressionSmokeTest,phaseGSyntheticCubeText,phaseGSyntheticFieldCubeText,drawSliceOverlay,openSliceWindow,closeSliceWindow,sendSliceData,renderSliceWindowHtml,readSliceParts,readSliceAtoms,readSliceMetadata,prepareSliceSnapshot});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>wait(),{once:true});else wait();

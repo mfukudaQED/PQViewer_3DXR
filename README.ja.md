@@ -82,3 +82,9 @@ Core / Scientific Services / Official Plugins / External Plugins の4層。標�
 ## Control Panelの更新
 
 Coreも順序変更でき、常時利用可能。Surface sitesはSurface Builderの内部機能。逆格子空間は初期ON。GからRへの切替は未確定移動を破棄し、開始座標とpivotで回転する。
+
+## Materials・Blender Export・一般整数格子変換
+
+MaterialsとBlender Exportは初期OFF。原子・結合・配位多面体・ベクトル場・Objects・等値面をJSON v1–v4で保存し、付属PythonスクリプトでBlenderに取り込める。Surface Builderの√3・√7・√13および任意2×2、Supercellの3×3整数行列、斜交周期吸着サイトに対応。Bader核臨界点の改良も収録。正式科学受入ではない。
+
+[Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
