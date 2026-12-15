@@ -13,3 +13,9 @@ For trusted local external plugins, read [User Plugins](docs/guides/user-plugins
 Materials and Blender Export are optional built-in official plugins, disabled by default. Export displayed atoms, bonds, coordination polyhedra, vectors, Objects and isosurfaces as local JSON (v1–v4); import into Blender with the included Python script. Lighting and shaders are not pixel-identical. Surface Builder supports hexagonal sqrt(3), sqrt(7), sqrt(13) rotated cells and arbitrary 2x2 integer matrices; Supercell supports 3x3 integer matrices. Skew-cell adsorption sites include periodic images. Bader nuclear critical point refinement is also improved. This is a test release, not formal scientific validation.
 
 See [Blender Export](docs/guides/blender-export.ja.md), [Materials](docs/guides/materials.ja.md) and [Lattice supercell](docs/guides/lattice-supercell.ja.md).
+
+## Automatic surface matrix
+
+Select Custom √N × √N and enter integer N (1–2000, subject to atom capacity). The 60°/120° hexagonal basis is detected automatically. Choose inequivalent rotation candidates and signs in Advanced; Expert shows the computed matrix, editable in Custom matrix mode. Incompatible bases and N without integer solutions are rejected. The √19 preset, Repeat U/V, Materials and Blender Export are retained.
+
+See [Lattice supercell](docs/guides/lattice-supercell.ja.md).

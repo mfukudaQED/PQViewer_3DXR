@@ -80,14 +80,29 @@ export function primitiveSurfaceBasis(cell,hkl){
   if(dot(cross(u,v),n)<0){b=scale(b,-1);v=scale(v,-1);}
   return [u,v,a,b];
 }
-export function surfacePreset(u,v,name,sign=1){
+// One representative per rotation modulo the hexagonal point group (0–30°).
+export function hexSurfaceSolutions(n){
+  if(!Number.isSafeInteger(n)||n<1||n>2000)throw Error("Enter an integer N between 1 and 2000 (atom capacity)");
+  const out=[];
+  for(let q=0;3*q*q<=n;q++){
+    const p=(Math.sqrt(4*n-3*q*q)-q)/2;
+    if(Number.isInteger(p)&&p>=q&&p*p+p*q+q*q===n)out.push({p,q,angle:Math.atan2(Math.sqrt(3)*q,2*p+q)*180/Math.PI});
+  }
+  return out;
+}
+export function hexSurfaceCandidates(u,v,n,sign=1){
   const a=norm(u),b=norm(v),c=dot(u,v)/(a*b);
-  if(!a||!b||Math.abs(a-b)>1e-4*Math.max(a,b)||Math.abs(Math.abs(c)-0.5)>1e-4)throw Error("Preset requires equal-length 60° or 120° surface basis");
-  const pq={r3:[1,1],r7:[2,1],r13:[3,1]}[name];
-  if(!pq)throw Error("Unknown surface preset");
-  let [p,q]=pq;
-  if(sign<0){p+=q;q=-q;}
-  return c>0?[[p,q],[-q,p+q]]:[[p+q,q],[-q,p]];
+  if(!a||!b||!Number.isFinite(c)||Math.abs(a-b)>1e-4*Math.max(a,b)||Math.abs(Math.abs(c)-0.5)>1e-4)throw Error("Requires equal-length 60° or 120° surface basis");
+  return hexSurfaceSolutions(n).map(({p,q,angle})=>{
+    const key=String(p)+","+String(q);
+    if(sign<0){p+=q;q=-q;}
+    return {key,angle:sign<0?-angle:angle,matrix:c>0?[[p,q],[-q,p+q]]:[[p+q,q],[-q,p]]};
+  });
+}
+export function surfacePreset(u,v,name,sign=1){
+  const n={r3:3,r7:7,r13:13,r19:19}[name];
+  if(!n)throw Error("Unknown surface preset");
+  return hexSurfaceCandidates(u,v,n,sign)[0].matrix;
 }
 // Enumerate all planar periodic displacements inside a Cartesian cutoff.
 export function planarImages(p,q,cell,cutoff,limit=4000000){

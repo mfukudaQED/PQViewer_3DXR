@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-04",
+  "candidateId": "plugin-preview-v2-05",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,13 +52,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "3cf2a616b651ff40ed77df7356870c0a9c153c2893c23c398fe0cc7d148f9620",
-      "bytes": 16178
+      "sha256": "e34a9e6b5b0e95a07aec9576bb7e3af219122666272076bef83688766b9abdaa",
+      "bytes": 16676
     },
     {
       "path": "SKILL.md",
-      "sha256": "7a410cac9c9599a88903a213b87931d6ccfbf41c6497e93c058253aea8d1e577",
-      "bytes": 1904
+      "sha256": "4c0064d8d36e50858ce97394f96d035ba0b0e5e10d4b0e30cdbcbb578ee03d45",
+      "bytes": 2407
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -92,8 +92,8 @@
     },
     {
       "path": "docs/guides/lattice-supercell.ja.md",
-      "sha256": "63a51f134ec2a5d1fedd7507b589333848f99eb3a6994d087af42d8188b60d6c",
-      "bytes": 2160
+      "sha256": "681f84f0c83634d09bd8e8c0a6d77fc672063cc2051c7329b9df315b2f1e70b1",
+      "bytes": 2645
     },
     {
       "path": "docs/guides/materials.ja.md",
@@ -547,8 +547,8 @@
     },
     {
       "path": "src/compute/lattice/supercell.js",
-      "sha256": "079b768b79303e110fd6d1ebd0412766f74d2422a497205410989a307c12a705",
-      "bytes": 5857
+      "sha256": "97d8191f9d961e6ed07eb5470272d3f1f4a1444fe4637ee13da2bf07b554d7ec",
+      "bytes": 6553
     },
     {
       "path": "src/compute/slice/contour-worker.js",
@@ -1212,8 +1212,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "1d83454b615c153256f327c6b57d518bf6b9138fb86a29ccc49c00ad3e066945",
-      "bytes": 811478
+      "sha256": "32025ece9c765b8a8aa80b473232544445747161edaa9038093b52a6a1d3ba8c",
+      "bytes": 814576
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1287,8 +1287,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "df9684bbcfa2d807c7b3c2efc73dd9fc623e4668fceb148739dc5d5db53c0252",
-      "bytes": 152067
+      "sha256": "9fda6dc6a881b74bf66c6be6c332f2d36ccdb6fce1ae7f9390261c68a42c530f",
+      "bytes": 152219
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

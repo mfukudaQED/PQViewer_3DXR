@@ -88,3 +88,9 @@ Coreも順序変更でき、常時利用可能。Surface sitesはSurface Builder
 MaterialsとBlender Exportは初期OFF。原子・結合・配位多面体・ベクトル場・Objects・等値面をJSON v1–v4で保存し、付属PythonスクリプトでBlenderに取り込める。Surface Builderの√3・√7・√13および任意2×2、Supercellの3×3整数行列、斜交周期吸着サイトに対応。Bader核臨界点の改良も収録。正式科学受入ではない。
 
 [Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
+
+## Surface Matrix自動計算
+
+Custom √N × √NでNを指定（1–2000の整数、原子容量内）。60°/120°の六方基底を自動判定し、Advancedで回転候補・符号、Expertで自動行列を確認する。Custom matrixで編集可能。無解・不適合基底は拒否する。√19プリセットを追加し、Repeat U/V、Materials、Blender Exportを維持する。
+
+[Lattice supercell](site/docs/guides/lattice-supercell.ja.md)

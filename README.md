@@ -80,7 +80,7 @@ The existing Send to speck button transfers a committed visible structure to the
 
 ## Status and limitations
 
-**Development test version: plugin-preview-v2-04.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
+**Development test version: plugin-preview-v2-05.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
 
 ## Deploy to GitHub Pages
 
@@ -123,3 +123,9 @@ Core panels are reorderable and always available. Surface sites is internal to S
 Materials and Blender Export are optional built-in official plugins, disabled by default. Export displayed atoms, bonds, coordination polyhedra, vectors, Objects and isosurfaces as local JSON (v1–v4); import into Blender with the included Python script. Lighting and shaders are not pixel-identical. Surface Builder supports hexagonal sqrt(3), sqrt(7), sqrt(13) rotated cells and arbitrary 2x2 integer matrices; Supercell supports 3x3 integer matrices. Skew-cell adsorption sites include periodic images. Bader nuclear critical point refinement is also improved. This is a test release, not formal scientific validation.
 
 [Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
+
+## Automatic surface matrix
+
+Select Custom √N × √N and enter integer N (1–2000, subject to atom capacity). The 60°/120° hexagonal basis is detected automatically. Choose inequivalent rotation candidates and signs in Advanced; Expert shows the computed matrix, editable in Custom matrix mode. Incompatible bases and N without integer solutions are rejected. The √19 preset, Repeat U/V, Materials and Blender Export are retained.
+
+[Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
