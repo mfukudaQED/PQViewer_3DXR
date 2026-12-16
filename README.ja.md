@@ -94,3 +94,7 @@ MaterialsとBlender Exportは初期OFF。原子・結合・配位多面体・ベ
 Custom √N × √NでNを指定（1–2000の整数、原子容量内）。60°/120°の六方基底を自動判定し、Advancedで回転候補・符号、Expertで自動行列を確認する。Custom matrixで編集可能。無解・不適合基底は拒否する。√19プリセットを追加し、Repeat U/V、Materials、Blender Exportを維持する。
 
 [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
+
+## 回転スーパーセルの Unfolding
+
+√3×√3 などの回転した六方晶スーパーセルから面内の基本セルを探索できるようにした。2D slab では真空軸を固定する。既存の View は以前の候補選択を維持するため、修正版の候補は検索をやり直して確認する。再構成・緩和構造が厳密な基本セルの並進対称性を持つとは限らない。

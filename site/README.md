@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-v2-05**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-06**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -141,3 +141,7 @@ Materials and Blender Export are optional built-in official plugins, disabled by
 Select Custom √N × √N and enter integer N (1–2000, subject to atom capacity). The 60°/120° hexagonal basis is detected automatically. Choose inequivalent rotation candidates and signs in Advanced; Expert shows the computed matrix, editable in Custom matrix mode. Incompatible bases and N without integer solutions are rejected. The √19 preset, Repeat U/V, Materials and Blender Export are retained.
 
 [Lattice supercell](docs/guides/lattice-supercell.ja.md)
+
+## Unfolding rotated supercells
+
+The reference-cell search now recovers primitive in-plane cells from rotated hexagonal supercells such as √3×√3. In 2D slab mode the vacuum axis stays unchanged. Existing rank-only Views retain their original reference-cell selection; run the search again to use the corrected enumeration. A reconstructed or distorted supercell need not have exact primitive translational symmetry.

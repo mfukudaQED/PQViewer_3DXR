@@ -216,15 +216,19 @@
     const limit = Math.max(1, Math.round(asNumber(options.maxMatrices || options.maxCandidates, 5000)));
     const mode = String(options.mode || 'auto').toLowerCase();
     const vac = Number.isInteger(options.vacuumAxisIndex) ? options.vacuumAxisIndex : null;
+    // Old rank-only Views must reproduce the original enumeration.
+    const legacy = options.searchVersion === 1;
     const out = [];
     for (let D = minD; D <= maxD; D += 1) {
       divisors(D).forEach(function (h11) {
         const rem1 = D / h11;
         divisors(rem1).forEach(function (h22) {
           const h33 = rem1 / h22;
-          for (let h12 = 0; h12 < h22; h12 += 1) {
-            for (let h13 = 0; h13 < h33; h13 += 1) {
-              for (let h23 = 0; h23 < h33; h23 += 1) {
+          // A = M a (row vectors): M is canonical under column operations.
+          for (let h12 = 0; h12 < (legacy ? h22 : h11); h12 += 1) {
+            for (let h13 = 0; h13 < (legacy ? h33 : h11); h13 += 1) {
+              for (let h23 = 0; h23 < (legacy ? h33 : h22); h23 += 1) {
+                if (!legacy && out.length >= limit) return;
                 const m = [[h11,h12,h13],[0,h22,h23],[0,0,h33]];
                 if ((mode === '2d' || mode === 'slab') && vac !== null && !isVacuumConstrainedMatrix(m, vac)) continue;
                 out.push(m);
@@ -239,6 +243,38 @@
       if (out.length >= limit) break;
     }
     return out;
+  }
+
+  function reducePlanarMatrix(M, superCell, axis) {
+    const [i, j] = [0,1,2].filter(k => k !== axis);
+    const ref = matMul(mat3Inverse(M), superCell);
+    let a = ref[i], b = ref[j];
+    const initialSize = dot(a, a) + dot(b, b);
+    const out = M.map(row => row.slice());
+    // Apply the inverse of each determinant-one basis change to M's columns.
+    function shear(q) {
+      b = sub(b, scale(a, q));
+      for (const row of out) row[i] += q * row[j];
+    }
+    for (let step = 0; step < 64; step += 1) {
+      let aa = dot(a, a), bb = dot(b, b);
+      if (!(aa > 0 && bb > 0 && Number.isFinite(aa + bb))) return M;
+      if (bb < aa * (1 - EPS)) {
+        [a, b] = [b, scale(a, -1)];
+        for (const row of out) [row[i], row[j]] = [row[j], -row[i]];
+        [aa, bb] = [bb, aa];
+      }
+      const ab = dot(a, b);
+      if (Math.abs(ab) <= aa * (0.5 + EPS)) {
+        if (aa + bb >= initialSize * (1 - EPS)) return M;
+        // Use the obtuse setting for a reduced hexagonal basis.
+        if (Math.abs(bb / aa - 1) <= EPS && Math.abs(ab / aa - 0.5) <= EPS) shear(1);
+        if (out.some(row => row.some(x => !Number.isSafeInteger(x))) || mat3Det(out) !== mat3Det(M)) return M;
+        return out;
+      }
+      shear(Math.round(ab / aa));
+    }
+    return M;
   }
 
   function shapePenaltyForCell(cell) {
@@ -324,7 +360,7 @@
       return { index: c.refIndex, symbol: c.symbol, frac: wrapFrac(c.center.slice()), multiplicity: c.members.length, representativeSuperIndex: Math.min.apply(null, c.members.map(function (m) { return m.superIndex; })) };
     });
     return {
-      ok: Number.isFinite(score), version: VERSION, rank: null, transform: M.map(function (r) { return r.slice(); }), det: det,
+      ok: Number.isFinite(score), version: VERSION, searchVersion: options.searchVersion === 1 ? 1 : 2, rank: null, transform: M.map(function (r) { return r.slice(); }), det: det,
       supercell: { cell: s.cell.map(function (r) { return r.slice(); }), atomCount: s.atoms.length },
       reference: { cell: refCell, metric: cellMetric(refCell), atomCount: refAtoms.length, atoms: refAtoms },
       mapping: cl.mapping,
@@ -371,11 +407,17 @@
     catch (e) { throw e; }
     if (sizeVec) addMatrix(matrixFromSupercellSize(sizeVec));
 
-    if (sizeMode !== 'exact') {
-      generateHnfMatrices(asNumber(options.maxDet, 16), Object.assign({}, options, { vacuumAxisIndex: vacuumAxisIndex })).forEach(addMatrix);
-    }
-    if (sizeMode === 'exact' && !sizeVec) {
-      generateHnfMatrices(asNumber(options.maxDet, 16), Object.assign({}, options, { vacuumAxisIndex: vacuumAxisIndex })).forEach(addMatrix);
+    if (sizeMode !== 'exact' || !sizeVec) {
+      const searchOptions = Object.assign({}, options, { vacuumAxisIndex: vacuumAxisIndex });
+      for (const M of generateHnfMatrices(asNumber(options.maxDet, 16), searchOptions)) {
+        let axis = vacuumAxisIndex;
+        if (options.searchVersion !== 1 && mode === 'auto') {
+          // Reduce a planar sublattice without assuming a vacuum axis in full 3D.
+          const fixed = [0,1,2].filter(k => isVacuumConstrainedMatrix(M, k));
+          if (fixed.length === 1) axis = fixed[0];
+        }
+        addMatrix(options.searchVersion === 1 || axis === null ? M : reducePlanarMatrix(M, s.cell, axis));
+      }
     }
 
     const out = [];
@@ -838,7 +880,12 @@
 
   function setBusy(flag) { const btn = $('pqunfoldFindBtn'); if (btn) btn.disabled = !!flag; }
 
-  function prepareView(rank,snapshot=null){const structure=snapshot?normalizeStructure(global.PQSeekPathSpglibBridge.structureFromCurrentScene(snapshot)):structureFromScene(),opts=optionsFromUI(),candidates=rankCandidates(structure,opts);if(!candidates.some(c=>c.rank===rank))throw Error('Saved unfolding rank unavailable');return {candidates,rank};}
+  function prepareView(rank,snapshot=null,searchVersion=1){
+    const structure=snapshot?normalizeStructure(global.PQSeekPathSpglibBridge.structureFromCurrentScene(snapshot)):structureFromScene();
+    const candidates=rankCandidates(structure,{...optionsFromUI(),searchVersion});
+    if(!candidates.some(c=>c.rank===rank))throw Error('Saved unfolding rank unavailable');
+    return {candidates,rank};
+  }
   function commitView(prepared){
     UIState.sourceKey=sourceKey();UIState.candidates=prepared.candidates;UIState.selected=prepared.candidates.find(c=>c.rank===prepared.rank);
     PQCA.lastUnfoldingReferenceCandidates=UIState.candidates;PQCA.lastUnfoldingReferenceCandidate=UIState.selected;

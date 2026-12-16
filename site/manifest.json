@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-05",
+  "candidateId": "plugin-preview-v2-06",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "e34a9e6b5b0e95a07aec9576bb7e3af219122666272076bef83688766b9abdaa",
-      "bytes": 16676
+      "sha256": "a950c3923ca8c93fa7f34cc0b290449fdc8852d47a5de54c0b3b07030a536ee5",
+      "bytes": 17098
     },
     {
       "path": "SKILL.md",
@@ -1182,8 +1182,8 @@
     },
     {
       "path": "viewer3d/legacy/pqca_unfolding_reference_mapper.js",
-      "sha256": "733b5a4a174b5f0f133d1d8cb3d4ec9a08daab067ea25f8f6133c345d9624453",
-      "bytes": 56635
+      "sha256": "d846798c5fdee66210a5b45e6c62468c9ce3e8632cd90da6eec5dc8ee07feed1",
+      "bytes": 58622
     },
     {
       "path": "viewer3d/legacy/spglib.js",
@@ -1212,8 +1212,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "32025ece9c765b8a8aa80b473232544445747161edaa9038093b52a6a1d3ba8c",
-      "bytes": 814576
+      "sha256": "368a467253bc2c284523e60dd22c1bb3403e0ef8cf35c09dd4e49b48f1fa5092",
+      "bytes": 814799
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
