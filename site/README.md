@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-v2-07**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-08**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -149,3 +149,5 @@ The reference-cell search now recovers primitive in-plane cells from rotated hex
 ## Viewport quick controls
 
 Use the bottom-left controls for atom labels, Supercell, lattice visibility, Brillouin zone (BZ), atoms and bonds, opacity, projection, auto spin and mouse preset. Undo and Redo are separate. The ? button shows an icon legend, and turning on BZ generates and draws the zone for the current cell. The Replication panel has touch-friendly −/+ controls. Selection outlines remain visible when structure opacity is reduced to zero. Use **Appearance / Rendering → Button style** to switch the existing round edit buttons from Text (default) to Icons.
+
+The bottom-left quick panels are compact, and the quick BZ button docks its panel at bottom right. In quick **Supercell**, **Display** shows periodic copies of the atoms and original unit-cell outlines without changing the model or its Brillouin zone. **Create** commits a new supercell structure.

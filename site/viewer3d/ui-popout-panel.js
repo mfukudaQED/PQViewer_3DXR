@@ -553,6 +553,7 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
     else if(id==="keymap.set")props={action:{type:"string",enum:Object.keys(keymap.defaults)},value:{type:"string"}};
     else if(id==="keymap.import")props={map:{type:"object",properties:Object.fromEntries(Object.keys(keymap.defaults).map(k=>[k,{type:"string"}])),additionalProperties:false}};
     else if(id.startsWith("preference."))props={value:preferenceRules[id.slice(11)]};
+    else if(id==="periodic.preview")props={dims:{type:"array",minItems:3,maxItems:3,items:periodicDisplayRules.repX}};
     else if(id.startsWith("periodic.")&&id!=="periodic.rebuild"){const key=id.slice(9);props={value:periodicDisplayRules[key]||{type:periodicRules[key]}};}
     else if(id.startsWith("quick."))props={value:id==="quick.cell"?bool:{type:"string",enum:id==="quick.projection"?["orthographic","perspective"]:["none","symbol","number","both"]}};
     else if(id==="selection.canvasPick"||id==="selection.canvasRect")props={points:{type:"array",minItems:id==="selection.canvasPick"?2:4,maxItems:id==="selection.canvasPick"?2:4,items:num},mode:{type:"string",enum:["replace","add","toggle"]}};
@@ -627,22 +628,33 @@ export function createPanelOwner({getState,snapshot,snapshotJSON=null,getControl
       ops.set("keymap.import",{validate:a=>exact(a,["map"])&&validMap(a.map),apply:a=>apply({...defaults,...a.map})});
     }
     if(periodicCompletion&&atomEditing){
-      const applyPeriodic=(id,value)=>{
+      const commitPeriodic=(patch,history,apply)=>{
         const s=getState(),before=snapshot(),keys=atomRows(),oldId=structureId;
-        const changed=id!==null&&s.config[id]!==value;
-        if(id!==null&&!changed)return;
-        const history=changed&&own(periodicRules,id);
-        atomTransaction(history,()=>periodicCompletion.apply(id,value,history),()=>{
+        return atomTransaction(history,apply,()=>{
           const after=snapshot(),validKeys=new Set(s.displayAtoms.map(a=>a.selKey));
           const expected=before.selectedAtoms.filter(a=>validKeys.has(a.key));
           const primary=before.primarySelection&&validKeys.has(before.primarySelection.key)?before.primarySelection:expected[0]||null;
-          const config={...before.config,...(id?{[id]:value}:{})};
+          const config={...before.config,...patch};
           return structureId===oldId&&stackSame(keys,atomRows())&&JSON.stringify(config)===JSON.stringify(after.config)&&
             ["atoms","cell","origin","manualBonds","deletedBonds","atomGroups","nextGroupId","camera","manualPivot"].every(k=>JSON.stringify(before[k])===JSON.stringify(after[k]))&&
             JSON.stringify(s.selectedAtoms)===JSON.stringify(expected)&&JSON.stringify(s.primarySelection)===JSON.stringify(primary)&&
             (!s.activePivotKey||validKeys.has(s.activePivotKey));
         });
       };
+      const applyPeriodic=(id,value)=>{
+        if(id!==null&&getState().config[id]===value)return;
+        const history=id!==null&&own(periodicRules,id);
+        return commitPeriodic(id?{[id]:value}:{},history,()=>periodicCompletion.apply(id,value,history));
+      };
+      if(periodicCompletion.applyPreview)ops.set("periodic.preview",{
+        validate:a=>exact(a,["dims"])&&Array.isArray(a.dims)&&a.dims.length===3&&
+          ["repX","repY","repZ"].every((id,i)=>own(a.dims,i)&&Number.isSafeInteger(a.dims[i])&&a.dims[i]>=1&&a.dims[i]<=8),
+        apply:({dims:[repX,repY,repZ]})=>{
+          const patch={repX,repY,repZ,showCell:true,showSubcellLines:true};
+          if(Object.entries(patch).every(([id,value])=>getState().config[id]===value))return;
+          commitPeriodic(patch,false,()=>periodicCompletion.applyPreview(patch));
+        }
+      });
       for(const id of Object.keys(periodicRules))if(panels.control?.contains(getControl(id)))ops.set("periodic."+id,{
         validate:a=>exact(a,["value"])&&periodicValue(id,a.value)&&!!getControl(id)&&panels.control.contains(getControl(id))&&!getControl(id).disabled,
         apply:a=>applyPeriodic(id,a.value)});

@@ -53,14 +53,13 @@
   let pending = null;
   let queuedSync = false;
 
-  function panel(trigger, title) {
+  function panel(trigger, title, className) {
     const p = document.createElement("div");
     p.id = trigger.id + "Panel";
-    p.className = "pqvViewportPanel";
+    p.className = "pqvViewportPanel " + className;
     p.hidden = true;
     p.setAttribute("role", "group");
     p.setAttribute("aria-label", title);
-    p.innerHTML = '<div class="pqvViewportTitle">' + trigger.innerHTML + '<span>' + title + '</span></div>';
     trigger.setAttribute("aria-controls", p.id);
     trigger.setAttribute("aria-expanded", "false");
     trigger.onclick = () => show(open === trigger ? null : trigger);
@@ -79,7 +78,7 @@
     if (trigger === cell) {
       const c = window.PQCA?.LegacyBridge?.getState()?.config;
       repDraft.forEach((input,i) => input.value = String(c?.[repIds[i]] ?? $(repIds[i]).value));
-      updateRepProduct();
+      updateCreateState();
     }
     if (trigger === help) populateLegend();
     sync();
@@ -98,7 +97,7 @@
     const p = sections.get(open), g = group.getBoundingClientRect(), a = open.getBoundingClientRect();
     p.style.left = Math.max(8, Math.min((a.left - rect.left) - 5, rect.width - p.offsetWidth - 10)) + "px";
     p.style.bottom = Math.max(55, rect.bottom - g.top + 7) + "px";
-    p.style.maxHeight = Math.max(120, g.top - rect.top - 14) + "px";
+    p.style.maxHeight = Math.max(40, g.top - rect.top - 14) + "px";
   }
 
   function display(id, value) {
@@ -109,7 +108,7 @@
     return window.pqcaLocalDisplay(input);
   }
 
-  const cPanel = panel(cell, "Supercell");
+  const cPanel = panel(cell, "Supercell", "pqvCellPanel");
   const repDraft = repIds.map((id,i) => {
     const row = document.createElement("div");
     row.className = "pqvQuickStep";
@@ -124,31 +123,38 @@
     input.value = "1";
     const minus = button("", "Decrease " + axes[i], "−");
     const plus = button("", "Increase " + axes[i], "+");
-    minus.onclick = () => { input.value = String(repValue(input.value, -1)); updateRepProduct(); };
-    plus.onclick = () => { input.value = String(repValue(input.value, 1)); updateRepProduct(); };
-    input.oninput = updateRepProduct;
-    input.onchange = () => { input.value = String(repValue(input.value)); updateRepProduct(); };
+    minus.onclick = () => { input.value = String(repValue(input.value, -1)); updateCreateState(); };
+    plus.onclick = () => { input.value = String(repValue(input.value, 1)); updateCreateState(); };
+    input.oninput = updateCreateState;
+    input.onchange = () => { input.value = String(repValue(input.value)); updateCreateState(); };
     row.append(label,minus,input,plus);
     cPanel.append(row);
     return input;
   });
-  const product = document.createElement("output");
   const create = document.createElement("button");
   create.type = "button";
   create.className = "pqvQuickCreate";
   create.textContent = "Create";
-  const footer = document.createElement("div");
-  footer.className = "pqvQuickFooter";
-  footer.append(product,create);
-  cPanel.append(footer);
+  create.title = "Create a larger editable structure";
+  const preview = document.createElement("button");
+  preview.type = "button";
+  preview.className = "pqvQuickPreview";
+  preview.textContent = "Display";
+  preview.title = "Display periodic copies and their unit cells without changing the structure";
+  const actions = document.createElement("div");
+  actions.className = "pqvQuickCellActions";
+  actions.append(preview,create);
+  cPanel.append(actions);
   function repValue(value, delta = 0) {
     return Math.max(1, Math.min(8, (Math.trunc(Number(value)) || 1) + delta));
   }
-  function updateRepProduct() {
+  function updateCreateState() {
     const dims = repDraft.map(e => repValue(e.value));
-    product.value = dims.join(" × ");
     create.disabled = dims.every(n => n === 1);
   }
+  preview.onclick = () => {
+    if (window.pqvQuickDisplaySupercell?.(repDraft.map(e => repValue(e.value)))) show(null,true);
+  };
   create.onclick = () => {
     if (window.pqvQuickCreateSupercell?.(repDraft.map(e => repValue(e.value)))) show(null,true);
   };
@@ -156,12 +162,13 @@
   function toggle(p,id,label) {
     const row = document.createElement("label");
     row.className = "pqvQuickToggle";
-    row.append(document.createTextNode(label));
+    const caption = document.createElement("span");
+    caption.textContent = label;
     const input = document.createElement("input");
     input.type = "checkbox";
     input.setAttribute("role","switch");
     input.onchange = () => { display(id,input.checked); sync(); };
-    row.append(input);
+    row.append(input,caption);
     p.append(row);
     toggles.set(id,input);
   }
@@ -169,10 +176,6 @@
   function range(p, id, label, max, step, multiplier, unit, optional) {
     const row = document.createElement("div");
     row.className = "pqvQuickRange";
-    const top = document.createElement("div");
-    const l = document.createElement("label");
-    l.textContent = label;
-    l.htmlFor = "pqvQuickRange-" + id;
     const entry = document.createElement("label");
     entry.className = "pqvQuickNumber";
     const number = document.createElement("input");
@@ -181,7 +184,8 @@
     number.setAttribute("aria-label",label + " value");
     const slider = document.createElement("input");
     slider.type = "range";
-    slider.id = l.htmlFor;
+    slider.id = "pqvQuickRange-" + id;
+    slider.setAttribute("aria-label",label);
     const decimals = String(step).split(".")[1]?.length ?? 0;
     for (const e of [number, slider]) {
       e.min = "0";
@@ -189,8 +193,7 @@
       e.step = String(step);
     }
     entry.append(number,document.createTextNode(unit));
-    top.append(l,entry);
-    row.append(top,slider);
+    row.append(slider,entry);
     p.append(row);
     const commit = n => {
       if (Number.isFinite(n)) display(id,n / multiplier);
@@ -201,15 +204,14 @@
     number.onkeydown = e => { if (e.key === "Enter") number.blur(); };
     ranges.set(id,{row, number, slider, max, multiplier, decimals, optional});
   }
-  const aPanel = panel(atoms,"Atom/Bonds");
+  const aPanel = panel(atoms,"Atom/Bonds","pqvAtomsPanel");
   toggle(aPanel,"showAtoms","Atoms");
   range(aPanel,"atomScale","Atom scale",2,.05,1,"×","showAtoms");
   toggle(aPanel,"showBonds","Bonds");
   range(aPanel,"bondWorldRadius","Bond radius",.30,.01,1,"Å","showBonds");
-  range(panel(opacity,"Opacity"),"structureOpacity","Opacity",100,1,100,"%");
+  range(panel(opacity,"Opacity","pqvOpacityPanel"),"structureOpacity","Opacity",100,1,100,"%");
 
-  const helpPanel = panel(help,"Toolbar icons");
-  helpPanel.classList.add("pqvViewportLegend");
+  const helpPanel = panel(help,"Toolbar icons","pqvViewportLegend");
   const legend = document.createElement("ul");
   legend.className = "pqvViewportLegendList";
   helpPanel.append(legend);
@@ -325,7 +327,28 @@
   function say(message) {
     if (typeof msg === "function") msg(message);
   }
+  function placeQuickBZ(kp) {
+    const is3D = String(kp?.dimensionality).toUpperCase() === "3D";
+    const layer = $(is3D ? "threeDDetachedBZPanel" : "twoDDetachedBZPanel");
+    if (!layer) return;
+    const plotRect = plot.getBoundingClientRect();
+    const tray = group.getBoundingClientRect();
+    const edge = 10;
+    const widthLimit = plot.clientWidth < 540 ? Math.round(plot.clientWidth * .58) : plot.clientWidth - 2 * edge;
+    const size = Math.min(Math.max(1, widthLimit), is3D ? 330 : 300);
+    const right = plotRect.left + plot.clientLeft + plot.clientWidth - edge;
+    const aboveToolbar = right - size - 2 < tray.right + 6;
+    const bottom = aboveToolbar ? Math.ceil(plotRect.top + plot.clientTop + plot.clientHeight - tray.top + 7) : edge;
+    const height = Math.min(size, Math.max(1, plot.clientHeight - bottom - edge - 2));
+    Object.assign(layer.style, {
+      left:"", top:"", right:edge + "px", bottom:bottom + "px",
+      width:Math.max(1, size - 2) + "px", height:height + "px"
+    });
+    if (is3D) window.PQCA.BZ3DDetachedLayer.drawLayer();
+    else window.PQCA.ReciprocalIntegrationPlugin.drawDetachedLayer();
+  }
   bz.onclick = async () => {
+    if (open) show(null);
     const C = window.PQCA, R = C?.ReciprocalState;
     if (pending) {
       pending = null;
@@ -352,7 +375,8 @@
     sync();
     try {
       if (!valid()) throw Error("Finish the current operation first.");
-      await R.panelGenerate(null, valid);
+      const kp = await R.panelGenerate(null, valid);
+      if (pending === ticket) placeQuickBZ(kp);
     } catch (error) {
       if (pending === ticket) say(error.message);
     } finally {
