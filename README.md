@@ -1,139 +1,158 @@
 # PQViewer 3DXR
 
-**Interactive scientific visualization · Structure Builder · Volumetric fields · WebXR · AI-ready workflows**
+**An extensible scientific visualization workspace for atomistic models, spatial physical quantities, and real- and reciprocal-space analysis.**
 
-[![Open viewer](https://img.shields.io/badge/Open-GitHub%20Pages-2563eb)](https://mfukudaqed.github.io/PQViewer_3DXR/)
-![Preview](https://img.shields.io/badge/status-experimental%20preview-orange)
-[![License](https://img.shields.io/badge/license-MPL--2.0-blue)](site/LICENSE)
+[**Launch PQViewer 3DXR**](https://mfukudaqed.github.io/PQViewer_3DXR/) · [日本語](README.ja.md) · [User guide](site/README.md) · [Scientific recipes](site/docs/guides/recipes/usage.ja.md) · [Citation](site/CITATION.cff)
 
-[日本語](README.ja.md) · [User guide](site/README.md) · [Automation](site/docs/guides/automation.ja.md) · [Recipe templates](site/docs/guides/recipes/usage.ja.md)
+[![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-315f91)](site/LICENSE) ![Research preview](https://img.shields.io/badge/Status-Research%20preview-52677d)
 
-PQViewer 3DXR is a browser-based scientific viewer for crystal and molecular structures and spatial physical quantities. Edit structures, inspect scalar/vector/tensor fields, generate figures, and automate reproducible visualization workflows with the same scientific renderer.
+PQViewer 3DXR brings **structure building, scientific visualization, numerical analysis, and programmable workflows** into one browser-based environment. It is designed for researchers working with crystals, molecules, surfaces, molecular dynamics, and fields obtained from electronic-structure calculations.
 
-| Structure visualization | Scientific slice |
+Rather than treating visualization as the final step of a calculation, PQViewer connects the model, physical quantities, and scientific operations so that researchers can explore them interactively, extend the workspace with plugins, and reproduce supported workflows through commands and recipes.
+
+| Real space — ZrB₂(0001) | Reciprocal space — monolayer h-BN |
 | :---: | :---: |
-| ![Synthetic C60](docs/images/preview-structure-c60.png) | ![Synthetic field](docs/images/preview-slice.png) |
+| ![Seven-layer zirconium diboride slab in PQViewer](docs/images/pqviewer-zrb2.webp) | ![Monolayer h-BN with its Brillouin zone and high-symmetry k-path](docs/images/pqviewer-bz.webp) |
+| Seven-layer bulk-truncated slab, before relaxation. | 2D Brillouin zone of the displayed 5 × 5 input cell. |
 
-*Actual viewer outputs from earlier previews using synthetic demonstration data.*
+*Actual PQViewer displays.*
 
-## Features
+## Design philosophy
 
-| Area | Capabilities |
-| --- | --- |
-| Structure | XYZ, CIF, OpenMX dat/dat#; supercell, periodic images, atom selection, Builder, undo/redo, bonds and polyhedra |
-| Physical fields | Cube / supported FieldCube, isosurfaces, arbitrary 2D slices, contours, vector/tensor glyphs, independent editable structure and field lattice |
-| Scientific analysis | Symmetry, Neighbor Graph, Local Symmetry Lens, interface/surface builders, Lagrange points and surface integration |
-| Reciprocal space | 2D/3D Brillouin zones, k-path, unfolding reference mapping |
-| Dynamics | OpenMX MD playback, charge/spin displays, initial spin populations from dat/dat# |
-| Presentation | Config/View, PNG, separate Control/Selection/Slice windows, Basic/Advanced/Expert and configurable plugin order/visibility |
-| WebXR | Experimental immersive VR with shared scientific rendering and controller interactions |
-| Automation | Browser Command/Recipe, local CLI, optional experimental stdio MCP, six scientific templates |
+| Principle | What it means in a research workflow |
+| :--- | :--- |
+| **Scientific** | Visualization and quantitative analysis use the same data, respecting coordinates, lattice conventions, units, and numerical settings. |
+| **Extensible** | A shared core, scientific services, and plugin interfaces allow new tools to be introduced without duplicating the viewer. |
+| **Programmable** | Supported interactive operations can be described as commands and JSON recipes and executed reproducibly through a local CLI. |
+| **AI-ready** | An optional experimental Model Context Protocol (MCP) adapter exposes supported operations to compatible local AI clients for inspection, planning, and approved execution. |
+| **Immersive** | A shared scientific renderer connects the normal viewer with compatible WebXR environments. |
+| **Accessible** | Core visualization runs in a WebGL2 browser, without requiring a dedicated desktop installation. Optional automation has its own dependencies. |
 
-## Quick start
+A scientific model is distinct from its visual representation. Displaying periodic images, adjusting opacity, clipping a field, or moving an object in XR does not change its atomic coordinates. Creating a supercell, by contrast, creates a new editable structure.
 
-1. Open [PQViewer 3DXR](https://mfukudaqed.github.io/PQViewer_3DXR/) (the deployed version may lag this repository).
-2. Drop a local XYZ/CIF/OpenMX input or load Cube/FieldCube through the appropriate controls.
-3. Open Plugins to select the tools you need. Use Advanced or Expert for additional settings.
-4. Export PNG or View; retain the original files for reference-based restoration.
+## A common architecture
 
-For a local clone:
+![Conceptual architecture: GUI, CLI and MCP connect to supported commands; the Core coordinates scientific services, plugins, rendering and output](docs/images/pqviewer-architecture.png)
+
+*Conceptual architecture of supported interaction, analysis, and rendering paths; not a claim that every operation is available through every interface.*
+
+The **Core** manages the scientific model, editing, history, and update scheduling. Shared **Scientific Services** implement geometry, symmetry, field sampling, and numerical operations. Official plugins and permission-scoped **User Plugins** extend the workspace through the Plugin Host and SDK. Supported GUI, CLI, and MCP workflows reuse common commands and scientific processing. Local CLI and MCP sessions are separate from an already-open browser tab.
+
+## Explore the science
+
+### Build and edit atomistic models
+
+- Import XYZ, CIF, and OpenMX `dat` / `dat#` files; construct crystal prototypes and edit atoms with selection, add/replace, move/rotate, and undo/redo.
+- Display unit cells, periodic images, atom labels, bonds, and coordination polyhedra.
+- Create general integer-matrix 3D supercells, surfaces and interfaces, including rotated hexagonal surface cells, automatic √N surface matrices, and adsorption sites in non-orthogonal cells.
+
+[Structure and lattice transformations](site/docs/guides/lattice-supercell.ja.md)
+
+### Visualize spatial physical quantities
+
+Load scalar Cube and supported scalar, vector, and tensor FieldCube data from scientific calculations. Inspect electron density, wavefunctions, or other supplied fields as:
+
+- Positive and negative isosurfaces, arbitrary 2D sections, contour plots, and section/grid overlays.
+- Vector arrows and tensor glyphs, with compatible scalar and vector/tensor slice combinations.
+- Independently editable structure and field lattices, with configurable colors, ranges and thresholds.
+
+![Positive and negative isosurfaces from a synthetic scalar field](docs/images/pqviewer-signed-isosurfaces.webp)
+
+*A recipe produced the signed isosurfaces above from a synthetic scalar Cube. The field is illustrative, not a DFT result.*
+
+### Analyze structures and fields
+
+| Analysis | Main capabilities |
+| :--- | :--- |
+| **Crystal and local structure** | Crystallographic symmetry, local symmetry, neighbor graphs, coordination environments |
+| **Lagrange analysis** | Lagrange-point search in suitable vector fields, surface construction and scalar surface integration |
+| **Bader analysis** | Basin partition, fractional Yu–Trinkle volume integration, charge and volume, density critical points, bond/gradient paths, categorical slices, region integration, discrete boundary flux and traction; optional smoothed display |
+| **Reciprocal space** | 2D/3D Brillouin zones, high-symmetry points and k-paths, unfolding reference-cell searches including rotated planar supercells |
+
+[Bader analysis guide](site/docs/guides/bader-analysis.ja.md) · [Lattice transformations](site/docs/guides/lattice-supercell.ja.md)
+
+### Follow dynamics and prepare figures
+
+Play OpenMX MD trajectories, select individual frames, and inspect available charge and spin quantities. Customize atom/bond materials, presentation settings and visibility; export PNGs, save Config/View settings, and use detached Control, Selection and Slice panels. Choose Basic, Advanced or Expert controls as appropriate.
+
+The optional **Blender Export** plugin writes supported atoms, bonds, polyhedra, vectors, Objects, and isosurfaces into a local scene snapshot. The included importer allows independent lighting and rendering in Blender; shaders and lighting are not pixel-identical to the viewer.
+
+[Materials](site/docs/guides/materials.ja.md) · [Blender Export](site/docs/guides/blender-export.ja.md)
+
+The separate Speck Crystal viewer can also receive a committed visible structure through **Send to speck**, when the compatible independent receiver has been deployed. This is structure transfer, not scene synchronization.
+
+## Extend the workspace with plugins
+
+The Plugins panel lets researchers enable the tools needed for their workflow and arrange controls in a preferred order.
+
+- **Built-in tools** remain available from the core workspace; their switches control panel visibility.
+- **Official optional plugins** can load computational modules as needed and release derived resources when disabled, retaining input data and preferences. Examples include Materials and Blender Export.
+- **User Plugins** install trusted local ZIP packages. The public SDK provides permission-scoped access to selected atoms or field data, named commands, parameters, and declarative panels. It is not an unrestricted scene-editing or rendering API.
+
+[User plugin guide and SDK](site/docs/guides/user-plugins.ja.md) · [Selection Distance example](site/docs/guides/examples/selection-distance.zip) · [Field Summary example](site/docs/guides/examples/field-summary.zip)
+
+## Reproduce and automate research workflows
+
+Use browser commands and JSON recipes to describe supported operations: load data, set an isovalue, choose a slice plane, run an analysis, or export a figure. Input files, numerical parameters, and output settings can be recorded instead of replaying mouse clicks.
+
+| Interface | Use case |
+| :--- | :--- |
+| **GUI** | Interactive exploration, structure editing, analysis and figure preparation |
+| **CLI + recipes** | Repeat supported tasks in isolated local Chromium sessions without an AI client |
+| **MCP** | Let a compatible local AI client discover operations, inspect state, plan recipes and retrieve results |
+
+For the optional MCP adapter, install the MCP SDK (`@modelcontextprotocol/sdk`) in addition to the CLI dependencies and configure the compatible MCP host to run `node scripts/automation-mcp.js` in the distributed package directory. The adapter uses local stdio. It defaults to read/plan; execution requires starting it with `--allow-write` and approval in the host. End-to-end SDK/host interoperability has not been verified. The hosted Pages application is not an MCP endpoint and the adapter does not operate an existing browser tab.
+
+[Automation guide](site/docs/guides/automation.ja.md) · [Six scientific recipe templates](site/docs/guides/recipes/usage.ja.md)
+
+For local automation, install Node.js 22+ and Playwright Chromium, then run from the directory containing the distributed `package.json`:
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run automation -- list
+npm run automation -- plan --recipe /path/to/density.json
+mkdir -p out
+npm run automation -- run --recipe /path/to/density.json --output-dir out
+```
+
+Copy and adapt a recipe to your own inputs, units, thresholds and slice geometry. Planning validates the schema, not the physical result; a failed step stops the recipe without rolling back earlier steps. Existing PNG/JSON outputs are not overwritten.
+
+## Explore scientific data in WebXR
+
+Enter immersive VR on compatible WebXR devices and secure origins (HTTPS or localhost). Inspect atomistic structures, supported fields and scientific overlays, MD trajectories, and generated 2D/3D reciprocal-space objects. Controller and supported hand-tracking interactions allow selection and model manipulation. Real-space and reciprocal-space poses can be controlled independently, with optional linked rotation.
+
+[WebXR guide and device requirements](site/docs/guides/webxr.ja.md)
+
+Simulated XR has been tested; physical headset behavior, all overlay combinations and long-duration operation are not established. XR display transforms do not alter the underlying scientific coordinates.
+
+## Get started
+
+1. Open the [web application](https://mfukudaqed.github.io/PQViewer_3DXR/) in a WebGL2 browser. The deployed version may differ from the repository.
+2. Select **Demo**, drop a structure file, or load volumetric data through **Field**.
+3. Use **Plugins** to access specialized tools and **?** to see the quick-control legend.
+4. Export a PNG or View and retain original data files for reference-based restoration.
+
+To serve a local copy, run from the repository:
 
 ```sh
 cd site
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://localhost:8000/. Do not open via file://.
+Open [http://localhost:8000/](http://localhost:8000/). Serve over HTTP(S) rather than opening the HTML via `file://`. Basic browser use does not require Node.js or Playwright.
 
-## Reproducible figure generation
+## Scientific scope
 
-| CLI-generated 3D PNG | CLI-generated slice PNG |
-| :---: | :---: |
-| ![Synthetic scalar cube](docs/images/a6-cli-structure.png) | ![Synthetic slice](docs/images/a6-cli-slice.png) |
+PQViewer processes supplied scientific data; it does not replace an electronic-structure or MD solver. Check data units, grid and periodic boundary conventions, and numerical criteria before scientific interpretation. In particular:
 
-*Actual A6 CLI outputs, synthetic scalar Cube only; not experimental or research data.*
+- A smoothed Bader display surface does not establish a more accurate zero-flux surface. Boundary integrals use discrete scientific surfaces; general real-material accuracy and all weighted/skew/open-boundary cases are not established.
+- Lagrange surface integration is scalar integration, distinct from Bader boundary flux/traction; unfolding reference-cell search is not an electronic band calculation.
+- Initial OpenMX spin populations are input settings, not self-consistent magnetic moments.
+- This is a research preview, not a certification of every input, device, scientific condition or rendering combination.
 
-## WebXR (experimental)
-On an HTTPS or localhost origin with WebXR and a compatible immersive VR device, enable WebXR in Plugins and open the WebXR group in Control Panel. Press **Enter VR**. Trigger selects atoms and UI; single grip moves/rotates the model and two grips move, rotate and scale it. Thumbstick rotates/scales when not grabbing. The spatial Control Center has rounded icons, setting pages, Reset, Help, Exit, and a movable header. On compatible Quest Touch profiles X opens/closes (hold to recall), Y shows Help, A toggles MD playback, and B returns/closes. Other controllers use ray selection and the small launcher. Slice controls display a grid-plane preview; arbitrary 2D sampling remains in the normal Slice window. Display transforms do not change scientific coordinates or the normal camera. See the [XR guide](site/docs/guides/webxr.ja.md).
+## Deployment and citation
 
-The shared WebGL2 renderer supports structures, fields, isosurfaces, slice planes, MD, and selected scientific overlays. Reciprocal-space plots appear as separate 2D textures, not interactive stereoscopic Brillouin zones. Simulated XR with real WebGL2 has been tested; physical headsets, all overlay combinations and long-duration playback remain unverified. Unsupported devices cannot start VR.
+For a public distribution on GitHub Pages, use the isolated public package: **Settings → Pages → GitHub Actions**. After an authorized update of the public main branch, use the existing **Deploy PQViewer test beta** workflow, which publishes `site/`. Private development history, internal reports, and research data are not required.
 
-## Local automation
-Use the same scientific commands and JSON recipes without manually operating the viewer. Node.js 22+ and Playwright Chromium are needed only for the optional local CLI; the hosted viewer needs no Node.js installation.
-
-```sh
-npm install --no-save --package-lock=false playwright
-npx playwright install chromium
-npm run automation -- list
-npm run automation -- inspect
-npm run automation -- plan --recipe /path/to/density.json
-mkdir -p out
-npm run automation -- run --recipe /path/to/density.json --output-dir out
-```
-
-Run these commands in the directory containing the distributed package.json. Copy a template to your own data directory first and edit textFile, units, thresholds and slice geometry. The six templates cover scalar density, signed wavefunction, vector and tensor FieldCube, Lagrange points and surface integration. PNG/JSON outputs do not overwrite existing files. Recipes commit steps sequentially; failed steps stop execution without rolling back earlier steps. Planning validates the schema, not the physical result.
-
-Optional local MCP (stdio): install @modelcontextprotocol/sdk in addition to Playwright, then configure the MCP host to run node scripts/automation-mcp.js with this directory as cwd. It defaults to read/plan; --allow-write enables mutation tools, subject to user approval. Real SDK/host communication is not yet verified. GitHub Pages is not an MCP server. The CLI and MCP use isolated local headless sessions, not an existing browser tab.
-
-## Independent Speck Crystal
-The existing Send to speck button transfers a committed visible structure to the fixed independent Speck Crystal viewer. It requires that the compatible receiver has been deployed; the sender alone does not deploy it. Field/mesh, camera restoration and live synchronization are not included. Use standalone 3D, not the Workspace iframe. No other external viewer integration is included.
-
-## Status and limitations
-
-**Development test version: plugin-preview-v2-07.** Not a stable release or a formal scientific acceptance. Existing capacity limits apply. Real-device Safari/touch, VR hardware, MCP host communication, all scientific inputs/overlay combinations and complete image fidelity are not certified. Check units, field conventions, scientific thresholds and results independently. OpenMX initial spin vectors are input populations, not self-consistent moments. Lagrange surface integration is scalar, not normal flux. Built-in switches change visibility only; independent plugin switches control execution and derived resources. JavaScript module caches are not fully unloaded. External Viewer synchronization and multi-viewer figure composition remain future work.
-
-## Deploy to GitHub Pages
-
-Use only the isolated public distribution. Settings → Pages → Source: GitHub Actions. After pushing a normal main commit, manually run **Deploy PQViewer test beta** in Actions. The existing workflow checks the manifest and publishes only site/. No private development history, research data, internal reports or tests are required.
-
-## License and citation
-
-Project-owned editable source: [MPL-2.0](site/LICENSE). Third-party components retain their own licenses. See [notices](site/THIRD_PARTY_NOTICES.md), [licenses](site/LICENSES/README.md), [citation](site/CITATION.cff) and [manifest](site/manifest.json).
-
-XR Revision 02: WebXR hand-tracking draws tracked joints and rounded finger/palm geometry. Native pinch selects controls and drags sliders; open then close the hand for one/two-hand grab. Panel rays terminate at the hit point with a visible cursor. Controller fallback remains available. Mock XR with WebGL2 passed; physical headset behavior and gesture thresholds remain unverified.
-
-XR Revision 03: Reciprocal space in XR supports Object (default), Panel, Both and Off. Generated 3D and 2D BZ geometry, reciprocal axes, k-path, symmetry points and optional lattice points use independent XR poses. Select the grab/stick target in the Reciprocal page; ordinary detached panels and scientific data remain unchanged. Mock stereo WebGL2 passed; physical headset behavior remains unverified.
-
-XR Revision 04: Optional linked rotation between real space and 2D/3D BZ, orientation alignment, direct fingertip panel controls, header pinch grab and hand/panel depth ordering. Mock XR passed; headset behavior remains unverified.
-
-XR Revision 05: Head-relative initial panel depth 0.55 m and model depth 0.90 m. Pinch anywhere on the panel to move it; single-finger touch commits on release. Illustrated Help. Mock XR passed; headset behavior remains unverified.
-
-XR Revision 06: Natural index-finger touch works with the other fingers curled or open. Contact/release margins are 8/12 mm, with two consecutive release samples. Pinch grab retains priority. Mock XR passed; physical headset behavior remains unverified.
-
-Bader B1/B2: density basin partition, integrated charge and volume, discrete boundary surfaces, categorical slices and CSV. Synthetic and desktop UI tests passed; quantitative external-code comparison and physical XR remain unverified.
-
-Bader B3/B4: critical points, bond/gradient paths, and candidate comparison with current Lagrange points via the existing Automation recipe. Synthetic and live browser tests passed; independent LP pair assignment, real-material accuracy and dedicated GUI controls are not included.
-
-Bader GUI: critical point, path and LP comparison controls in Field, separate topological Neighbor Graph mode, CSV, detached controls, desktop and touch emulation checked. Real materials and physical XR remain unverified.
-
-Bader B5/B6: fractional Yu–Trinkle volume integration, scalar/vector/tensor field components, kinetic sign regions, discrete scientific boundary flux/traction and residuals. Synthetic tests and desktop/detached/touch emulation passed; mixed/open skew weighted integration, continuous weighted surfaces and real-material accuracy are not established.
-
-Bader smooth display: Voxel / multi-label Surface Nets, constrained smoothing and optional smooth normals. Scientific labels, charge and boundary integrals are unchanged. Synthetic skew/periodic and desktop/detached/touch-emulated checks passed; not a reconstructed continuous zero-flux surface.
-
-## Plugin Architecture v2
-
-Four layers: Core, Scientific Services, Official Plugins and External Plugins. Built-in features are always available; independent plugins load computational modules on demand and release derived resources on OFF, retaining inputs and preferences. Shared code and ESM caches may remain. User Plugins manages trusted local ZIPs, not arbitrary remote scripts. Static delivery compatibility must be checked separately. See the [user plugin guide](site/docs/guides/user-plugins.ja.md), [Selection Distance](site/docs/guides/examples/selection-distance.zip) and [Field Summary](site/docs/guides/examples/field-summary.zip).
-
-## Control Panel update
-
-Core panels are reorderable and always available. Surface sites is internal to Surface Builder, not an independent switch. Reciprocal Space / BZ / k-path starts enabled. Switching G to R discards the unconfirmed translation and rotates from the original coordinates and pivot.
-
-## Materials, Blender Export and lattice transformations
-
-Materials and Blender Export are optional built-in official plugins, disabled by default. Export displayed atoms, bonds, coordination polyhedra, vectors, Objects and isosurfaces as local JSON (v1–v4); import into Blender with the included Python script. Lighting and shaders are not pixel-identical. Surface Builder supports hexagonal sqrt(3), sqrt(7), sqrt(13) rotated cells and arbitrary 2x2 integer matrices; Supercell supports 3x3 integer matrices. Skew-cell adsorption sites include periodic images. Bader nuclear critical point refinement is also improved. This is a test release, not formal scientific validation.
-
-[Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
-
-## Automatic surface matrix
-
-Select Custom √N × √N and enter integer N (1–2000, subject to atom capacity). The 60°/120° hexagonal basis is detected automatically. Choose inequivalent rotation candidates and signs in Advanced; Expert shows the computed matrix, editable in Custom matrix mode. Incompatible bases and N without integer solutions are rejected. The √19 preset, Repeat U/V, Materials and Blender Export are retained.
-
-[Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
-
-## Unfolding rotated supercells
-
-The reference-cell search now recovers primitive in-plane cells from rotated hexagonal supercells such as √3×√3. In 2D slab mode the vacuum axis stays unchanged. Existing rank-only Views retain their original reference-cell selection; run the search again to use the corrected enumeration. A reconstructed or distorted supercell need not have exact primitive translational symmetry.
-
-## Viewport quick controls
-
-Use the bottom-left controls for atom labels, Supercell, lattice visibility, Brillouin zone (BZ), atoms and bonds, opacity, projection, auto spin and mouse preset. Undo and Redo are separate. The ? button shows an icon legend, and turning on BZ generates and draws the zone for the current cell. The Replication panel has touch-friendly −/+ controls. Selection outlines remain visible when structure opacity is reduced to zero. Use **Appearance / Rendering → Button style** to switch the existing round edit buttons from Text (default) to Icons.
+Project-owned editable source: [MPL-2.0](site/LICENSE). Third-party components retain their own licenses. See [third-party notices](site/THIRD_PARTY_NOTICES.md), [license details](site/LICENSES/README.md), [CITATION.cff](site/CITATION.cff), and the [distribution manifest](site/manifest.json).

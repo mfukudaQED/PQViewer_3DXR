@@ -1,104 +1,158 @@
 # PQViewer 3DXR
 
-**結晶・分子構造編集、科学的物理量の可視化、WebXR、AIによる自動操作**
+**原子構造の構築、空間物理量の可視化、実空間・逆格子空間での科学的解析を統合した、拡張可能な研究環境。**
 
-[Viewerを開く](https://mfukudaqed.github.io/PQViewer_3DXR/) · [English](README.md) · [詳細操作ガイド](site/README.md) · [自動操作](site/docs/guides/automation.ja.md)
+[**PQViewer 3DXRを開く**](https://mfukudaqed.github.io/PQViewer_3DXR/) · [English](README.md) · [利用ガイド](site/README.md) · [科学解析レシピ](site/docs/guides/recipes/usage.ja.md) · [引用情報](site/CITATION.cff)
 
-| 結晶・分子構造 | 物理量断面 |
-| --- | --- |
-| ![合成C60](docs/images/preview-structure-c60.png) | ![合成断面](docs/images/preview-slice.png) |
+[![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-315f91)](site/LICENSE) ![Research preview](https://img.shields.io/badge/Status-Research%20preview-52677d)
 
-実際の旧公開試験版の合成データ出力例。
+PQViewer 3DXRは、**構造構築・科学可視化・数値解析・プログラムによる操作**を一つのブラウザ環境に統合した科学研究ツールです。結晶・分子・表面、分子動力学の軌跡、電子状態計算から得られた空間物理量を対象とします。
+
+科学計算の結果を描くだけではなく、モデルと物理量、科学的操作を結びつけ、対話的に探索し、必要な機能をプラグインで追加し、対応する研究手順をコマンドやレシピで再現することを目指しています。
+
+| 実空間 — ZrB₂(0001) | 逆格子空間 — 単層 h-BN |
+| :---: | :---: |
+| ![PQViewerで表示した二ホウ化ジルコニウムの7層スラブ](docs/images/pqviewer-zrb2.webp) | ![単層h-BNの構造とブリルアンゾーン、高対称点を結ぶk経路](docs/images/pqviewer-bz.webp) |
+| バルクから切り出した7層スラブ。構造緩和前のモデル。 | 表示中の5 × 5入力セルの2Dブリルアンゾーン。 |
+
+*実際のPQViewerによる表示。*
+
+## 設計思想
+
+| 原則 | 研究における意味 |
+| :--- | :--- |
+| **Scientific — 科学性** | 座標、格子、単位、数値条件を尊重し、可視化と定量解析を同じ科学データに結びつける。 |
+| **Extensible — 機能拡張性** | 共通のCoreと科学サービス、プラグインインターフェースを備え、Viewer全体を作り直さずに機能を追加できる。 |
+| **Programmable — プログラム操作** | 対応する対話操作をコマンドやJSONレシピとして記述し、ローカルCLIで再実行できる。 |
+| **AI-ready — AI連携** | 試験提供のModel Context Protocol（MCP）アダプターにより、対応するローカルAIクライアントが操作の探索、計画、承認された実行を行える設計。 |
+| **Immersive — 没入型環境** | 共通の科学描画をもとに、通常のViewerと対応するWebXR環境を接続する。 |
+| **Accessible — 利用しやすさ** | 基本機能はWebGL2ブラウザで動作し、専用のデスクトップアプリの導入が不要。自動化に必要な依存関係は分離する。 |
+
+科学データと表示状態を分離します。周期像の表示、透明度の変更、物理量のクリッピング、XR内でのモデル移動は原子座標の編集ではありません。一方、スーパーセルの作成では新たに編集可能な構造を生成します。
+
+## 共通アーキテクチャ
+
+![GUI・CLI・MCPから対応コマンドに接続し、Core、科学サービス、Plugin、描画・出力を連携させる構成の概念図](docs/images/pqviewer-architecture.png)
+
+*対応する操作・解析・描画経路の共有を表す概念図。すべてのインターフェースで全操作が実装されていることを意味しません。*
+
+**Core**が科学状態、構造編集、履歴、更新スケジューリングを管理し、**Scientific Services**が幾何・対称性・格子データ補間・数値解析を担います。公式プラグインおよび権限範囲を限定したユーザープラグインは、Plugin HostとSDKを介して研究環境を拡張します。GUI・CLI・MCPの対応済み経路では共通コマンドと科学処理を再利用します。ローカルCLI・MCPの実行セッションは、既に開いているブラウザとは独立しています。
 
 ## 主な機能
 
-- XYZ/CIF/OpenMX dat・dat#の構造読み込み、周期構造、Builder、原子選択、Undo/Redo、結合・多面体。
-- Cube/FieldCube、等値面、任意断面、等高線、ベクトル・テンソル。構造編集とField格子を分離。
-- 対称性、近接原子、局所対称性、表面・界面Builder、Lagrange点・面積分。
-- 2D/3D BZ、k-path、Unfolding参照格子、OpenMX MDと初期スピン表示。
-- Plugin表示順・ON/OFF、Basic/Advanced/Expert、別窓、View/Config、PNG。
-- 実験的WebXR、Command/Recipe、ローカルCLI、任意導入のMCP stdioアダプター。
+### 結晶・分子構造の構築と編集
 
-## 利用方法
+- XYZ、CIF、OpenMX `dat` / `dat#` の読み込み、結晶プロトタイプの作成、原子の選択・追加・置換・移動・回転、Undo/Redo。
+- 単位格子、周期像、元素ラベル、結合、配位多面体の表示。
+- 一般整数行列による3次元スーパーセル、表面・界面の構築。六方晶の回転表面セル、自動√N表面行列、非直交セルでの吸着サイトに対応。
 
-公開Viewerにローカルデータをドロップする。必要なPluginを有効にし、Advanced/Expertで詳細設定を表示する。View保存時は参照元データも保持する。ローカル利用はsite/で次を実行し、http://localhost:8000/ を開く。
+[構造構築・格子変換の利用ガイド](site/docs/guides/lattice-supercell.ja.md)
 
-```sh
-python3 -m http.server 8000 --bind 127.0.0.1
-```
+### 空間物理量の科学可視化
 
-VR対応ブラウザ・機器ではWebXRグループのEnter VRから開始する。Trigger選択、片手Grip移動・回転、両手Grip拡縮・回転、Stick操作、角丸アイコンのXR Control Center、Help、Reset/Exitに対応。対応Quest TouchではX/Y/A/Bショートカットも利用できる。[XR操作ガイド](site/docs/guides/webxr.ja.md)。Sliceは3D断面プレビューで、2D計算は通常Sliceウィンドウを使用する。模擬XRで確認した段階であり実機未確認。BZは独立投影図として表示する。
+スカラーCubeおよび対応するスカラー・ベクトル・テンソルFieldCubeを読み込み、電子密度、波動関数、その他の入力物理量を可視化できます。
 
-## 自動操作
+- 正負の等値面、任意断面、等高線、断面・格子表示。
+- ベクトル矢印、テンソルグリフ、対応するスカラー断面とベクトル・テンソルの重ね合わせ。
+- 構造格子と物理量の格子の独立編集、色、値の範囲、閾値の設定。
 
-site/でNode.js 22以上とPlaywright Chromiumを用意する。
+![合成スカラー場から生成した正負の等値面](docs/images/pqviewer-signed-isosurfaces.webp)
+
+*レシピから生成した正負の等値面。合成スカラーCubeを使用した例であり、DFT計算結果ではありません。*
+
+### 構造・物理量の解析
+
+| 解析 | 主な機能 |
+| :--- | :--- |
+| **結晶・局所構造** | 結晶対称性、局所対称性、近接グラフ、配位環境 |
+| **Lagrange解析** | 対応するベクトル場でのLagrange点探索、Lagrange面の構成、スカラー面積分 |
+| **Bader解析** | 領域分割、Yu–Trinkle分数体積積分、電荷・体積、電子密度の臨界点、結合・勾配経路、領域の断面表示、領域積分、離散境界面のフラックス・トラクション、平滑表示 |
+| **逆格子空間** | 2D/3Dブリルアンゾーン、高対称点、k-path、回転面内スーパーセルを含むバンド展開参照セルの探索 |
+
+[Bader解析ガイド](site/docs/guides/bader-analysis.ja.md) · [格子変換ガイド](site/docs/guides/lattice-supercell.ja.md)
+
+### ダイナミクスと研究図の作成
+
+OpenMX MDの軌跡再生・フレーム選択、対応する電荷やスピンの可視化が行えます。原子・結合の材質、見せ方、表示状態を調整し、PNG画像やConfig/Viewを出力できます。Control、Selection、Sliceを別ウィンドウで開き、用途に応じてBasic、Advanced、Expertの設定を選択できます。
+
+**Blender Export**プラグインでは、対応する原子、結合、配位多面体、ベクトル、Objects、等値面をローカルのシーンスナップショットとして出力し、付属インポーターでBlenderに渡せます。Blenderで独立してライティング・描画を設定でき、Viewerとシェーダーや照明が画素単位で一致することを意図したものではありません。
+
+[Materials](site/docs/guides/materials.ja.md) · [Blender Export](site/docs/guides/blender-export.ja.md)
+
+独立開発されているSpeck Crystalについても、対応する受信側が配信されている場合に **Send to speck** から確定済み構造を転送できます。ライブ同期やシーン全体の転送ではありません。
+
+## プラグインによる機能拡張
+
+Pluginsパネルから、研究目的に合わせて機能を選択し、コントロールの表示順を変更できます。
+
+- **内蔵機能**：Coreの機能として利用でき、スイッチはパネル表示を切り替えます。
+- **公式オプションプラグイン**：必要に応じ計算モジュールをロードし、無効化時は派生リソースを解放して入力と設定を保持します。MaterialsやBlender Exportなどがあります。
+- **User Plugins**：信頼できるローカルZIPをインストールし、独自の解析を追加できます。公開SDKでは、許可された選択原子・格子データへのアクセス、名前付きコマンド、パラメータ、宣言的操作パネルを提供します。任意のシーン編集・描画を許す無制限なAPIではありません。
+
+[User Plugins・SDKガイド](site/docs/guides/user-plugins.ja.md) · [原子間距離のプラグイン例](site/docs/guides/examples/selection-distance.zip) · [場データの要約プラグイン例](site/docs/guides/examples/field-summary.zip)
+
+## 研究ワークフローの再現性と自動化
+
+ブラウザコマンドとJSONレシピで、データ読み込み、等値面の指定、断面の設定、解析、図の出力など、対応する操作を記述できます。マウス操作を繰り返すのではなく、入力・計算条件・出力条件を記録して再実行できます。
+
+| インターフェース | 用途 |
+| :--- | :--- |
+| **GUI** | 対話的探索、構造編集、解析、研究図の作成 |
+| **CLI + レシピ** | AIなしで独立したローカルChromiumセッションから対応手順を反復実行 |
+| **MCP** | 対応するローカルAIクライアントによるコマンド探索、状態確認、レシピ計画・結果取得 |
+
+試験提供のMCPアダプターは、CLI用の依存関係に加えてMCP SDK（`@modelcontextprotocol/sdk`）を導入し、配布パッケージのディレクトリで `node scripts/automation-mcp.js` を起動するよう対応MCPホストを設定して利用します。ローカルstdioで動作します。既定はread/planであり、実行には起動時の明示的な `--allow-write` とホスト側の承認が必要です。MCP SDKと実クライアント間のエンドツーエンド通信は未確認です。公開PagesはMCPサーバーではなく、既に開いたブラウザタブを操作する仕組みでもありません。
+
+[自動化ガイド](site/docs/guides/automation.ja.md) · [6種類の科学解析レシピ](site/docs/guides/recipes/usage.ja.md)
+
+ローカル自動化にはNode.js 22以上とPlaywright Chromiumが必要です。配布された `package.json` があるディレクトリで実行します。
 
 ```sh
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 npm run automation -- list
-npm run automation -- inspect
 npm run automation -- plan --recipe /path/to/density.json
 mkdir -p out
 npm run automation -- run --recipe /path/to/density.json --output-dir out
 ```
 
-[6種類の科学Recipe](site/docs/guides/recipes/usage.ja.md)を実データの物理量、単位、閾値、断面条件に合わせて編集する。CLIは独立したローカルViewerを起動する。MCPは別途SDK・stdio対応ホストが必要で、既定は読み取り・計画のみ。実接続は未確認。GitHub Pages上でMCPサーバーは動作しない。
+レシピをコピーして入力データ、単位、閾値、断面条件を変更してください。計画段階ではスキーマを検査し、物理的妥当性を保証しません。失敗した工程で停止し、それ以前の工程はロールバックしません。既存PNG/JSONは上書きしません。
 
-Speck Crystalへの構造送信は独立した対応受信側の公開が必要。Field/mesh・Live Sync・カメラ復元は対象外。
+## WebXRによる没入型科学可視化
 
-## 公開・制約・ライセンス
+対応するWebXR機器とHTTPSまたはlocalhost環境で没入型VRを利用できます。原子構造、対応する物理量と科学オーバーレイ、MD、生成済み2D/3D逆格子オブジェクトを立体視でき、コントローラーおよび対応するハンドトラッキングで選択・操作できます。実空間と逆格子空間は個別に操作でき、必要に応じ回転を同期できます。
 
-A6開発試験版。正式科学受入・実機Safari・VR実機・MCP実通信・全科学条件は未確認。物理単位・科学結果を独立に確認する。初期スピンはSCF後の磁気モーメントではない。
+[WebXRの利用条件・操作ガイド](site/docs/guides/webxr.ja.md)
 
-GitHub PagesはSettings → PagesでGitHub Actionsを選択し、mainへの通常push後にActionsのDeploy PQViewer test betaを手動実行する。
+模擬XRでの動作確認は行われていますが、実機の動作、全オーバーレイの組合せ、長時間動作は未確認です。XRの表示変換によって科学データの座標が変化することはありません。
 
-[MPL-2.0](site/LICENSE) · [第三者通知](site/THIRD_PARTY_NOTICES.md) · [引用情報](site/CITATION.cff)
+## はじめる
 
-XR Revision 02：手の25関節から指と掌を描画し、Pinch選択・スライダー・片手/両手Grabに対応。パネル交点カーソルを追加。模擬XR確認済み、実機未確認。
+1. WebGL2対応ブラウザで[公開Viewer](https://mfukudaqed.github.io/PQViewer_3DXR/)を開きます。配信版とリポジトリの状態が異なる場合があります。
+2. **Demo**から例を選ぶか、構造ファイルをドロップします。空間物理量は**Field**から読み込みます。
+3. **Plugins**から専門機能を選択します。**?** からクイックコントロールの意味を確認できます。
+4. PNGやViewを出力します。参照データを利用するViewを復元するには元ファイルを保持してください。
 
-XR Revision 03：生成済み2D/3D逆格子を真の両眼立体視で描画し、Object（既定）/Panel/Both/Offを切替。独立Grab・拡縮・Resetに対応。通常Viewerは従来どおり。模擬XR合格、実機未確認。
+ローカルコピーを使用する場合は、リポジトリ内で実行します。
 
-XR Revision 04：実空間と2D/3D BZの回転連動・方位整列、指先タッチ、ヘッダーPinch Grab、手とパネルの深度処理。模擬XR合格、実機未確認。
+```sh
+cd site
+python3 -m http.server 8000 --bind 127.0.0.1
+```
 
-XR Revision 05：頭部基準の近距離初期配置、パネル全面Pinch Grab、離脱確定と操作取消、イラスト付きHelp。模擬XR合格、実機未確認。
+[http://localhost:8000/](http://localhost:8000/) を開いてください。HTMLを `file://` で直接開くのではなくHTTP(S)で配信します。通常のブラウザ利用にはNode.jsやPlaywrightは不要です。
 
-XR Revision 06：人差し指だけ伸ばして直接タッチ可能。接触余裕8mm・離脱12mm、連続2frameで離脱確定。Pinch Grab優先。模擬XR合格、実機未確認。
+## 科学的な適用範囲
 
-Bader B1/B2：電子密度の領域分割、電荷・体積積分、離散境界面、断面、CSV。合成密度・PC操作確認済み、外部コード比較・XR実機未確認。
+PQViewerは与えられた科学データを処理・可視化するツールであり、電子状態計算やMDのソルバーそのものではありません。科学的な解釈の前に、単位、格子、周期境界条件、数値閾値を確認してください。
 
-Bader B3/B4：CP・Bond/Gradient Path・既存LPとの候補比較をAutomation Recipeで利用可能。合成密度とブラウザ確認済み。独立LP原子対確定、実材料精度、専用GUI操作部品は対象外。
+- Bader解析の平滑表示面は、より正確なzero-flux面であることを意味しません。境界積分は離散的な科学境界面を使用し、一般的な実材料の精度や全ての重み付き・非直交・開境界条件の妥当性は確立していません。
+- Lagrange面積分はスカラー積分であり、Bader境界のフラックス・トラクションとは区別されます。バンド展開参照セル探索は電子バンド計算そのものではありません。
+- OpenMX入力の初期スピン人口は、自己無撞着計算後の磁気モーメントではありません。
+- 研究用プレビューであり、すべての入力、機器、解析条件、描画組合せに対する妥当性の保証ではありません。
 
-Bader GUI：Field内のCP・経路・LP比較、独立Bader graph方式、CSV、別窓、PC・タッチ模擬確認。実材料精度とXR実機未確認。
+## GitHub Pagesへの配信・ライセンス・引用
 
-Bader B5/B6：Yu–Trinkle重み・任意成分積分・運動エネルギー符号領域・離散科学境界のflux/tractionと残差。合成・PC・別窓・タッチ模擬確認。非直交開境界の重み法・連続重み境界・実材料精度は未確立。
+GitHub Pagesへ配信する場合は独立した公開配布物を用い、**Settings → Pages → GitHub Actions** を設定します。承認済みの公開main更新後に既存の **Deploy PQViewer test beta** workflowで `site/` のみを配信します。非公開の開発履歴、内部報告、研究データは必要ありません。
 
-Bader平滑化表示：Voxel / Multi-label Surface Nets、制約付き平滑化、法線補間。科学領域・電荷・境界面積分は不変。合成非直交・周期・PC/別窓/タッチ模擬確認。連続zero-flux面ではない。
-
-## Plugin Architecture v2
-
-Core / Scientific Services / Official Plugins / External Plugins の4層。標準内蔵は表示切替のみ、独立Pluginは実行ON/OFFと派生資源解放。入力・設定は保持。主要演算は遅延取得するが共通コードは残る。外部ZIPは信頼済みローカルパッケージ限定。静的配布環境の動作確認を別途要する。 [利用ガイド](site/docs/guides/user-plugins.ja.md)。
-
-## Control Panelの更新
-
-Coreも順序変更でき、常時利用可能。Surface sitesはSurface Builderの内部機能。逆格子空間は初期ON。GからRへの切替は未確定移動を破棄し、開始座標とpivotで回転する。
-
-## Materials・Blender Export・一般整数格子変換
-
-MaterialsとBlender Exportは初期OFF。原子・結合・配位多面体・ベクトル場・Objects・等値面をJSON v1–v4で保存し、付属PythonスクリプトでBlenderに取り込める。Surface Builderの√3・√7・√13および任意2×2、Supercellの3×3整数行列、斜交周期吸着サイトに対応。Bader核臨界点の改良も収録。正式科学受入ではない。
-
-[Materials](site/docs/guides/materials.ja.md) / [Blender Export](site/docs/guides/blender-export.ja.md) / [Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
-
-## Surface Matrix自動計算
-
-Custom √N × √NでNを指定（1–2000の整数、原子容量内）。60°/120°の六方基底を自動判定し、Advancedで回転候補・符号、Expertで自動行列を確認する。Custom matrixで編集可能。無解・不適合基底は拒否する。√19プリセットを追加し、Repeat U/V、Materials、Blender Exportを維持する。
-
-[Lattice supercell](site/docs/guides/lattice-supercell.ja.md)
-
-## 回転スーパーセルの Unfolding
-
-√3×√3 などの回転した六方晶スーパーセルから面内の基本セルを探索できるようにした。2D slab では真空軸を固定する。既存の View は以前の候補選択を維持するため、修正版の候補は検索をやり直して確認する。再構成・緩和構造が厳密な基本セルの並進対称性を持つとは限らない。
-
-## 描画領域のクイック操作
-
-左下の原子ラベル、Supercell、格子、BZ、Atom/Bonds、Opacity、投影、自動回転、マウス設定をひとつの枠にまとめた。Undo・Redo は別枠。右端の ? でアイコン一覧を表示し、BZ をオンにすると現在のセルから自動計算・描画する。Replication に −/+ を追加し、Opacity が 0% でも選択輪郭を維持する。左上の丸ボタンはそのまま、**Appearance / Rendering → Button style** で Text（既定）と Icons を切り替えられる。
+プロジェクトが所有する編集可能なソースは[MPL-2.0](site/LICENSE)で公開し、第三者コンポーネントは各ライセンスに従います。[第三者通知](site/THIRD_PARTY_NOTICES.md) · [ライセンス詳細](site/LICENSES/README.md) · [CITATION.cff](site/CITATION.cff) · [配布manifest](site/manifest.json)
