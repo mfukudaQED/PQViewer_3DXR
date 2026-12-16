@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+#pqvViewportQuickGroup,.pqvViewportPanel,.pqvReplicationStepper {
+  --pqv-q-line:#c9d7e9; --pqv-q-bg:#f8fbff; --pqv-q-tint:#eaf2fc;
+  --pqv-q-text:#233a54; --pqv-q-blue:#2268b9;
+}
+#pqvViewportQuickGroup {
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:3px;margin-left:2px;
+  width:max-content;box-sizing:border-box;
+  border:1px solid var(--pqv-q-line);border-radius:13px;
+  background:#f5f9fef2;color:var(--pqv-q-text);box-shadow:0 4px 15px #2843641f;
+}
+#plotQuickButtons {align-items:center;z-index:21}
+#plotQuickButtons #pqvViewportQuickGroup > button {
+  flex:0 0 auto;width:36px;height:36px;
+}
+#plotQuickButtons.pqvViewportCompact #pqvViewportQuickGroup {
+  position:absolute;left:0;bottom:calc(100% + 7px);margin:0;
+}
+.pqvViewportButton {
+  display:inline-grid;place-items:center;padding:0;width:36px;height:36px;
+  border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;
+}
+.pqvViewportButton:hover,.pqvViewportButton[aria-expanded="true"],.pqvViewportButton[aria-pressed="true"] {
+  background:var(--pqv-q-tint);color:var(--pqv-q-blue);
+}
+.pqvViewportButton[aria-busy="true"] {opacity:.65;cursor:progress}
+.pqvViewportButton svg,.pqvViewportTitle svg {width:22px;height:22px;display:block}
+.pqvViewportPanel {
+  position:absolute;z-index:22;width:min(310px,calc(100% - 20px));box-sizing:border-box;overflow:auto;
+  background:var(--pqv-q-bg);color:var(--pqv-q-text);border:1px solid var(--pqv-q-line);
+  border-radius:15px;padding:0 13px 10px;box-shadow:0 12px 32px #20375426;
+  font:13px/1.25 var(--uiFont,system-ui),sans-serif;touch-action:pan-y;
+}
+.pqvViewportPanel[hidden],.pqvQuickRange[hidden] {display:none}
+#pqvViewportQuickGroup #pqvQuickHelp {color:#476485}
+#pqvViewportQuickGroup #pqvQuickHelp[aria-expanded="true"] {color:var(--pqv-q-blue)}
+.pqvViewportLegend {width:min(220px,calc(100% - 20px))}
+.pqvViewportLegendList {list-style:none;margin:2px 0 0;padding:0}
+.pqvViewportLegendList li {
+  display:grid;grid-template-columns:25px 1fr;align-items:center;gap:9px;min-height:27px;
+}
+.pqvViewportLegendIcon {display:grid;place-items:center;width:24px;height:24px}
+.pqvViewportLegendIcon svg {display:block;width:19px;height:19px}
+.pqvViewportLegendLegacy :is(path,line,polyline,polygon,rect,circle) {
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+.pqvViewportLegendLegacy text {fill:currentColor;stroke:none;font-size:11px;font-weight:800;text-anchor:middle}
+.pqvViewportTitle {display:flex;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid #dbe6f4;margin-bottom:5px;font-weight:750}
+.pqvViewportTitle svg {background:var(--pqv-q-tint);color:var(--pqv-q-blue);border-radius:8px;padding:4px;box-sizing:content-box}
+.pqvQuickStep {display:grid;grid-template-columns:1fr 44px 53px 44px;gap:6px;align-items:center;margin:4px 0}
+.pqvQuickStep button,.pqvQuickStep input,.pqvReplicationStepper button {
+  width:100%;height:44px;border:1px solid var(--pqv-q-line);background:var(--pqv-q-tint);
+  color:var(--pqv-q-text);border-radius:8px;text-align:center;box-sizing:border-box;
+}
+.pqvQuickStep button,.pqvReplicationStepper button {font-size:19px}
+.pqvQuickStep input {background:white}
+.pqvQuickFooter {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;padding-top:8px;border-top:1px solid #dbe6f4}
+.pqvQuickCreate {border:0;border-radius:8px;min-height:39px;padding:0 13px;background:var(--pqv-q-blue);color:white;font-weight:700}
+.pqvQuickCreate:disabled {opacity:.5}
+.pqvQuickToggle {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}
+.pqvQuickToggle input {
+  appearance:none;position:relative;width:43px;height:25px;border:0;border-radius:20px;
+  background:#d4dfec;box-shadow:inset 0 0 0 1px #60758d25;margin:0;cursor:pointer;
+}
+.pqvQuickToggle input:checked {background:var(--pqv-q-blue)}
+.pqvQuickToggle input::after {
+  content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;
+  background:white;box-shadow:0 1px 3px #20375435;
+}
+.pqvQuickToggle input:checked::after {left:21px}
+.pqvQuickRange {padding:4px 0}
+.pqvQuickRange > div {display:flex;justify-content:space-between;align-items:center;gap:6px}
+.pqvQuickRange + .pqvQuickToggle {border-top:1px solid #dbe6f4}
+.pqvQuickNumber {
+  display:inline-flex;gap:4px;align-items:center;background:white;border:1px solid var(--pqv-q-line);
+  color:#2165a6;border-radius:7px;padding:0 5px;white-space:nowrap;
+}
+.pqvQuickNumber input {
+  appearance:textfield;width:47px;height:28px;color:inherit;border:0;padding:0 0 0 2px;
+  background:transparent;text-align:right;font-variant-numeric:tabular-nums;
+}
+.pqvQuickNumber input::-webkit-inner-spin-button {appearance:none}
+.pqvQuickRange input[type=range] {appearance:none;background:transparent;width:100%;height:36px;margin:0;cursor:pointer;touch-action:pan-y}
+.pqvQuickRange input[type=range]::-webkit-slider-runnable-track {
+  height:4px;border-radius:5px;background:linear-gradient(90deg,var(--pqv-q-blue) var(--pqv-fill,0%),#d5e2f1 var(--pqv-fill,0%));
+}
+.pqvQuickRange input[type=range]::-webkit-slider-thumb {
+  appearance:none;border-radius:50%;background:white;border:1px solid #a9bedb;
+  box-shadow:0 1px 4px #20375445;width:18px;height:18px;margin-top:-7px;
+}
+.pqvQuickRange input[type=range]::-moz-range-track {height:4px;border-radius:5px;background:#d5e2f1}
+.pqvQuickRange input[type=range]::-moz-range-progress {height:4px;background:var(--pqv-q-blue)}
+.pqvQuickRange input[type=range]::-moz-range-thumb {border-radius:50%;background:white;border:1px solid #a9bedb;width:16px;height:16px}
+.pqvQuickRange:has(input:disabled) {opacity:.48}
+.pqvReplicationStepper {display:inline-flex;align-items:center;gap:3px}
+.pqvReplicationStepper button {width:30px;height:30px;padding:0}
+.pqvModeHasGlyph svg {width:17px;height:17px;display:block}
+@media(pointer:coarse) {
+  #plotQuickButtons #pqvViewportQuickGroup > button,.pqvReplicationStepper button {width:44px;height:44px}
+  .pqvQuickRange input[type=range],.pqvQuickCreate {min-height:44px}
+}
+@media(prefers-color-scheme:dark) {
+  body[data-pqv-quick-theme="dark"] :is(#pqvViewportQuickGroup,.pqvViewportPanel) {
+    --pqv-q-line:#45556b;--pqv-q-bg:#182332;--pqv-q-tint:#2b415c;--pqv-q-text:#edf5ff;--pqv-q-blue:#77b5ff;
+    background:var(--pqv-q-bg);
+  }
+}

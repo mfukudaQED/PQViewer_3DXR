@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-06",
+  "candidateId": "plugin-preview-v2-07",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "a950c3923ca8c93fa7f34cc0b290449fdc8852d47a5de54c0b3b07030a536ee5",
-      "bytes": 17098
+      "sha256": "7e7a4360a8b316a4812098aae1afdda085760074bac8fe2b9fa8a6e54a41136b",
+      "bytes": 17677
     },
     {
       "path": "SKILL.md",
@@ -1212,8 +1212,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "368a467253bc2c284523e60dd22c1bb3403e0ef8cf35c09dd4e49b48f1fa5092",
-      "bytes": 814799
+      "sha256": "7f0ae5df547fcd45a89b283a779f312788317abcb0faab809fd65123509399b1",
+      "bytes": 815765
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1279,6 +1279,16 @@
       "path": "viewer3d/preview/speck_bridge.js",
       "sha256": "f586f46007609ee8b6b3112908ac63051c5f3b3ddc9421bba3bc373a82c916f2",
       "bytes": 21212
+    },
+    {
+      "path": "viewer3d/preview/viewport-quick-controls.css",
+      "sha256": "6c22e604fc06b64f46b8c5f53b7a629c970fe9a2f4569ac03ba0fe300eaeac8a",
+      "bytes": 6380
+    },
+    {
+      "path": "viewer3d/preview/viewport-quick-controls.js",
+      "sha256": "ebb6ecf240383bb4cffd3bb0994c87f97c75e28f95eae778b48ee2bdb250bc80",
+      "bytes": 20323
     },
     {
       "path": "viewer3d/ui-popout-channel.js",

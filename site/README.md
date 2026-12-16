@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-v2-06**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-07**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -145,3 +145,7 @@ Select Custom √N × √N and enter integer N (1–2000, subject to atom capaci
 ## Unfolding rotated supercells
 
 The reference-cell search now recovers primitive in-plane cells from rotated hexagonal supercells such as √3×√3. In 2D slab mode the vacuum axis stays unchanged. Existing rank-only Views retain their original reference-cell selection; run the search again to use the corrected enumeration. A reconstructed or distorted supercell need not have exact primitive translational symmetry.
+
+## Viewport quick controls
+
+Use the bottom-left controls for atom labels, Supercell, lattice visibility, Brillouin zone (BZ), atoms and bonds, opacity, projection, auto spin and mouse preset. Undo and Redo are separate. The ? button shows an icon legend, and turning on BZ generates and draws the zone for the current cell. The Replication panel has touch-friendly −/+ controls. Selection outlines remain visible when structure opacity is reduced to zero. Use **Appearance / Rendering → Button style** to switch the existing round edit buttons from Text (default) to Icons.
