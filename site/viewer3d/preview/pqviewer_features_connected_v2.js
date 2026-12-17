@@ -590,7 +590,38 @@ function parseWorkerSourceDF(){return `const BOHR=${BOHR};const ATOM=${JSON.stri
 }onmessage=e=>{try{const d=e.data;let res;if(d.kind==='field')res=parseFieldCube(d.text,d.name);else res=parseCubeVolume(d.text,d.name);postMessage({ok:true,result:res},res.values&&res.values.buffer?[res.values.buffer]:[])}catch(err){postMessage({ok:false,error:err.message||String(err)})}};`}
 function parseInWorkerDF(text,name,kind){return new Promise((res,rej)=>{const token=++API._parseToken;if(API._parseWorker)try{API._parseWorker.terminate()}catch(_){}const w=new Worker(URL.createObjectURL(new Blob([parseWorkerSourceDF()],{type:'text/javascript'})));API._parseWorker=w;w.onmessage=e=>{try{w.terminate()}catch(_){}if(token!==API._parseToken)return res(null);API._parseWorker=null;const d=e.data;if(d.ok)res(d.result);else rej(new Error(d.error||'Parse worker failed'))};w.onerror=e=>{try{w.terminate()}catch(_){}API._parseWorker=null;rej(new Error(e.message||'Parse worker error'))};w.postMessage({text,name,kind})})}
 const _phaseDFLoadBase=loadDataFiles;
-loadDataFiles=async function(files,options={}){const S=st();if(!S)throw new Error('Host state unavailable');if(!global.pqcaSourceBoundary?.canWrite())throw Error('Busy source owner');ensure(S);syncPhaseDF(S);const msg=[];let count=0;for(const f of Array.from(files||[])){const name=f.name||'loaded';try{if(options.alive&&!options.alive())throw Error('Source request cancelled');if(!supportedSidecarFileName(name)){msg.push('Ignored unsupported file: '+name);continue}const committed=await global.pqcaSourceBoundary.read(async()=>{const src=await readFile(f),isField=/\.(fieldcube|pqfield|pqcube)$/i.test(name)||/^\s*PQViewer FieldCube v1/m.test(src),useWorker=src.length>=S.config.largeFileWorkerThreshold;txt(ID.loadStatus,(useWorker?'Parsing in worker: ':'Parsing: ')+name);const obj=useWorker?await parseInWorkerDF(src,name,isField?'field':'cube'):(isField?parseFieldCube(src,name):parseCubeVolume(src,name));if(options.alive&&!options.alive())throw Error('Source request cancelled');return obj?{obj,useWorker}:null;},prepared=>{const {obj,useWorker}=prepared;if(obj.kind==='fieldcube'){addField(S,obj,true);sourceFileRefs.set(obj,f);clearDemoStructureForFeatureData(S,obj);msg.push('FieldCube loaded: '+name+' '+obj.nx+'x'+obj.ny+'x'+obj.nz+(useWorker?' (worker parse)':'')+'; demo structure/lattice cleared.')}else{addCube(S,obj,true);if(S.volumes.includes(obj))sourceFileRefs.set(obj,f);clearDemoStructureForFeatureData(S,obj);msg.push('Cube loaded: '+name+' '+obj.nx+'x'+obj.ny+'x'+obj.nz+(useWorker?' (worker parse)':'')+'; demo structure/lattice cleared.')}});if(committed)count++;}catch(e){msg.push('Failed '+name+': '+(e.message||e))}}txt(ID.loadStatus,msg.join('\n')||'No files processed');updatePanel();reqRender();return count};
+loadDataFiles=async function(files,options={}){
+ const S=st();if(!S)throw new Error('Host state unavailable');if(!global.pqcaSourceBoundary?.canWrite())throw Error('Busy source owner');ensure(S);syncPhaseDF(S);
+ const msg=[],loaded=[];let count=0;
+ try{
+  const committed=await global.pqcaSourceBoundary.read(async()=>{
+   const rows=[];
+   for(const file of Array.from(files||[])){
+    const name=file.name||'loaded';
+    try{
+     if(options.alive&&!options.alive())throw Error('Source request cancelled');
+     if(!supportedSidecarFileName(name)){msg.push('Ignored unsupported file: '+name);continue;}
+     const src=await readFile(file),isField=/\.(fieldcube|pqfield|pqcube)$/i.test(name)||/^\s*PQViewer FieldCube v1/m.test(src),useWorker=src.length>=S.config.largeFileWorkerThreshold;
+     txt(ID.loadStatus,(useWorker?'Parsing in worker: ':'Parsing: ')+name);
+     const obj=useWorker?await parseInWorkerDF(src,name,isField?'field':'cube'):(isField?parseFieldCube(src,name):parseCubeVolume(src,name));
+     if(options.alive&&!options.alive())throw Error('Source request cancelled');
+     if(obj)rows.push({obj,file,useWorker,name});
+    }catch(e){msg.push('Failed '+name+': '+(e.message||e));}
+   }
+   if(options.alive&&!options.alive())throw Error('Source request cancelled');
+   return rows.length?{rows}:null;
+  },prepared=>{
+   // Commit all prepared sources atomically, before the one geometry rebuild/fit.
+   for(const {obj,file,useWorker,name} of prepared.rows){
+    if(obj.kind==='fieldcube'){addField(S,obj,true);sourceFileRefs.set(obj,file);}else{addCube(S,obj,true);if(S.volumes.includes(obj))sourceFileRefs.set(obj,file);}
+    loaded.push((obj.kind==='fieldcube'?'FieldCube':'Cube')+' loaded: '+name+' '+obj.nx+'x'+obj.ny+'x'+obj.nz+(useWorker?' (worker parse)':''));
+   }
+   clearDemoStructureForFeatureData(S,prepared.rows.at(-1).obj);count=prepared.rows.length;
+  });
+  if(committed)msg.push(...loaded);else count=0;
+ }catch(e){count=0;msg.push('Failed source batch: '+(e.message||e));}
+ txt(ID.loadStatus,msg.join('\n')||'No files processed');updatePanel();reqRender();return count;
+};
 const _phaseDFDebugBase=debugInfo;debugInfo=function(){const d=_phaseDFDebugBase(),m=gpuMemoryStatus(),S=st();return Object.assign(d,{gpuBufferBytes:m.totalBytes,gpuBufferMiB:m.totalMiB.toFixed(3),fieldGlyphBytes:m.fieldBytes,isoGpuBytes:m.isoBytes,fieldTensorShape:S&&S.config?S.config.fieldTensorShape:null,fieldDebounceMs:S&&S.config?S.config.fieldDebounceMs:null,parseWorkerActive:!!API._parseWorker})};
 const _phaseDFUpdatePanel=updatePanel;updatePanel=function(){const r=_phaseDFUpdatePanel();updateGpuMemoryStatus();return r};
 const _phaseDFWriteControls=writeControls;writeControls=function(){_phaseDFWriteControls();const S=st();if(S)writePhaseDFControls(S)};
@@ -891,22 +922,39 @@ function serializeAtomsForSlice(S){let atoms=(S.atoms||[]);if((!atoms||!atoms.le
   return {revision:before,data};
  }
  function prepareSliceSnapshot(expected,volumeIndex,fieldIndex=-1,reuse={}){
-  const before=readSliceParts(),S=sliceState();
-  if(!sameSliceParts(expected,before)||!Number.isSafeInteger(volumeIndex)||volumeIndex<0||!S.volumes[volumeIndex]||!Number.isSafeInteger(fieldIndex)||fieldIndex< -1||fieldIndex>=0&&!S.fields[fieldIndex])throw Error('Stale, blocked or invalid Slice source');
-  const v=S.volumes[volumeIndex],f=fieldIndex>=0?S.fields[fieldIndex]:null;
-  const scalarId=before.structureId+':volume:'+volumeIndex,fieldId=before.structureId+':field:'+fieldIndex;
+  const before=readSliceParts(),S=sliceState(),fieldPrimary=volumeIndex<0,primaryIndex=fieldPrimary?-volumeIndex-1:volumeIndex;
+  if(!sameSliceParts(expected,before)||!Number.isSafeInteger(volumeIndex)||!Number.isSafeInteger(fieldIndex)||fieldIndex< -1||fieldIndex>=0&&!S.fields[fieldIndex])throw Error('Stale, blocked or invalid Slice source');
+  const v=fieldPrimary?S.fields[primaryIndex]:S.volumes[primaryIndex],f=fieldIndex>=0&&!(fieldPrimary&&fieldIndex===primaryIndex)?S.fields[fieldIndex]:null;
+  if(!v)throw Error('Slice primary source unavailable');
+  const scalarId=before.structureId+(fieldPrimary?':field:':':volume:')+primaryIndex,fieldId=before.structureId+':field:'+fieldIndex;
   const ref=(r,id)=>r&&r.id===id&&r.revision===before.sourceRevision?{id,revision:r.revision}:null;
   const sourceRef=ref(reuse.source,scalarId),overlayRef=f?ref(reuse.overlay,fieldId):null;
   // Bound the prospective copies before allocation, using the unchanged stride.
   const bytes=(q,c)=>{const total=q.nx*q.ny*q.nz,stride=total<=SLICE_TRANSFER_MAX_VALUES?1:Math.max(2,Math.ceil(Math.cbrt(total/SLICE_TRANSFER_MAX_VALUES)));return Math.ceil(q.nx/stride)*Math.ceil(q.ny/stride)*Math.ceil(q.nz/stride)*c*4};
-  if((sourceRef?0:bytes(v,1))+(f&&!overlayRef?bytes(f,f.components||3):0)>64*1024*1024)throw Error('Slice source byte budget exceeded');
-  const scalar=sourceRef?null:serializeVolumeForSlice(v),field=f&&!overlayRef?serializeFieldForSlice(f):null,query=readSliceAtoms(before),atoms=query.atoms;
-  const bulk={volumes:scalar?[scalar]:[],fields:field?[field]:[],atoms:atoms.map(({id,...a})=>a)};
+  if((sourceRef?0:bytes(v,fieldPrimary?v.components:1))+(f&&!overlayRef?bytes(f,f.components||3):0)>64*1024*1024)throw Error('Slice source byte budget exceeded');
+  const scalar=sourceRef?null:fieldPrimary?serializeFieldForSlice(v):serializeVolumeForSlice(v),field=f&&!overlayRef?serializeFieldForSlice(f):null,query=readSliceAtoms(before),atoms=query.atoms;
+  const bulk={volumes:scalar&&!fieldPrimary?[scalar]:[],fields:[...(scalar&&fieldPrimary?[scalar]:[]),...(field?[field]:[])],atoms:atoms.map(({id,...a})=>a)};
   if(!global.pqcaSliceBinding.validateSliceBulk(bulk)||!sameSliceParts(before,readSliceParts()))throw Error('Invalid or changed Slice source');
   const make=(q,id,type,components,grid,cell,meta=null)=>({profile:'legacy-slice',id,revision:before.sourceRevision,name:q.name,dimensions:[q.nx,q.ny,q.nz],sourceShape:q.sourceShape,sliceStride:q.sliceStride,thinned:q.thinned,origin:q.origin.slice(),grid:grid?.map(g=>(g.v||g).slice())??null,cell:cell?.map(g=>g.slice())??null,values:q.values,fieldType:type,components,unit:typeof meta?.valueUnit==='string'?meta.valueUnit:'unknown',declaredCoordinateUnit:typeof meta?.coordinateUnit==='string'?meta.coordinateUnit:'unknown',atoms:atoms.map(a=>({...a,position:a.position.slice()})),selectionRevision:before.selectionRevision});
-  return {revision:before,source:scalar?make(scalar,scalarId,'scalar',1,scalar.grid,scalar.cell):null,overlay:field?make(field,fieldId,field.fieldType,field.components,field.gridVectors,null,f.metadata):null,sourceRef,overlayRef,atoms,selectionRevision:before.selectionRevision};
+  const source=scalar?fieldPrimary?make(scalar,scalarId,scalar.fieldType,scalar.components,scalar.gridVectors,null,v.metadata):make(scalar,scalarId,'scalar',1,scalar.grid,scalar.cell):null;
+  return {revision:before,source,overlay:field?make(field,fieldId,field.fieldType,field.components,field.gridVectors,null,f.metadata):null,sourceRef,overlayRef,atoms,selectionRevision:before.selectionRevision};
  }
- let pendingSliceView=null;
+ let pendingSliceView=null,linkedSlice=null,linkedControls=null;
+ function openLinked2Dmap(mode="popup"){
+  if(linkedSlice&&!linkedSlice.win.closed){linkedSlice.switchMode(mode);return;}
+  if(sliceSession&&!sliceSession.win.closed||global.pqcaSlicePlugin?.diagnostics().ownsCompute){txt('pqvSliceStatus','Close the existing Slice window first.');return;}
+  if(sliceBlocked()||!linkedControls||!global.pqcaSliceBinding?.openLinkedSlice){txt('pqvSliceStatus','Slice owner unavailable.');return;}
+  try{
+   const state=st();ensure(state);
+   if(!state.volumes.length&&state.fields.length&&($('pqvSliceFieldSource').value===''||Number($('pqvSliceFieldSource').value)<0))$('pqvSliceFieldSource').value='0';
+   linkedSlice=global.pqcaSliceBinding.openLinkedSlice({mode,onResize:reqRender,start:()=>global.pqcaSlicePlugin.start(),stop:()=>global.pqcaSlicePlugin.stop(),readParts:readSliceParts,readMetadata:readSliceMetadata,
+    readControls:linkedControls.read,readSelection:()=>{const volumeValue=$('pqvSliceMainSource').value,fieldValue=$('pqvSliceFieldSource').value,volumeIndex=volumeValue===''?-1:Number(volumeValue),fieldIndex=fieldValue===''?-1:Number(fieldValue),f=st().fields[fieldIndex];if(f&&!['angstrom','ångström','å','Å'].includes(String(f.coordinateUnit||'angstrom').toLowerCase()))throw Error('Linked Slice requires FieldCube coordinates in Å, matching the existing 3D geometry.');return {volumeIndex,fieldIndex};},
+    setPlane:(plane,show)=>{API._slicePlane=plane;API._slicePlaneShow=show;API._slicePlaneKey='';reqRender();},
+    status:s=>txt('pqvSliceStatus',s),onClose:()=>{linkedSlice=null;linkedControls?.show(false);API._slicePlaneShow=false;reqRender();}});
+   if(linkedSlice){linkedControls.show(true);txt('pqvSliceStatus','Waiting for linked 2Dmap…');}
+   else txt('pqvSliceStatus','Could not open linked 2Dmap.');
+  }catch(e){txt('pqvSliceStatus',e.message);}
+ }
  function sliceViewStamp(){const p=readSliceParts();return JSON.stringify([p.structureId,p.sourceRevision,p.selectionRevision]);}
  function checkedSliceView(v,S=st()){if(!global.pqcaSliceBinding?.validSliceView(v))throw Error('Invalid Slice View');const vi=Number(v.controls.srcVol),fi=Number(v.controls.srcField);if(!Number.isSafeInteger(vi)||!S.volumes[vi]||!Number.isSafeInteger(fi)||fi< -1||fi>=0&&!S.fields[fi])throw Error('Slice View source is unavailable');return structuredClone(v);}
  async function captureSliceView(){
@@ -930,7 +978,7 @@ function serializeAtomsForSlice(S){let atoms=(S.atoms||[]);if((!atoms||!atoms.le
   return null;
  }
  function stageSliceView(view,detached=null){pendingSliceView=view?{view:checkedSliceView(view,detached||st()),stamp:sliceViewStamp(),detached}:null;if(view){$('pqvSliceAutoSync').checked=view.mode==='live';txt('pqvSliceStatus','Saved Slice settings ready; open Slice to render.');}}
- function openSliceWindow(){if(sliceSession&&!sliceSession.win.closed){sliceSession.requestData();return sliceSession.win}if(global.pqcaSlicePlugin?.diagnostics().ownsCompute){txt('pqvSliceStatus','Slice plugin session already owns computation.');return null}const S=st();if(S)ensure(S);if(sliceSession&&!sliceSession.win.closed){sliceSession.requestData();return sliceSession.win}if(!global.pqcaSliceBinding)return null;
+ function openSliceWindow(){if(linkedSlice){txt('pqvSliceStatus','Close linked 2Dmap first.');return null}if(sliceSession&&!sliceSession.win.closed){sliceSession.requestData();return sliceSession.win}if(global.pqcaSlicePlugin?.diagnostics().ownsCompute){txt('pqvSliceStatus','Slice plugin session already owns computation.');return null}const S=st();if(S)ensure(S);if(sliceSession&&!sliceSession.win.closed){sliceSession.requestData();return sliceSession.win}if(!global.pqcaSliceBinding)return null;
  // Approved capacity-conditioned native presentation: the ordinary entry
  // uses the existing single Worker. Never fall back to synchronous sampling.
  if(sliceBlocked())return null;
@@ -946,11 +994,14 @@ function serializeAtomsForSlice(S){let atoms=(S.atoms||[]);if((!atoms||!atoms.le
  requestSelection:d=>{txt('pqvSliceStatus','Slice window requests '+d.count+' selected atom(s): choose atom(s) in the 3D plot, then press the Slice-window load button again.');try{const C=canvas();if(C)C.focus()}catch(_){}},
  onClose:peer=>{if(API._sliceWin===peer){sliceSession=null;detachedSliceSource=null;sliceSourceReference=null;API._sliceWin=null;API._sliceTransferSig=null;API._slicePlaneShow=false;txt('pqvSliceStatus','Slice window closed.')}},status:s=>txt('pqvSliceStatus',s)});
  if(!sliceSession){detachedSliceSource=null;sliceSourceReference=null;workerMode?.stop().catch(()=>{});txt('pqvSliceStatus','Slice window was blocked by the browser.');return null}API._sliceWin=sliceSession.win;pendingSliceView=null;return API._sliceWin}
- function closeSliceWindow(){if(sliceSession)sliceSession.close();sliceSession=null;detachedSliceSource=null;sliceSourceReference=null;API._sliceWin=null;API._sliceTransferSig=null}
+ function closeSliceWindow(){if(linkedSlice)linkedSlice.close();if(sliceSession)sliceSession.close();sliceSession=null;detachedSliceSource=null;sliceSourceReference=null;API._sliceWin=null;API._sliceTransferSig=null}
  function sendSliceData(force=false){if(force&&sliceSession)sliceSession.requestData()}
 function phaseH2EnhanceUI(){const p=$(ID.panel),grid=p&&p.querySelector('.grid');if(!grid)return;let det=$('pqvSlicePanel');if(!det){det=document.createElement('details');det.id='pqvSlicePanel';det.className='foldTab';det.open=true;det.innerHTML='<summary>Slice</summary><div class="foldTabBody"></div>';const fieldDetails=Array.from(grid.children).find(e=>e.tagName==='DETAILS'&&/Field glyphs/.test(e.querySelector('summary')?.textContent||''));if(fieldDetails)grid.insertBefore(det,fieldDetails);else grid.appendChild(det)}const body=det.querySelector('.foldTabBody');if(body&&!$('pqvOpenSliceWindow')){body.innerHTML='<div class="subgrp" style="flex-basis:100%"><span class="subTitle">Window</span><button id="pqvOpenSliceWindow" type="button">Open Slice</button><button id="pqvCloseSliceWindow" type="button">Close Slice</button><label><input id="pqvSliceAutoSync" type="checkbox" checked> Auto sync</label><button id="pqvSliceExportPng" type="button">Export PNG</button></div><div class="subgrp" style="flex-basis:100%"><span class="subTitle">Source</span><label>Scalar source <select id="pqvSliceMainSource"></select></label><label>Field source <select id="pqvSliceFieldSource"><option value="-1">none</option></select></label><button id="pqvSliceSendIso" type="button">Send isosurface</button><button id="pqvSliceSendField" type="button">Send field</button></div><div class="subgrp" style="flex-basis:100%"><span class="subTitle">Plane</span><span class="small">Edit arbitrary section plane in the Slice window. The window supports axis coordinate, one point + normal, and three positions.</span><label><input id="pqvSliceShowPlane3D" type="checkbox"> show plane in 3D</label><span class="status" id="pqvSliceStatus">Slice window not opened.</span></div><div class="subgrp" style="flex-basis:100%"><span class="subTitle">2D scalar map / Field glyphs / Atoms / Colorbars</span><span class="small">Colormap, contours, scalar range, section glyphs, atoms, labels, and colorbar drag/resize are configured inside the Slice window.</span></div>'}}
 function phaseH2RefreshSources(){const S=st();if(!S)return;const ms=$('pqvSliceMainSource'),fs=$('pqvSliceFieldSource');if(ms){const old=ms.value;ms.innerHTML='';(S.volumes||[]).forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+': '+(v.name||'cube');ms.appendChild(o)});ms.value=old||'0'}if(fs){const old=fs.value;fs.innerHTML='<option value="-1">none</option>';(S.fields||[]).forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+': '+(f.name||'field');fs.appendChild(o)});fs.value=old||'-1'}}
-function phaseH2Bind(){const o=$('pqvOpenSliceWindow');if(o&&!o.dataset.bound){o.dataset.bound='1';o.onclick=()=>openSliceWindow()}const c=$('pqvCloseSliceWindow');if(c&&!c.dataset.bound){c.dataset.bound='1';c.onclick=()=>closeSliceWindow()}const s1=$('pqvSliceSendIso'),s2=$('pqvSliceSendField');if(s1&&!s1.dataset.bound){s1.dataset.bound='1';s1.onclick=()=>sendSliceData(true)}if(s2&&!s2.dataset.bound){s2.dataset.bound='1';s2.onclick=()=>sendSliceData(true)}const ex=$('pqvSliceExportPng');if(ex&&!ex.dataset.bound){ex.dataset.bound='1';ex.onclick=()=>{if(sliceSession)sliceSession.requestExport()}}}
+function phaseH2Bind(){if(!global.pqcaSliceBinding&&document.readyState!=='complete')document.addEventListener('DOMContentLoaded',()=>phaseH2Bind(),{once:true});const body=$('pqvSlicePanel')?.querySelector('.foldTabBody');
+ if(body&&!linkedControls&&global.pqcaSliceBinding?.mountLinkedSliceControls){linkedControls=global.pqcaSliceBinding.mountLinkedSliceControls(body,{open:openLinked2Dmap,edit:q=>linkedSlice?.request(q)});
+  for(const id of ['pqvSliceMainSource','pqvSliceFieldSource'])$(id)?.addEventListener('change',()=>linkedSlice?.request('full'));}
+ const o=$('pqvOpenSliceWindow');if(o&&!o.dataset.bound){o.dataset.bound='1';o.onclick=()=>openSliceWindow()}const c=$('pqvCloseSliceWindow');if(c&&!c.dataset.bound){c.dataset.bound='1';c.onclick=()=>closeSliceWindow()}const s1=$('pqvSliceSendIso'),s2=$('pqvSliceSendField');if(s1&&!s1.dataset.bound){s1.dataset.bound='1';s1.onclick=()=>sendSliceData(true)}if(s2&&!s2.dataset.bound){s2.dataset.bound='1';s2.onclick=()=>sendSliceData(true)}const ex=$('pqvSliceExportPng');if(ex&&!ex.dataset.bound){ex.dataset.bound='1';ex.onclick=()=>{if(sliceSession)sliceSession.requestExport()}}}
  // Slice commands are accepted only through the bound, validated channel.
 const _phaseH2InstallBase=install;install=function(){const ok=_phaseH2InstallBase();if(ok){try{phaseH2EnhanceUI();phaseH2RefreshSources();phaseH2Bind()}catch(e){console.warn(e)}}return ok};
 const _phaseH2UpdatePanelBase=updatePanel;updatePanel=function(){const r=_phaseH2UpdatePanelBase();phaseH2RefreshSources();if(API._sliceWin&&!API._sliceWin.closed&&$('pqvSliceAutoSync')?.checked)sendSliceData();return r};

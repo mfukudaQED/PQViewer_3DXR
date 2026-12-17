@@ -1,6 +1,6 @@
 # PQViewer 3DXR — A6 Scientific Plugin Preview
 
-**DEVELOPMENT TEST VERSION · plugin-preview-v2-08**
+**DEVELOPMENT TEST VERSION · plugin-preview-v2-09**
 
 This is an independent scientific viewer test build, not a stable release or formal scientific acceptance.
 
@@ -151,3 +151,7 @@ The reference-cell search now recovers primitive in-plane cells from rotated hex
 Use the bottom-left controls for atom labels, Supercell, lattice visibility, Brillouin zone (BZ), atoms and bonds, opacity, projection, auto spin and mouse preset. Undo and Redo are separate. The ? button shows an icon legend, and turning on BZ generates and draws the zone for the current cell. The Replication panel has touch-friendly −/+ controls. Selection outlines remain visible when structure opacity is reduced to zero. Use **Appearance / Rendering → Button style** to switch the existing round edit buttons from Text (default) to Icons.
 
 The bottom-left quick panels are compact, and the quick BZ button docks its panel at bottom right. In quick **Supercell**, **Display** shows periodic copies of the atoms and original unit-cell outlines without changing the model or its Brillouin zone. **Create** commits a new supercell structure.
+
+## Live Slice with PQViewer 2Dmap
+
+Load Cube or FieldCube data in 3DXR, open **Slice**, choose the source and plane, then select **Show alongside 3D** or **Open linked 2D plot**. The paired 2Dmap v0.3.0 on the same origin receives the sampled physical plane directly in memory (no intermediate Field2D JSON file). Choose scalar, vector or tensor map components independently of glyphs; adjust palette, contours and figure style in 2Dmap and export PNG/PDF/CSV after the full-resolution update. The 3D viewer owns the source and plane; the standalone 2Dmap remains supported. Dock and window modes share plot settings. Physical mobile devices and XR are not verified for this integration.

@@ -41,7 +41,7 @@ self.onmessage=async({data:m})=>{
     return {...prior,atoms:validateLegacySliceAtoms(m.atoms),selectionRevision:m.selectionRevision};
    };
    const ns=m.sourceRef?reuse(m.sourceRef,source):acceptLegacySliceSnapshot(m.source,MAX_SOURCE_BYTES-live);
-   if(ns.fieldType!=="scalar")throw Error("Legacy scalar source required");
+   if(ns.fieldType!=="scalar"&&m.linked!==true)throw Error("Legacy scalar source required");
    if(!m.sourceRef&&source&&source.id===ns.id&&ns.revision<=source.revision)throw Error("Stale snapshot revision");
    const no=m.overlayRef?reuse(m.overlayRef,overlay):m.overlay?acceptLegacySliceSnapshot(m.overlay,MAX_SOURCE_BYTES-live-(m.sourceRef?0:ns.values.byteLength)):null;
    if(no&&(no.components===1||no.values.buffer===ns.values.buffer||no.selectionRevision!==ns.selectionRevision))throw Error("Invalid legacy overlay");

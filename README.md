@@ -156,3 +156,7 @@ PQViewer processes supplied scientific data; it does not replace an electronic-s
 For a public distribution on GitHub Pages, use the isolated public package: **Settings → Pages → GitHub Actions**. After an authorized update of the public main branch, use the existing **Deploy PQViewer test beta** workflow, which publishes `site/`. Private development history, internal reports, and research data are not required.
 
 Project-owned editable source: [MPL-2.0](site/LICENSE). Third-party components retain their own licenses. See [third-party notices](site/THIRD_PARTY_NOTICES.md), [license details](site/LICENSES/README.md), [CITATION.cff](site/CITATION.cff), and the [distribution manifest](site/manifest.json).
+
+## Live Slice with PQViewer 2Dmap
+
+Load Cube or FieldCube data in 3DXR, open **Slice**, choose the source and plane, then select **Show alongside 3D** or **Open linked 2D plot**. The paired 2Dmap v0.3.0 on the same origin receives the sampled physical plane directly in memory (no intermediate Field2D JSON file). Choose scalar, vector or tensor map components independently of glyphs; adjust palette, contours and figure style in 2Dmap and export PNG/PDF/CSV after the full-resolution update. The 3D viewer owns the source and plane; the standalone 2Dmap remains supported. Dock and window modes share plot settings. Physical mobile devices and XR are not verified for this integration.

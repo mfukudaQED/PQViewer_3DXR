@@ -367,7 +367,7 @@ export function createLegacySliceWorkerSession({data,owner}){
       const transferredBytes=transfer.reduce((n,b)=>n+b.byteLength,0);
       let activated=false,prepared=false;
       try{
-        const staged=await exchange({type:"prepareSnapshot",source:q.source,overlay:q.overlay,sourceRef:q.sourceRef,overlayRef:q.overlayRef,atoms:q.atoms,selectionRevision:q.selectionRevision},"snapshotPrepared",transfer);prepared=true;
+        const staged=await exchange({type:"prepareSnapshot",source:q.source,overlay:q.overlay,sourceRef:q.sourceRef,overlayRef:q.overlayRef,atoms:q.atoms,selectionRevision:q.selectionRevision,linked:volumeIndex<0},"snapshotPrepared",transfer);prepared=true;
         assertCurrent(expected);
         await exchange({type:"commitLoad",stageId:staged.id},"activated");activated=true;
         assertCurrent(expected);
@@ -476,3 +476,4 @@ export function legacySlicePresentation(result,expected){
   }
   return {w,h,values,valid,range:q.legacyRange.slice(),rows,contours};
 }
+export {mountLinkedSliceControls,openLinkedSlice} from "./live-slice-link.js";

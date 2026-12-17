@@ -18,14 +18,15 @@ export async function sampleSliceRows(s,request,plan,{cancel=()=>false,yieldTask
  const {plane,a,c,d,du,dv,w,h,dx,dy,legacy}=plan;
  if(!Number.isSafeInteger(rowCount)||rowCount<1||rowCount>8||typeof sink!=="function")throw Error("Invalid Slice row sink");
  const world=(i,j)=>legacy?plane.world(a+i/(w-1)*du,d-(h-1-j)/(h-1)*dv):plane.world(a+i*dx,c+j*dy);
- const inv=gridInverse(s),method=request.interpolation||"trilinear",component=request.component??"magnitude";
+ const field=request.linked?{...s,profile:undefined}:s,physicalPlane=request.linked?{...plane,profile:undefined}:plane;
+ const inv=gridInverse(field),method=request.interpolation||"trilinear",component=request.component??"magnitude";
  const r=region||{x:0,y:0,w,h};validateLegacyTileRegion(r,w,h);
  let min=Infinity,maxValue=-Infinity,count=0,rawMin=Infinity,rawMax=-Infinity;
  for(let j0=r.y;j0<r.y+r.h;j0+=rowCount){
   await yieldTask();if(cancel())throw Error("Canceled");
   const rows=Math.min(rowCount,r.y+r.h-j0),values=new Float64Array(r.w*rows),mask=new Uint8Array(r.w*rows);
   for(let j=j0;j<j0+rows;j++)for(let i=r.x;i<r.x+r.w;i++){
-   const k=(j-j0)*r.w+i-r.x,T=sample(s,inv,world(i,j),method),raw=T?scalarValue(s,T,plane,component):NaN,v=legacy?Math.fround(raw):raw;
+   const k=(j-j0)*r.w+i-r.x,T=sample(field,inv,world(i,j),method),raw=T?scalarValue(field,T,physicalPlane,component):NaN,v=legacy&&!request.linked?Math.fround(raw):raw;
    values[k]=v;if(Number.isFinite(v)){mask[k]=1;min=Math.min(min,v);maxValue=Math.max(maxValue,v);rawMin=Math.min(rawMin,raw);rawMax=Math.max(rawMax,raw);count++;}
   }
   await sink({row:j0,rows,values,mask,...(region?{x:r.x}:{})});if(cancel())throw Error("Canceled");
@@ -38,7 +39,7 @@ export async function sampleSliceGlyphs(s,request,plan,overlay,{cancel=()=>false
  const {plane,a,b,c,d,du,dv,w,h,legacy}=plan;
  const inv=gridInverse(s);
  let rejectedGlyphs=0,count=0,min=Infinity,max=-Infinity,batch=[];
- const gs=overlay||s,ginv=gs===s?inv:gridInverse(gs);
+ const gs=overlay||s,field=request.linked?{...gs,profile:undefined}:gs,physicalPlane=request.linked?{...plane,profile:undefined}:plane,ginv=request.linked?gridInverse(field):gs===s?inv:gridInverse(gs);
  if(legacy&&(gs.profile!==LEGACY_SLICE_PROFILE||periodicImages))throw Error("Invalid legacy overlay or periodic request");
  if(!Number.isInteger(glyphDensity)||glyphDensity<2||glyphDensity>40)throw Error("Invalid glyph density");
  if(request.overlayId&&(!overlay||overlay.id!==request.overlayId||overlay.revision!==request.overlayRevision))throw Error("Stale overlay revision");
@@ -54,7 +55,7 @@ export async function sampleSliceGlyphs(s,request,plan,overlay,{cancel=()=>false
  if(gs.components>1&&(!legacy||quality==="full"&&request.showGlyphs!==false))for(let j=iy0;j<iy1;j++){
   if(legacy&&(j-iy0)%8===0){await yieldTask();if(cancel())throw Error("Canceled");}
   for(let i=ix0;i<ix1;i++){
-  const u=legacy?a+(i+1)*stride/(w-1)*du:a+(i+.5)*du/glyphDensity,v=legacy?d-(j+1)*stride/(h-1)*dv:c+(j+.5)*dv/glyphDensity,T=sample(gs,ginv,plane.world(u,v),"nearest");if(!T)continue;const g=glyph(gs,T,plane,u,v);if(g){if(legacy){g.pixelX=(i+1)*stride;g.pixelY=(j+1)*stride;}g.colorValue=scalarValue(gs,T,plane,glyphComponent);if(g.kind==="vector"){g.cartesian=T;g.direction=plane.direction(g.x,g.y);}else{g.d1=plane.direction(...g.v1);g.d2=plane.direction(...g.v2);}min=Math.min(min,g.colorValue);max=Math.max(max,g.colorValue);count++;batch.push(g);if(batch.length===128)await flush();}else rejectedGlyphs++;
+  const u=legacy?a+(i+1)*stride/(w-1)*du:a+(i+.5)*du/glyphDensity,v=legacy?d-(j+1)*stride/(h-1)*dv:c+(j+.5)*dv/glyphDensity,T=sample(field,ginv,plane.world(u,v),"nearest");if(!T)continue;const g=glyph(field,T,physicalPlane,u,v);if(g){if(legacy){g.pixelX=(i+1)*stride;g.pixelY=(j+1)*stride;}g.colorValue=scalarValue(field,T,physicalPlane,glyphComponent);if(g.kind==="vector"){g.cartesian=T;g.direction=plane.direction(g.x,g.y);}else{g.d1=plane.direction(...g.v1);g.d2=plane.direction(...g.v2);}min=Math.min(min,g.colorValue);max=Math.max(max,g.colorValue);count++;batch.push(g);if(batch.length===128)await flush();}else rejectedGlyphs++;
  }}
  await flush();return {gs,rejectedGlyphs,count,range:Number.isFinite(min)&&max>min?[min,max]:[0,1]};
 }
@@ -67,12 +68,15 @@ export async function buildSlice(s,request,{cancel=()=>false,yieldTask=()=>Promi
  const plan=sliceRasterPlan(s,request),{plane,a,b,c,d,du,dv,w,h,dx,dy}=plan;
  if(legacy&&w*h*9>64*1024*1024)throw Error("Slice result byte budget exceeded");
  const values=new Float64Array(w*h),mask=new Uint8Array(w*h),inv=gridInverse(s),method=request.interpolation||"trilinear";
- const {min,maxValue,count,rawMin,rawMax}=await sampleSliceRows(s,request,plan,{cancel,yieldTask,sink:tile=>{values.set(tile.values,tile.row*w);mask.set(tile.mask,tile.row*w);}});
+ const mapSource=request.linked&&request.mapFromOverlay?overlay:s;
+ if(!mapSource)throw Error("Linked map source unavailable");
+ if(request.linked&&[s,mapSource,overlay].filter(Boolean).some(f=>f.dimensions.some(n=>n<2)))throw Error("Linked Slice requires at least two nodes per axis");
+ const {min,maxValue,count,rawMin,rawMax}=await sampleSliceRows(mapSource,request,plan,{cancel,yieldTask,sink:tile=>{values.set(tile.values,tile.row*w);mask.set(tile.mask,tile.row*w);}});
  const glyphs=[];
  const {gs,rejectedGlyphs}=await sampleSliceGlyphs(s,request,plan,overlay,{cancel,yieldTask,maxGlyphs:20000,sink:rows=>{for(const g of rows)glyphs.push(g);}});
  const atoms=projectAtoms(s,plane,atomTolerance,periodicImages),planeMeta={origin:plane.origin,normal:plane.normal,basisU:plane.basisU,basisV:plane.basisV,extent:plane.extent,displayU:plane.displayU,displayV:plane.displayV};
- const unit=s.fieldType==="tensor"&&component==="det"?"("+s.unit+")²":s.unit;
- return {descriptor:{kind:"Field2D",dimensions:[w,h],coordinates:{origin:[a,c],stepU:[dx,0],stepV:[0,dy],unit:plane.coordinateMode==="physical"?"Å":plane.coordinateMode==="grid"?"grid":"fractional",sampling:"nodes",plane:planeMeta},quantity:s.name+" · "+s.fieldType+(s.components>1?" "+component:""),unit,components:[{kind:"scalar"}],layout:"x-fastest",statistics:{min:count?min:null,max:count?maxValue:null,validCount:count,invalidCount:w*h-count},source:{...request,plane:planeMeta,planeDefinition:definition,extent:[a,b,c,d],resolution:{width:w,height:h},coordinateMode:plane.coordinateMode,boundaryMode:"mask",interpolation:method,...(legacy?{legacyRange:count?[rawMin,rawMax]:[0,1]}:{})},provenance:s.provenance,atoms,glyphs,rejectedGlyphs,glyphUnit:gs.fieldType==="tensor"&&glyphComponent==="det"?"("+gs.unit+")²":gs.unit,glyphSource:{id:gs.id,revision:gs.revision,name:gs.name,component:glyphComponent,provenance:gs.provenance}},arrays:{values,mask}};
+ const unit=mapSource.fieldType==="tensor"&&component==="det"&&(!request.linked||mapSource.unit!=="unknown")?"("+mapSource.unit+")²":mapSource.unit;
+ return {descriptor:{kind:"Field2D",dimensions:[w,h],coordinates:{origin:[a,c],stepU:[dx,0],stepV:[0,dy],unit:plane.coordinateMode==="physical"?"Å":plane.coordinateMode==="grid"?"grid":"fractional",sampling:"nodes",plane:planeMeta},quantity:mapSource.name+" · "+mapSource.fieldType+(mapSource.components>1?" "+component:""),unit,components:[{kind:"scalar"}],layout:"x-fastest",statistics:{min:count?min:null,max:count?maxValue:null,validCount:count,invalidCount:w*h-count},source:{...request,plane:planeMeta,planeDefinition:definition,extent:[a,b,c,d],resolution:{width:w,height:h},coordinateMode:plane.coordinateMode,boundaryMode:"mask",interpolation:method,...(legacy?{legacyRange:count?[rawMin,rawMax]:[0,1]}:{}),...(request.linked?{rowOrder:"bottom-up",mapSourceId:mapSource.id,mapSourceRevision:mapSource.revision,sourceThinned:s.thinned,overlayThinned:!!overlay?.thinned,sourceStride:s.sliceStride,overlayStride:overlay?.sliceStride??1}:{})},provenance:mapSource.provenance,atoms,glyphs,rejectedGlyphs,glyphUnit:gs.fieldType==="tensor"&&glyphComponent==="det"?"("+gs.unit+")²":gs.unit,glyphSource:{id:gs.id,revision:gs.revision,name:gs.name,component:glyphComponent,provenance:gs.provenance}},arrays:{values,mask}};
 }
 
 

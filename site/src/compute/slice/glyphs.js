@@ -13,12 +13,12 @@ export function eig2(a,b,d,legacy=false){
 export function symmetric(T){const m=Math.max(...T.map(Math.abs),1e-300);return [[1,3],[2,6],[5,7]].every(([a,b])=>Math.abs(T[a]-T[b])<=1e-10*m);}
 export function scalarValue(s,T,p,component="magnitude"){
  if(s.fieldType==="scalar")return T[0];
- if(s.fieldType==="vector"){if(component==="u")return dot(T,p.basisU);if(component==="v")return dot(T,p.basisV);if(component==="normal")return dot(T,p.normal);if(["x","y","z"].includes(component))return T[["x","y","z"].indexOf(component)];return Math.hypot(...T);}
+ if(s.fieldType==="vector"){if(component==="planeNorm")return Math.hypot(dot(T,p.basisU),dot(T,p.basisV));if(component==="u")return dot(T,p.basisU);if(component==="v")return dot(T,p.basisV);if(component==="normal")return dot(T,p.normal);if(["x","y","z"].includes(component))return T[["x","y","z"].indexOf(component)];return Math.hypot(...T);}
  const legacy=p.profile===LEGACY_SLICE_PROFILE;
- if(!legacy&&component==="magnitude")return Math.hypot(...T);
+ if(component==="frobenius3d"||!legacy&&component==="magnitude")return Math.hypot(...T);
  if(!legacy&&!symmetric(T))return NaN;
  const a=tensorApply(T,p.basisU,p.basisU),b=legacy?.5*(tensorApply(T,p.basisU,p.basisV)+tensorApply(T,p.basisV,p.basisU)):tensorApply(T,p.basisU,p.basisV),d=tensorApply(T,p.basisV,p.basisV),e=eig2(a,b,d,legacy);
- return component==="trace"?a+d:component==="det"?a*d-b*b:component==="eig2"?e.l2:legacy&&component==="sign"?(e.l1*e.l2<0?-Math.abs(e.l1):Math.abs(e.l1)):e.l1;
+ return component==="uu"?a:component==="uv"?b:component==="vv"?d:component==="trace"?a+d:component==="det"?a*d-b*b:component==="eig2"?e.l2:legacy&&component==="sign"?(e.l1*e.l2<0?-Math.abs(e.l1):Math.abs(e.l1)):e.l1;
 }
 export function glyph(s,T,p,u,v){
  if(s.fieldType==="vector")return {kind:"vector",u,v,x:dot(T,p.basisU),y:dot(T,p.basisV),magnitude:Math.hypot(...T)};

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-08",
+  "candidateId": "plugin-preview-v2-09",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,13 +52,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "93ef6909102494b012630c22a2e14591642acbd3d2d2ccc396e8cd7259b0a2a2",
-      "bytes": 17976
+      "sha256": "42065169f7f0527b7f2b5c5ac25f016c6077d60b73d93b1124aef9fa8c6e9e2e",
+      "bytes": 18665
     },
     {
       "path": "SKILL.md",
-      "sha256": "4c0064d8d36e50858ce97394f96d035ba0b0e5e10d4b0e30cdbcbb578ee03d45",
-      "bytes": 2407
+      "sha256": "88004d8f6f8f37c22379d5cc95f80908cc7f582c8a5eb4b2b09be365fea9d63e",
+      "bytes": 3096
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -557,8 +557,8 @@
     },
     {
       "path": "src/compute/slice/engine.js",
-      "sha256": "9c356da2b2aa69cf6b703ad9e877975dc8ec3acbf9e9243ea7bf3ace787bc6b2",
-      "bytes": 15381
+      "sha256": "92c6f0e7241fb06c1b05eacaa5edcf240c7463fc2bd3ee3d26203cf09211e9e5",
+      "bytes": 16340
     },
     {
       "path": "src/compute/slice/field3d.js",
@@ -567,8 +567,8 @@
     },
     {
       "path": "src/compute/slice/glyphs.js",
-      "sha256": "23438d63d04e80774f9395e73694fc3cb487136e867884364d160efb3cccf581",
-      "bytes": 2293
+      "sha256": "3e8936a215e424259112b0a4e4dfa3b365965cdd6ad51a3918568e190db8dfdd",
+      "bytes": 2455
     },
     {
       "path": "src/compute/slice/sampling.js",
@@ -582,8 +582,8 @@
     },
     {
       "path": "src/compute/slice/worker.js",
-      "sha256": "6db3ee82977502c846104d21bb23c99c572229f5449185284002c0e00c7ad536",
-      "bytes": 12571
+      "sha256": "d43ea953d1c5ff2e3923f2f2695a20f3fd66388da2d9f4aac03253f6df41beda",
+      "bytes": 12588
     },
     {
       "path": "src/core/automation.js",
@@ -1196,6 +1196,16 @@
       "bytes": 742107
     },
     {
+      "path": "viewer3d/live-slice-dock.css",
+      "sha256": "90adc326927a87d6c4199f3f17f8567ad4b1f199f2bd8eb40d00e3fa0eb0e916",
+      "bytes": 1306
+    },
+    {
+      "path": "viewer3d/live-slice-link.js",
+      "sha256": "c1dbbf2a0eb1d599caac2e9dc6b816af934e324825fecd450ead9997460abb6b",
+      "bytes": 14388
+    },
+    {
       "path": "viewer3d/materials-renderer.js",
       "sha256": "93e9f2e248c777cfec965fa6bc4ec41529ad45de52dfe6029939c36a23e27c0a",
       "bytes": 3784
@@ -1212,8 +1222,8 @@
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "aff33b81af03e9d91d433a7d8acdbd0b711771d16a54413d8e21ce911e0b2fb8",
-      "bytes": 816117
+      "sha256": "535e6fd2734f9ced0d051f1d1b1703c53424f8592424540d58eb0afad9e4790d",
+      "bytes": 816279
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1262,8 +1272,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "c7c310936620063af1dcb7d09cbeb393c3f3ad70361f020867a05076e01f7ada",
-      "bytes": 340435
+      "sha256": "bab7952e6f64a459f04227e1e1b3caa9c1459acc8cfb5930f747c5b22fb613e0",
+      "bytes": 343766
     },
     {
       "path": "viewer3d/preview/selected-color.js",
@@ -1302,8 +1312,8 @@
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",
-      "sha256": "78f9aa092dd063d7e8f914890cca334043a45d5709b7cc2af5e01452426c0b36",
-      "bytes": 37950
+      "sha256": "ca02a6bb978b33928af6716a361254c7005a336d72a297bbc435eea97af128d5",
+      "bytes": 38050
     },
     {
       "path": "viewer3d/ui-popout-slice.js",

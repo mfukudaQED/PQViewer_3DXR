@@ -156,3 +156,7 @@ PQViewerは与えられた科学データを処理・可視化するツールで
 GitHub Pagesへ配信する場合は独立した公開配布物を用い、**Settings → Pages → GitHub Actions** を設定します。承認済みの公開main更新後に既存の **Deploy PQViewer test beta** workflowで `site/` のみを配信します。非公開の開発履歴、内部報告、研究データは必要ありません。
 
 プロジェクトが所有する編集可能なソースは[MPL-2.0](site/LICENSE)で公開し、第三者コンポーネントは各ライセンスに従います。[第三者通知](site/THIRD_PARTY_NOTICES.md) · [ライセンス詳細](site/LICENSES/README.md) · [CITATION.cff](site/CITATION.cff) · [配布manifest](site/manifest.json)
+
+## PQViewer 2Dmapとのライブ断面連携
+
+3DXRにCube/FieldCubeを読み込み、**Slice**で元データと断面を指定し、**Show alongside 3D**（同一画面）または**Open linked 2D plot**（別窓）を選択する。同一originの2Dmap v0.3.0へ断面データをメモリで直接転送し、中間Field2D JSONは不要。カラーマップ物理成分とglyphを独立に設定でき、2Dmapで配色・等高線・図のスタイルを編集し、本解像度の確定後にPNG/PDF/CSV出力できる。3DXRが元データ・断面を管理し、2Dmap単独利用も従来通り。作図設定を保持して同一画面と別窓を切り替える。モバイル実機・XRでの本連携は未確認。
