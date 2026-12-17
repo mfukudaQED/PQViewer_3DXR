@@ -18,7 +18,7 @@ const analysis=[
   {id:"symmetry.analyze",title:"Analyze symmetry",effect:"read",inputSchema:empty},
   {id:"source.load",title:"Load Cube or FieldCube text",effect:"asset-write",inputSchema:object({name:{type:"string",maxLength:256},text:{type:"string",maxLength:4194304}})},
   {id:"source.setting",title:"Set existing Field or Isosurface parameter",effect:"scene-write",inputSchema:setting},
-  {id:"source.control",title:"Build or clear scientific representation",effect:"scene-write",inputSchema:actionSchema(["buildIso","buildField","clearIso"])},
+  {id:"source.control",title:"Build or clear scientific representation",effect:"scene-write",inputSchema:actionSchema(["buildIso","buildField","clearIso","rcp"])},
   {id:"lagrange.setting",title:"Set existing Lagrange parameter",effect:"scene-write",inputSchema:setting},
   {id:"lagrange.control",title:"Calculate Lagrange points, surfaces or integrals",effect:"scene-write",inputSchema:actionSchema(["build","find","integrate","clearSurface","clearPoints"])},
   {id:"lagrange.result",title:"Read current Lagrange numerical results",effect:"read",inputSchema:object({kind:{type:"string",enum:["points","integrals"]}})},

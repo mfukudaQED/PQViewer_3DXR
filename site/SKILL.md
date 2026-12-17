@@ -23,3 +23,7 @@ See [Lattice supercell](docs/guides/lattice-supercell.ja.md).
 ## Live Slice with PQViewer 2Dmap
 
 Load Cube or FieldCube data in 3DXR, open **Slice**, choose the source and plane, then select **Show alongside 3D** or **Open linked 2D plot**. The paired 2Dmap v0.3.0 on the same origin receives the sampled physical plane directly in memory (no intermediate Field2D JSON file). Choose scalar, vector or tensor map components independently of glyphs; adjust palette, contours and figure style in 2Dmap and export PNG/PDF/CSV after the full-resolution update. The 3D viewer owns the source and plane; the standalone 2Dmap remains supported. Dock and window modes share plot settings. Physical mobile devices and XR are not verified for this integration.
+
+## Independent isosurface and color Cube / RCP
+
+Load two or more scalar Cube files. In **Field → Isosurface**, choose **Iso cube** for geometry and **Color cube** for color independently, then build the surface or click **RCP**. The preset uses a positive isosurface at 0.0001, opacity 1, no Gaussian smoothing, RainbowRGB, and a visible colorbar with range −0.4 to −0.15. Adjust the range afterward as required. Coloring uses trilinear sampling at the actual surface vertices, including independently spaced compatible grids. The renderer, colorbar and Blender export share the effective range. The detached Control panel supports these controls; Slice selection remains independent. Synthetic Cube verification passed; real RCP materials, physical mobile/XR devices and Blender rendering remain unverified.

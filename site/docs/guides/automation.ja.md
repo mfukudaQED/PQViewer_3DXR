@@ -20,7 +20,7 @@ MCPホストがローカルstdioに対応する場合、同じrootで `npm insta
 同一MCPプロセス中は新規隔離headless Viewerの状態を保持する。既存open browser・ChatGPT製品との実接続、外部送信、任意JS/shell/path、WebXR開始は提供しない。HTTPはローカルソース配信用loopbackのみ。GitHub PagesはMCP serverではない。
 
 ## 科学操作と成果物（A6）
-source.loadは1ファイルのテキスト入力、source.setting/controlは既存設定・生成操作、lagrange.setting/controlは既存Lagrange操作。list/describe/inspectで設定ID、source index、実際の引数schemaを確認する。slice.computeはÅ単位のorigin・normal・uDirection・extentを指定し、既存workerで96–512 pxの独立断面を計算する。live/frozen Sliceとの衝突は拒否する。figure.captureは通常PNGと共通の確定frame合成を使用する。成果物は種類別最新のみ保持し、32 MiB文字列上限を適用する。get_artifactはPNG画像またはJSONを返す。CLIでの保存は既存の出力ディレクトリを明示し、既存ファイルを上書きしない。
+source.loadは1ファイルのテキスト入力、source.setting/controlは既存設定・生成操作、lagrange.setting/controlは既存Lagrange操作。Isosurfaceの独立source選択は `source.setting` の `id` を `pqviewerIsoVolumeSelect` または `pqviewerColorVolumeSelect`、`value` を `"0"` 等の文字列表記index（colorのみ `"-1"` はnone）とする。RCPは `source.control` の `{"action":"rcp"}`（異なる2つのCubeが必要）。list/describe/inspectで設定ID、source index、実際の引数schemaを確認する。slice.computeはÅ単位のorigin・normal・uDirection・extentを指定し、既存workerで96–512 pxの独立断面を計算する。live/frozen Sliceとの衝突は拒否する。figure.captureは通常PNGと共通の確定frame合成を使用する。成果物は種類別最新のみ保持し、32 MiB文字列上限を適用する。get_artifactはPNG画像またはJSONを返す。CLIでの保存は既存の出力ディレクトリを明示し、既存ファイルを上書きしない。
 ```bash
 mkdir -p out
 npm run automation -- run --output-dir ./out < recipe.json

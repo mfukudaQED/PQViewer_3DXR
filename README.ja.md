@@ -160,3 +160,7 @@ GitHub Pagesへ配信する場合は独立した公開配布物を用い、**Set
 ## PQViewer 2Dmapとのライブ断面連携
 
 3DXRにCube/FieldCubeを読み込み、**Slice**で元データと断面を指定し、**Show alongside 3D**（同一画面）または**Open linked 2D plot**（別窓）を選択する。同一originの2Dmap v0.3.0へ断面データをメモリで直接転送し、中間Field2D JSONは不要。カラーマップ物理成分とglyphを独立に設定でき、2Dmapで配色・等高線・図のスタイルを編集し、本解像度の確定後にPNG/PDF/CSV出力できる。3DXRが元データ・断面を管理し、2Dmap単独利用も従来通り。作図設定を保持して同一画面と別窓を切り替える。モバイル実機・XRでの本連携は未確認。
+
+## 独立Isosurface・Color CubeとRCP
+
+スカラーCubeを2つ以上読み込み、**Field → Isosurface** の **Iso cube**（形状）と **Color cube**（色）を独立に指定する。Build isosurfaceで任意条件、**RCP**で正の等値面0.0001、opacity 1、Gaussian OFF、RainbowRGB、手動色域−0.4〜−0.15、Colorbar表示を一括適用。色域は後から調整可能。等値面頂点で独立の色用格子を三線形補間し、描画・Colorbar・Blender出力の有効色域を統一。Control別窓にも対応し、Sliceのsource選択は独立。合成Cubeの検証は合格、実材料RCP・モバイル/XR実機・Blender実レンダリングは未確認。

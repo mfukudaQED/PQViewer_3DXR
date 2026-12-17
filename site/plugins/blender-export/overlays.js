@@ -127,7 +127,7 @@ function readIsosurfaces(features) {
     positionsF32: encodeFloat32(m.positions, 3 * m.count),
     normalsF32: encodeFloat32(m.normals, 3 * m.count),
     ...style(m.sign < 0 ? snap.negative : snap.positive, snap.opacity),
-    ...(snap.colormap ? {colormap: snap.colormap, scalarRange: m.scalarRange || [0, 1],
+    ...(snap.colormap ? {colormap: snap.colormap, scalarRange: snap.scalarRange || m.scalarRange || [0, 1],
       scalarsF32: encodeFloat32(m.scalars, m.count)} : {})
   }));
 }
