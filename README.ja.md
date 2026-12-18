@@ -164,3 +164,7 @@ GitHub Pagesへ配信する場合は独立した公開配布物を用い、**Set
 ## 独立Isosurface・Color CubeとRCP
 
 スカラーCubeを2つ以上読み込み、**Field → Isosurface** の **Iso cube**（形状）と **Color cube**（色）を独立に指定する。Build isosurfaceで任意条件、**RCP**で正の等値面0.0001、opacity 1、Gaussian OFF、RainbowRGB、手動色域−0.4〜−0.15、Colorbar表示を一括適用。色域は後から調整可能。等値面頂点で独立の色用格子を三線形補間し、描画・Colorbar・Blender出力の有効色域を統一。Control別窓にも対応し、Sliceのsource選択は独立。合成Cubeの検証は合格、実材料RCP・モバイル/XR実機・Blender実レンダリングは未確認。
+
+## Control Panelの新UI
+
+縮小可能なNavigatorと設定タブ、独立したScene Layers・Pluginsパネルを導入。Basic/Advanced/Expert、項目Help、別窓、旧レイアウトを維持。Appearance / Renderingに8種類のUI専用テーマと装飾マーカー（桜・三球・うさぎ）の設定を追加。Navigatorでは不要な折り畳み操作を整理し、旧UIでは従来の操作を維持する。UI設定は科学データ・シーン描画条件とは独立。Google Analytics・Google Tag Managerは収録しない。試験公開版であり、モバイル・XR実機は未確認。

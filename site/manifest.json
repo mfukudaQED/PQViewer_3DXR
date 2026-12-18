@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-10",
+  "candidateId": "plugin-preview-v2-11",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -52,13 +52,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "2a69442e34e64b486b0df892ca0139cf4aa636375df54a2f3a752e5001a92c83",
-      "bytes": 19481
+      "sha256": "0c155a3adc4d1c6259614e22b908310b3bcf45305b8fc441fa773bf2729b5717",
+      "bytes": 20170
     },
     {
       "path": "SKILL.md",
-      "sha256": "6513b3e1b887aa90bd4e2c3727ebb05addd1b2ced0dc6868832ed7c7c9fb1395",
-      "bytes": 3912
+      "sha256": "40287e5b911dfc6e573a354513db9592421079a9175bbf9165625b17bff6960e",
+      "bytes": 4601
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1177,13 +1177,13 @@
     },
     {
       "path": "viewer3d/legacy/pqca_reciprocal_bz_kpath.js",
-      "sha256": "379eb036f3a27b27d20c6760f9be3643ca708ffaa9d93c019351b3575436c1d5",
-      "bytes": 204478
+      "sha256": "121a596c0ab15bcd62c505e633fd7c83662cd3efec5fb5e94d60ffea0594aea0",
+      "bytes": 204678
     },
     {
       "path": "viewer3d/legacy/pqca_unfolding_reference_mapper.js",
-      "sha256": "d846798c5fdee66210a5b45e6c62468c9ce3e8632cd90da6eec5dc8ee07feed1",
-      "bytes": 58622
+      "sha256": "5a46869f3cb102978a916cd0d0d4ec1198495eda9d39247566597765f081161e",
+      "bytes": 58776
     },
     {
       "path": "viewer3d/legacy/spglib.js",
@@ -1217,13 +1217,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "76ba1c3cbb9b447633c3cc828b1770e412f5bd1de0c1fd0e6afb1503d35c3f34",
-      "bytes": 33585
+      "sha256": "4fba12c3b5a582181037a174e15b46c9f75056145352c15a3a1ef4b4a478653d",
+      "bytes": 109732
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "f3d4a3047bc98a4438a662a5941eb765ad7b76d7187d424fa891901083aed092",
-      "bytes": 816362
+      "sha256": "915ee2727cbcfb68a6aa1a5ac9a98d1398230eb2d5a2e60ed6492f507e15837f",
+      "bytes": 820289
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1307,8 +1307,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "f8d6c1f847bf02aad5f578e151cc11e867fcc9e334868da6378110ee0e5cf701",
-      "bytes": 153096
+      "sha256": "8557fc1d641d474582d817c132545b5d9f6661c176021cf301ece63cd51b9ce8",
+      "bytes": 153986
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",

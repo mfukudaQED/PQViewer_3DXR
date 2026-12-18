@@ -513,7 +513,7 @@
     export: 'Exports OpenMX blocks, mapping CSV, full JSON candidate data, or a reference-cell XYZ preview.'
   };
 
-  function helpButton(key) { return '<button class="helpBtn" data-pqunfold-help="' + key + '" type="button">?</button>'; }
+  function helpButton(key) { return '<button class="helpBtn" data-pqunfold-help="' + key + '" data-pqv-help-text="' + escapeHTML(HELP_TEXT[key] || 'No help text is available.') + '" type="button">?</button>'; }
 
   function closeHelpPopover() {
     const old = $('pqunfoldHelpPopover');
@@ -538,6 +538,7 @@
 
   function bindHelpButtons(root) {
     if (!root || !root.querySelectorAll) return;
+    if (global.pqvBindHelp) { global.pqvBindHelp(root); return; }
     root.querySelectorAll('[data-pqunfold-help]').forEach(function (btn) {
       btn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); showHelpPopover(btn.getAttribute('data-pqunfold-help'), btn); });
     });

@@ -1271,7 +1271,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
   if(kind==="control")operations.set("panel.collapseAll",{validate:a=>exact(a,[])&&!!srcPanel.querySelector("#collapseAll"),apply:()=>{
     for(const g of srcPanel.querySelectorAll(".grp")){g.classList.add("grpCollapsed");const b=g.querySelector(".grpToggle");if(b)b.textContent="+";}
     for(const d of srcPanel.querySelectorAll(".foldTab"))d.open=false;
-    syncClone(srcPanel,state.clone);
+    syncClone(srcPanel,state.clone,state);
   }});
   operations.set("panel.refresh",{validate:a=>exact(a,[])&&initialized&&samePage(),apply:()=>{renderClone(peer,srcPanel,root,state);state.atomSignature=null;state.searchQuery=undefined;stamp();syncSearch();}});
   host=createPopoutHost({local,peer,origin,kind,token,operations,readRevision:owner.readRevision,
@@ -1296,7 +1296,7 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
         const draft=draftIds.map(id=>{const el=state.clone.querySelector("#"+id);return [id,el?.value,el?.type==="checkbox"?el.checked:null];});
         const settingDrafts=kind==="control"?[...state.clone.querySelectorAll("[data-pqca-setting-draft]")].map(el=>[el,controlSettingValue(el),el.value]):[];
         const searchDraft=root.dataset.pqcaSearchDraft?state.clone.querySelector('#controlSearchInput')?.value:undefined;
-        syncClone(srcPanel,state.clone);
+        syncClone(srcPanel,state.clone,state);
         if(searchDraft!==undefined)state.clone.querySelector('#controlSearchInput').value=searchDraft;
         for(const [el,value,raw] of settingDrafts){if(el.type==="checkbox")el.checked=value;else el.value=raw;}
         for(const [id,value,checked] of draft){const e=state.clone.querySelector("#"+id);if(e&&value!==undefined&&e.value!==value)e.value=value;if(e&&checked!==null)e.checked=checked;}stamp();syncSearch();
@@ -1495,6 +1495,25 @@ export function startLegacyPanelClient(local=window){
   function click(e){
     if(!e.isTrusted)return;
     const b=e.target.closest?.("button");
+    // Open registered folds for a trusted Navigator click through the existing panel.fold route.
+    if(kind==="control"&&b?.matches(".pqNavRail button[data-nav-key]")&&root.contains(b)){
+      const panel=root.querySelector("#controlPanel");
+      const group=[...panel.children].find(g=>g.matches(".grp")&&(g.dataset.pqvParent||g.dataset.pqvGroupKey)===b.dataset.navKey&&!g.classList.contains("pqNavExcluded")&&g.getClientRects().length);
+      if(group?.dataset.pqcaFold&&group.classList.contains("grpCollapsed")){
+        group.classList.remove("grpCollapsed");const toggle=group.querySelector(":scope > h4 .grpToggle");if(toggle)toggle.textContent="−";
+        submit("panel.fold",{key:group.dataset.pqcaFold,kind:"group",open:true},root);
+      }
+      return;
+    }
+    if(kind==="control"&&b?.matches(".pqDetailStrip button[data-section]")&&root.contains(b)){
+      if(b.dataset.section==="All")return;
+      const strip=b.closest(".pqDetailStrip"),grid=strip.closest(".foldTabBody")||strip.nextElementSibling;
+      for(const row of grid?.children||[]){
+        if(row.matches("details[data-pqca-fold]")&&row.dataset.pqSection===b.dataset.section)
+          submit("panel.fold",{key:row.dataset.pqcaFold,kind:"details",open:true},root);
+      }
+      return;
+    }
     if(kind==="control"&&b?.dataset.pqvUserCommand==="1"&&root.contains(b)){e.preventDefault();if(!beginAsync("userPlugin.command",{id:b.id}))local.alert("Plugin command unavailable");return;}
     if(kind==="selection"&&b&&root.contains(b)){
       if(["applySelectedAtomColorBtn","clearSelectedAtomColorBtn"].includes(b.id)){
@@ -1507,12 +1526,6 @@ export function startLegacyPanelClient(local=window){
       if(own(toolbarButtons,b.id)){e.preventDefault();submit("atom."+toolbarButtons[b.id],{},root);return;}
     }
     if(b&&root.contains(b)&&["editCustomAtomColorsBtn","atomVisualEditElementColors"].includes(b.id)){e.preventDefault();submit("view.elementEditor",{},root);return;}
-    if(kind==="control"&&b?.id==="controlSearchToggle"&&root.contains(b)){
-      e.preventDefault();const panel=root.querySelector("#controlPanel"),box=panel.querySelector("#controlSearchBox"),el=panel.querySelector("#controlSearchInput"),open=box.hidden;
-      setControlSearchOpen(panel,open);
-      if(open){el.focus();el.select();}else{el.value="";submitSearch();b.focus();}
-      return;
-    }
     if(kind==="control"&&b?.id==="controlSearchClear"&&root.contains(b)){e.preventDefault();const el=root.querySelector("#controlSearchInput");el.value="";submitSearch();el.focus();return;}
     if(kind==="control"&&b&&root.contains(b)&&["loadXYZBtn","fpOpenFilesBtn"].includes(b.id)){e.preventDefault();root.querySelector("#loadXYZ")?.click();return;}
     if(kind==="control"){
