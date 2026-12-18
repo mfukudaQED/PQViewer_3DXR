@@ -110,7 +110,8 @@ const uiThemes={
   matcha:["Matcha","#768c48","#5f7636","#748a43","#f2f5e9","#e4ebd6","#fafbf6","#ffffff","#f8faef","#2a3320","#d7dec7","#6e7c55","#8fa65a","#ffffff"],
   peach:["Peach","#cc805c","#a95a3b","#bb6b47","#fff0e9","#f8e1d5","#fffaf7","#ffffff","#fff7f2","#3e2b23","#ead2c6","#92705e","#d0957a","#ffffff"],
   graphite:["Graphite","#626b7d","#4e596a","#626b7d","#f1f3f6","#e2e5eb","#fafafc","#ffffff","#f6f7f9","#242a35","#d5d9e0","#6f7785","#8993a4","#ffffff"],
-  midnight:["Midnight","#a994e8","#a994e8","#c1aff6","#39324f","#463a60","#24222d","#2d293b","#332e43","#f0ecfa","#514962","#b6adc9","#c2a9ef","#24222d"]
+  midnight:["Midnight","#a994e8","#a994e8","#c1aff6","#39324f","#463a60","#24222d","#2d293b","#332e43","#f0ecfa","#514962","#b6adc9","#c2a9ef","#24222d"],
+  legacy:["Legacy","#1976d2","#1976d2","#1976d2","#eaf2f9","#e0ecf7","#fbfbfb","#ffffff","#ffffff","#222222","#cccccc","#666666","#1976d2","#ffffff"]
 };
 const themeDocuments=new Set();
 const validUiTheme=id=>Object.hasOwn(uiThemes,id)?id:uiThemeDefault;
@@ -134,6 +135,7 @@ function updateUiThemes(){
     else applyUiThemeDocument(doc);
   }
   updateSectionMarkerRoots();
+  for(const root of controls){if(root.isConnected)states.get(root)?.navigatorRefresh?.();}
 }
 function setUiTheme(id){
   uiTheme=validUiTheme(id);
@@ -147,7 +149,7 @@ function mountUiTheme(root){
     const group=groups(root).find(g=>titleOf(g)==="Appearance / Rendering");
     const grid=group?.querySelector(":scope > .grid");if(!grid)return;
     panel=doc.createElement("details");panel.className="foldTab";panel.id="pqvUITheme";
-    panel.innerHTML='<summary>UI Theme</summary><div class="foldTabBody"><div class="pqvThemeGallery" role="group" aria-label="UI color theme">'+
+    panel.innerHTML='<summary>UI Theme</summary><div class="foldTabBody"><div class="pqvThemeGallery" role="group" aria-label="UI theme">'+
       Object.entries(uiThemes).map(([id,p])=>'<button type="button" data-pqv-ui-theme-choice="'+id+'" aria-pressed="false"><span class="pqvThemeChips" aria-hidden="true">'+
         ["accent","soft2","surface","ink"].map(role=>'<i style="background:'+p[1+uiThemeRoles.indexOf(role)]+'"></i>').join("")+
         '</span><span>'+p[0]+'</span></button>').join("")+
@@ -454,8 +456,14 @@ function bindReorder(root,state){
 }
 const find=(root,id)=>{const el=root.ownerDocument.getElementById(id);return el&&root.contains(el)?el:root.querySelector("#"+CSS.escape(id));};
 export function setControlSearchOpen(root,open){
-  const box=find(root,"controlSearchBox");
-  if(box)box.hidden=false; // Search is always available; keep the shortcut/API compatible.
+  if(!root)return;
+  const box=find(root,"controlSearchBox"),button=find(root,"pqvControlSearchToggle");
+  if(box)box.hidden=!open;
+  if(button){
+    button.setAttribute("aria-expanded",String(!!open));
+    button.setAttribute("aria-label",open?"Close search":"Search settings");
+    button.title=open?"Close search":"Search settings";
+  }
 }
 if(typeof window!=="undefined")window.pqcaSetControlSearchOpen=setControlSearchOpen;
 function style(doc){
@@ -532,6 +540,42 @@ function style(doc){
 `;
   s.textContent+=`
 
+
+/* Compact panel chrome and legacy layout. */
+#controlPanel:not([data-pqv-ready="1"]){visibility:hidden!important;pointer-events:none}
+#controlPanel #pqvControlSearchToggle{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0;border-radius:8px;cursor:pointer}
+#controlPanel #pqvControlSearchToggle svg{width:19px;height:19px;display:block}
+#controlPanel #pqvControlSearchToggle[aria-expanded=true]{background:var(--pqv-ui-soft,#e7d7ff)!important;color:var(--pqv-ui-accent,#7226dc)!important}
+html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary #pqvSettingsDetail{margin:0;padding:0;border:0;background:transparent;flex:0 0 auto;min-width:0}
+html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary #pqvSettingsDetail .pqvPluginUiRow{display:flex;flex-wrap:nowrap;gap:0;overflow:visible}
+html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary #pqvSettingsDetail button{flex:0 0 auto;font-size:11px;min-height:28px;padding:3px 6px;line-height:1.1;white-space:nowrap}
+@media(max-width:460px){
+ html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary #pqvSettingsDetail button{font-size:10px;padding-inline:4px;min-height:30px}
+ html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary b{font-size:15px!important;gap:4px}
+ html:not([data-pqv-ui-theme=legacy]) #controlPanel.panel>summary b svg{width:20px;height:20px}
+}
+html[data-pqv-ui-theme=legacy] #controlPanel :is(.pqNavHost,.pqDetailStrip,.pqIsoTabs,.pqIsoActions){display:none!important}
+
+/* The Selection Panel shares the modern Control Panel's visual language. */
+html:not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel){--ink:var(--pqv-ui-ink,#19172c);--line:var(--pqv-ui-line,#d6d7e9);--purple:var(--pqv-ui-accent,#7226dc);background:var(--pqv-ui-bg,#fcfcff)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:17px!important;box-shadow:0 8px 32px #25225422!important;scrollbar-width:thin;scrollbar-color:var(--pqv-ui-muted,#bab8d1) transparent}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel,html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :is(button,label,input,select,summary,span,h4,b,div){font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif!important;letter-spacing:normal}
+html:not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #selectionPanel.panel,#selectionPanel.panel)>summary{display:flex;align-items:center;gap:6px;padding:6px!important;background:var(--pqv-ui-bg,#fcfcff)!important;color:var(--ink)!important;border:0!important}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>summary::before{content:none!important;display:none!important}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>summary b{display:inline-flex;align-items:center;gap:8px;flex:1;min-width:0;line-height:1.25;font-size:19px!important;font-weight:750;letter-spacing:-.55px!important}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>summary b svg{display:block;flex:none;width:27px;height:27px;color:var(--purple)}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :is(.grp,.foldTab,.subgrp,.measureBlock,.coordBox){background:var(--pqv-ui-surface,#fff)!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:10px!important;box-shadow:none}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp{padding:6px}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp>h4{background:transparent!important;color:var(--ink)!important;font-size:16px;font-weight:700;padding:2px;margin:0 0 6px;display:flex;align-items:center;gap:7px;min-height:32px;line-height:1.25}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp.grpCollapsed>h4{margin:0}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp>h4>.grpToggle{width:28px;height:28px;min-width:28px;min-height:28px;flex:0 0 28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;font-size:0!important}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp>h4>.grpToggle::before{content:"";display:block;width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel>.grp.grpCollapsed>h4>.grpToggle::before{transform:translateX(-2px) rotate(-45deg)}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :is(.foldTab>summary,.subgrp>summary,.subTitle){background:linear-gradient(105deg,var(--pqv-ui-soft,#f2ecff),var(--pqv-ui-soft2,#e6d6ff))!important;color:var(--ink)!important;border-radius:6px;padding:4px 7px;font-weight:650;font-size:13px}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :is(label,select,input,button){font-size:13px;accent-color:var(--purple)}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :is(select,input[type=number],input[type=text],button){background:var(--pqv-ui-input,#fafaff)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:6px;min-height:26px;box-shadow:none}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel button:hover{background:var(--pqv-ui-soft,#ede4ff)!important}
+html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :focus-visible{outline:2px solid var(--purple);outline-offset:-2px}
+
 /* Align text and the optical center of SVGs, independent of theme and marker size. */
 #controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .subTitle{display:flex;align-items:center;min-height:var(--pqv-marker-size);line-height:1.25}
 #controlPanel.panel .foldTab>summary{line-height:1.25;min-height:24px;box-sizing:border-box}
@@ -548,34 +592,34 @@ function style(doc){
 #controlPanel [data-pqv-ui-theme-reset]{justify-self:end;min-height:34px;padding:4px 12px}
 
 /* Scope presentation roles to chrome; do not recolor scene, plots or scientific swatches. */
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel){--ink:var(--pqv-ui-ink)!important;--line:var(--pqv-ui-line)!important;--purple:var(--pqv-ui-accent)!important;--pqvInk:var(--pqv-ui-ink)!important;--pqvLine:var(--pqv-ui-line)!important;--pqvAccent:var(--pqv-ui-accent)!important;background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important;scrollbar-color:var(--pqv-ui-muted) transparent!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel)>summary,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvControlTop,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel :is(.pqvManagerTop,.pqvManagerFooter),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) .pqcaPopoutBar,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) .pqcaPopoutWrap{background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.grp,.foldTab,.subgrp,.foldTabBody,.grp .grid),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel [data-pqv-list]{background:var(--pqv-ui-surface)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.grp>h4, .grp>h4 span){background:transparent!important;color:var(--pqv-ui-ink)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.foldTab>summary,.subTitle),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel [data-pqv-section]{background:linear-gradient(105deg,var(--pqv-ui-soft),var(--pqv-ui-soft2))!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.controlSearchBox,.pqvManagerSearch,.pqvPluginUiRow,.pqTabs,.pqIsoTabs,.pqNavLayers){background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(button,select,input[type=text],input[type=number],input[type=search],textarea){background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important;accent-color:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(label,output,.small,.status){color:var(--pqv-ui-ink)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(input,select,button){accent-color:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(input::placeholder, .controlSearchLabel>svg, .pqvManagerFooter span, .pqvCoreLabel, .pqvPluginIcon, .pqvBranchToggle, .pqvPluginGrip){color:var(--pqv-ui-muted)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqNavRail{background:linear-gradient(105deg,var(--pqv-ui-soft),var(--pqv-ui-soft2))!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.pqvPluginUiRow,.pqTabs,.pqNavHost) button:not([aria-pressed=true]){background:transparent!important;color:var(--pqv-ui-ink)!important;border-color:transparent!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.pqvPluginUiRow,.pqTabs,.pqIsoTabs) button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqIsoActions button:first-child,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvManagerActions [data-pqv-user-action=install]{background:linear-gradient(115deg,var(--pqv-ui-strong),var(--pqv-ui-strong2))!important;color:var(--pqv-ui-activeText)!important;border-color:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqNavHost button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel [data-pqv-reorder][aria-pressed=true]{background:var(--pqv-ui-soft2)!important;color:var(--pqv-ui-strong)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) button:hover:not([aria-pressed=true]):not(:disabled){background:var(--pqv-ui-soft)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .grp>h4>.pqvUsageHelp{background:var(--pqv-ui-soft)!important;color:var(--pqv-ui-accent)!important;border-color:transparent!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvSectionMarkers .pqvMarkerGallery button,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvUITheme .pqvThemeGallery button{background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvSectionMarkers .pqvMarkerGallery button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvUITheme .pqvThemeGallery button[aria-pressed=true]{background:var(--pqv-ui-soft2)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvPluginSwitchRow{border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvPluginChild,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvPluginMoves button{background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvPluginSwitch{background:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) #pqvPluginsPanel .pqvPluginSwitch:checked{background:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :focus-visible{outline-color:var(--pqv-ui-accent)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.pqvPluginDragging,.pqvPluginDrop){background:var(--pqv-ui-soft)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqIsoActions{background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) label[data-iso-section]::before,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqviewerIsoStatus{color:var(--pqv-ui-ink)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(.pqcaPanelIconBtn,.plotQuickBtn,.modeBtn,.actionBtn){background:var(--pqv-ui-surface)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
-html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]) :is(.pqcaPanelIconBtn,.plotQuickBtn,.modeBtn,.actionBtn).active{background:linear-gradient(115deg,var(--pqv-ui-strong),var(--pqv-ui-strong2))!important;color:var(--pqv-ui-activeText)!important;border-color:var(--pqv-ui-accent)!important;box-shadow:0 0 0 2px var(--pqv-ui-bg)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel){--ink:var(--pqv-ui-ink)!important;--line:var(--pqv-ui-line)!important;--purple:var(--pqv-ui-accent)!important;--pqvInk:var(--pqv-ui-ink)!important;--pqvLine:var(--pqv-ui-line)!important;--pqvAccent:var(--pqv-ui-accent)!important;background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important;scrollbar-color:var(--pqv-ui-muted) transparent!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel)>summary,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvControlTop,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel :is(.pqvManagerTop,.pqvManagerFooter),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) .pqcaPopoutBar,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) .pqcaPopoutWrap{background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.grp,.foldTab,.subgrp,.foldTabBody,.grp .grid),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel [data-pqv-list]{background:var(--pqv-ui-surface)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.grp>h4, .grp>h4 span){background:transparent!important;color:var(--pqv-ui-ink)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.foldTab>summary,.subTitle),html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel [data-pqv-section]{background:linear-gradient(105deg,var(--pqv-ui-soft),var(--pqv-ui-soft2))!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.controlSearchBox,.pqvManagerSearch,.pqvPluginUiRow,.pqTabs,.pqIsoTabs,.pqNavLayers){background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(button,select,input[type=text],input[type=number],input[type=search],textarea){background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important;accent-color:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(label,output,.small,.status){color:var(--pqv-ui-ink)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(input,select,button){accent-color:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(input::placeholder, .controlSearchLabel>svg, .pqvManagerFooter span, .pqvCoreLabel, .pqvPluginIcon, .pqvBranchToggle, .pqvPluginGrip){color:var(--pqv-ui-muted)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqNavRail{background:linear-gradient(105deg,var(--pqv-ui-soft),var(--pqv-ui-soft2))!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.pqvPluginUiRow,.pqTabs,.pqNavHost) button:not([aria-pressed=true]){background:transparent!important;color:var(--pqv-ui-ink)!important;border-color:transparent!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) :is(.pqvPluginUiRow,.pqTabs,.pqIsoTabs) button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqIsoActions button:first-child,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvManagerActions [data-pqv-user-action=install]{background:linear-gradient(115deg,var(--pqv-ui-strong),var(--pqv-ui-strong2))!important;color:var(--pqv-ui-activeText)!important;border-color:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqNavHost button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel [data-pqv-reorder][aria-pressed=true]{background:var(--pqv-ui-soft2)!important;color:var(--pqv-ui-strong)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) button:hover:not([aria-pressed=true]):not(:disabled){background:var(--pqv-ui-soft)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .grp>h4>.pqvUsageHelp{background:var(--pqv-ui-soft)!important;color:var(--pqv-ui-accent)!important;border-color:transparent!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvSectionMarkers .pqvMarkerGallery button,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvUITheme .pqvThemeGallery button{background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvSectionMarkers .pqvMarkerGallery button[aria-pressed=true],html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqvUITheme .pqvThemeGallery button[aria-pressed=true]{background:var(--pqv-ui-soft2)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvPluginSwitchRow{border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvPluginChild,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvPluginMoves button{background:var(--pqv-ui-input)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvPluginSwitch{background:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) #pqvPluginsPanel .pqvPluginSwitch:checked{background:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :focus-visible{outline-color:var(--pqv-ui-accent)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel) :is(.pqvPluginDragging,.pqvPluginDrop){background:var(--pqv-ui-soft)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) .pqIsoActions{background:var(--pqv-ui-bg)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) label[data-iso-section]::before,html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(#main.overlayPanels #controlPanel.panel,#controlPanel.panel) #pqviewerIsoStatus{color:var(--pqv-ui-ink)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(.pqcaPanelIconBtn,.plotQuickBtn,.modeBtn,.actionBtn){background:var(--pqv-ui-surface)!important;color:var(--pqv-ui-ink)!important;border-color:var(--pqv-ui-line)!important}
+html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme=legacy]) :is(.pqcaPanelIconBtn,.plotQuickBtn,.modeBtn,.actionBtn).active{background:linear-gradient(115deg,var(--pqv-ui-strong),var(--pqv-ui-strong2))!important;color:var(--pqv-ui-activeText)!important;border-color:var(--pqv-ui-accent)!important;box-shadow:0 0 0 2px var(--pqv-ui-bg)!important}
 html[data-pqv-ui-theme=midnight] :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel){color-scheme:dark}
 `;
   s.textContent+=`
@@ -739,7 +783,22 @@ export function mountPluginPanel(root,schemas,previous=null){
   const search=find(root,"controlSearchBox"),summary=root.querySelector(":scope > summary");
   let top=find(root,"pqvControlTop");
   if(!top){top=doc.createElement("div");top.id="pqvControlTop";summary.after(top);}
-  top.append(d,search);
+  if(search)top.append(search);
+  let searchToggle=find(root,"pqvControlSearchToggle");
+  if(!searchToggle){searchToggle=doc.createElement("button");searchToggle.type="button";searchToggle.id="pqvControlSearchToggle";}
+  searchToggle.innerHTML=search?.querySelector("svg")?.outerHTML||managerGlyph('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.1 15.1 5 5"/>');
+  searchToggle.setAttribute("aria-controls","controlSearchBox");
+  summary.append(d,searchToggle);
+  searchToggle.addEventListener("click",e=>{
+    e.preventDefault();
+    const input=find(root,"controlSearchInput"),open=search?.hidden!==false;
+    setControlSearchOpen(root,open);
+    if(open){input?.focus();input?.select();}
+    else{
+      if(input?.value){input.value="";input.dispatchEvent(new doc.defaultView.Event("input",{bubbles:true}));window.pqcaApplyControlSearch?.(root);}
+      refreshPluginPanel(root);searchToggle.focus({preventScroll:true});
+    }
+  });
   // A popout clone needs its own local Usage listeners.
   for(const stale of root.querySelectorAll(".pqvUsageHelp"))stale.remove();
   mountNavigator(root,top,state);
@@ -854,6 +913,8 @@ function mountNavigator(root,top,state){
   .pqNavRail:not(.wide) span{display:none}
   .pqNavActive>.grp{margin-left:52px!important;width:auto!important;min-width:0;overflow-x:auto}
   .pqNavActive.pqNavRoom>.grp{margin-left:152px!important}
+  #controlPanel.pqNavActive:not(.pqNavRoom) .pqNavRail.wide{width:116px}
+  #controlPanel.pqNavActive:not(.pqNavRoom):has(.pqNavRail.wide)>.grp{margin-left:122px!important}
   .pqNavLayers{max-height:145px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:3px;scrollbar-width:thin}
   #controlPanel .pqNavLayers button{width:100%}
   #controlPanel .pqNavLayers button[aria-pressed=true]{background:#f4efff;color:var(--ink)}
@@ -928,6 +989,7 @@ function mountNavigator(root,top,state){
   #controlPanel.pqIsoFocus #pqviewerClearIsoBtn{margin-top:6px;color:#7a4359}
   #controlPanel.pqIsoFocus>.pqIsoActions{display:flex!important;position:sticky;bottom:0;z-index:2;background:#fcfcff;border-top:1px solid #dedbed;gap:8px;padding:9px 0 3px;margin-left:52px}
   #controlPanel.pqIsoFocus.pqNavRoom>.pqIsoActions{margin-left:152px}
+  #controlPanel.pqIsoFocus:not(.pqNavRoom):has(.pqNavRail.wide)>.pqIsoActions{margin-left:122px}
   #controlPanel .pqIsoActions button:not([hidden]){display:flex;flex:auto;align-items:center;justify-content:center;gap:7px;border:1px solid #d2cde6;border-radius:9px;min-height:40px;background:#fff;color:#211c39;font-weight:650;font-size:14px}
   #controlPanel .pqIsoActions button:first-child{background:linear-gradient(110deg,#641ed5,#8b28e6);color:white;border:0}
   #controlPanel .pqIsoActions button:hover{filter:brightness(.94)}
@@ -952,13 +1014,13 @@ function mountNavigator(root,top,state){
   </style><div class="pqNavBar"></div><nav aria-label="Control navigator" class="pqNavRail" hidden></nav><div class="pqNavLayers" role="group" aria-label="Scene Layers" hidden></div>`;
   top.append(host);
   const [bar,rail,layers]=host.querySelectorAll(".pqNavBar,.pqNavRail,.pqNavLayers");
-  let active=true,wide=false,current="",signature="";
+  let active=true,wide=true,current="",signature="";
   const svg=pluginSvg;
   const title=root.querySelector(":scope > summary b");
   if(title&&!title.querySelector("svg"))title.insertAdjacentHTML("afterbegin",svg("atom"));
   const input=find(root,"controlSearchInput");
   if(input)input.placeholder="Search settings";
-  setControlSearchOpen(root,true);
+  setControlSearchOpen(root,!!input?.value.trim());
   function add(parent,label,fn){
     const b=doc.createElement("button");b.type="button";b.textContent=label;b.title=label;b.setAttribute("aria-label",label);
     b.onclick=e=>{
@@ -1197,7 +1259,13 @@ function mountNavigator(root,top,state){
     const key=g=>g.dataset.pqvParent||g.dataset.pqvGroupKey||titleOf(g);
     const keys=[...new Set(available.map(key).filter(Boolean))];
     if(!keys.includes(current))current=keys[0]||"";
-    const enabled=active&&!!current&&!find(root,"controlSearchInput")?.value.trim();
+    const modern=uiTheme!=="legacy",enabled=modern&&active&&!!current&&!find(root,"controlSearchInput")?.value.trim();
+    host.hidden=!modern;
+    const navStyle=host.querySelector("style");if(navStyle)navStyle.media=modern?"all":"not all";
+    const detail=find(root,"pqvSettingsDetail"),summary=root.querySelector(":scope > summary"),searchButton=find(root,"pqvControlSearchToggle");
+    if(detail&&modern&&detail.parentElement!==summary)summary.insertBefore(detail,searchButton);
+    if(detail&&!modern&&detail.parentElement!==top)top.prepend(detail);
+    if(!modern)layers.hidden=true;
     press(toggle,active);press(scene,!layers.hidden);expand.hidden=!enabled;press(expand,wide);
     rail.hidden=!enabled;rail.classList.toggle("wide",wide);root.classList.toggle("pqNavActive",enabled);
     for(const g of all)g.classList.toggle("pqNavExcluded",!!enabled&&!!key(g)&&key(g)!==current);
@@ -1226,7 +1294,7 @@ function mountNavigator(root,top,state){
         }
       }
     }
-    root.classList.toggle("pqModern",active);pluginTabs(available,key);sync();size();
+    root.classList.toggle("pqModern",modern&&active);pluginTabs(available,key);sync();size();
     const selectedButton=rail.querySelector('[aria-pressed=true]');
     if(selectedButton&&selectedButton.offsetTop+selectedButton.offsetHeight>rail.scrollTop+rail.clientHeight)rail.scrollTop=Math.max(0,selectedButton.offsetTop-40*Math.floor(rail.clientHeight/80)-4);
   }

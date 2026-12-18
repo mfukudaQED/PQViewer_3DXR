@@ -31,3 +31,7 @@ Load two or more scalar Cube files. In **Field → Isosurface**, choose **Iso cu
 ## Control Panel UI refresh
 
 The collapsible Navigator and tabbed settings organize the existing controls. Scene Layers and Plugins are independent panels. Basic/Advanced/Expert, contextual help, detached panels and the legacy layout remain available. Appearance / Rendering includes eight UI-only color themes and customizable section markers (sakura, three-sphere motif and rabbit). Navigator mode removes redundant fold controls while legacy mode retains them. UI preferences do not change scientific data or scene rendering parameters. No Google Analytics or Google Tag Manager integration is included. This is a test preview; physical mobile and XR device checks remain outstanding.
+
+## Panel usability refinement
+
+Search now starts as a magnifying-glass button in the Control Panel header. Navigator labels are expanded initially, and the compact Basic/Advanced/Expert selector sits beside the title. Contextual Help uses user-facing English, can be dragged and remains open while panel controls are operated. The Selection Panel uses the same modern presentation. Choose Appearance / Rendering → UI Theme → Legacy to restore the inherited folding panel design in both panels; the eight modern palettes remain available. The startup panel is hidden until presentation is ready. These preferences are independent of scientific data and scene settings. This test preview does not include GA4/GTM; physical mobile and XR devices remain unverified.

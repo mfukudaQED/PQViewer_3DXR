@@ -1473,7 +1473,7 @@ export function startLegacyPanelClient(local=window){
   }
   function keydown(e){
     const el=e.target;if(!e.isTrusted||kind!=="control"||!root.contains(el))return;
-    if(el.id==="controlSearchInput"&&e.key==="Escape"){e.preventDefault();el.value="";submitSearch();el.blur();return;}
+    if(el.id==="controlSearchInput"&&e.key==="Escape"){e.preventDefault();el.value="";submitSearch();el.blur();setControlSearchOpen(root.querySelector("#controlPanel"),false);root.querySelector("#pqvControlSearchToggle")?.focus({preventScroll:true});return;}
     if(settingAction(el)!=="keymap.set")return;
     if(["Tab","Escape"].includes(e.key)){if(pendingModifier)delete pendingModifier.el.dataset.pqcaSettingDraft;pendingModifier=null;return;}
     e.preventDefault();e.stopPropagation();
@@ -1526,6 +1526,7 @@ export function startLegacyPanelClient(local=window){
       if(own(toolbarButtons,b.id)){e.preventDefault();submit("atom."+toolbarButtons[b.id],{},root);return;}
     }
     if(b&&root.contains(b)&&["editCustomAtomColorsBtn","atomVisualEditElementColors"].includes(b.id)){e.preventDefault();submit("view.elementEditor",{},root);return;}
+    if(kind==="control"&&b?.id==="pqvControlSearchToggle"&&root.contains(b)){if(b.getAttribute("aria-expanded")==="false")submitSearch();return;}
     if(kind==="control"&&b?.id==="controlSearchClear"&&root.contains(b)){e.preventDefault();const el=root.querySelector("#controlSearchInput");el.value="";submitSearch();el.focus();return;}
     if(kind==="control"&&b&&root.contains(b)&&["loadXYZBtn","fpOpenFilesBtn"].includes(b.id)){e.preventDefault();root.querySelector("#loadXYZ")?.click();return;}
     if(kind==="control"){

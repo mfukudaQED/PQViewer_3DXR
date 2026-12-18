@@ -168,3 +168,7 @@ GitHub Pagesへ配信する場合は独立した公開配布物を用い、**Set
 ## Control Panelの新UI
 
 縮小可能なNavigatorと設定タブ、独立したScene Layers・Pluginsパネルを導入。Basic/Advanced/Expert、項目Help、別窓、旧レイアウトを維持。Appearance / Renderingに8種類のUI専用テーマと装飾マーカー（桜・三球・うさぎ）の設定を追加。Navigatorでは不要な折り畳み操作を整理し、旧UIでは従来の操作を維持する。UI設定は科学データ・シーン描画条件とは独立。Google Analytics・Google Tag Managerは収録しない。試験公開版であり、モバイル・XR実機は未確認。
+
+## パネル操作性の改善
+
+Searchは初期状態で右上の虫眼鏡のみ表示。Navigatorは初期状態で機能名付き、Basic/Advanced/Expertはタイトル横に小型表示。Helpは利用者向けの英語に整理し、ドラッグ移動と操作中の表示維持に対応。Selection Panelの外観をControl Panelと統一。Appearance / Rendering → UI Theme → Legacyで両パネルの旧折り畳み型デザインへ切替可能。現行8配色を維持する。起動時は初期化前のパネル表示を抑止する。科学データ・シーン表示設定には影響しない。GA4/GTMなし。モバイル・XR実機は未確認。
