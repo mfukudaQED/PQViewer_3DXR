@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-13-hotfix.2-header-nav-autoclose",
+  "candidateId": "plugin-preview-v2-13-hotfix.3",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -1217,8 +1217,8 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "8cba8fa5453358844279eb441ca81ffa66235bf6dbac0cec37b872057cc7859c",
-      "bytes": 446147
+      "sha256": "673d1de5a80e4b9b97a9a84083396770731b2894c72176719f1d3e75738c279d",
+      "bytes": 448583
     },
     {
       "path": "viewer3d/preview/index.html",

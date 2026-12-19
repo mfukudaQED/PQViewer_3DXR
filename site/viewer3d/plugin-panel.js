@@ -1476,14 +1476,18 @@ function fileCifLayout(root, enabled){
   const title=group?.querySelector(":scope > .subTitle");
   const text=title?.firstChild;
   if(!row||!title||text?.nodeType!==3)return;
-  const dedicated=enabled&&row.dataset.pqSection==="CIF"&&
-    !!row.closest(".grp")?.querySelector('.pqDetailStrip [data-section="CIF"][aria-pressed="true"]');
-  if(dedicated&&!row.hasAttribute("data-pqv-cif-flat")){
+  const compact=enabled&&row.dataset.pqSection==="CIF";
+  const note=group.querySelector(":scope > .small");
+  if(compact&&!row.hasAttribute("data-pqv-cif-flat")){
     row.dataset.pqvCifFlat=text.nodeValue;
     text.nodeValue="CIF import options ";
-  }else if(!dedicated&&row.hasAttribute("data-pqv-cif-flat")){
+    if(note){note.dataset.pqvCifNote=note.textContent;note.textContent="Applies on the next CIF import.";}
+  }else if(!compact&&row.hasAttribute("data-pqv-cif-flat")){
     text.nodeValue=row.dataset.pqvCifFlat;
     delete row.dataset.pqvCifFlat;
+    if(note?.hasAttribute("data-pqv-cif-note")){
+      note.textContent=note.dataset.pqvCifNote;delete note.dataset.pqvCifNote;
+    }
   }
 }
 
@@ -2288,7 +2292,21 @@ function mountNavigator(root,top,state){
   .pqNavHost [hidden],.pqNavExcluded,#controlPanel.pqNavActive .pqSectionAway,#controlPanel:not(.pqNavActive) .pqDetailStrip,#controlPanel .pqDetailStrip[hidden]{display:none!important}
   .pqNavRail{position:absolute;top:100%;left:0;width:46px;background:linear-gradient(#f6f2ff,#efe6ff);border-radius:10px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:4px;box-sizing:border-box}
   #controlPanel .pqNavRail button{width:100%;text-align:left;min-height:40px;padding:5px 7px}
-  #controlPanel .pqNavRail[data-show-names]{width:min(190px,100%);z-index:1;box-shadow:0 6px 18px #25225425}
+  :is(#main #controlPanel.panel,#controlPanel.panel) .pqNavRail[data-show-names]{
+    width:min(190px,100%);z-index:1;box-shadow:0 6px 18px #25225425;
+    background:var(--pqv-ui-soft,#f3edff)!important;
+    background:color-mix(in srgb,var(--pqv-ui-soft,#f3edff) 89%,transparent)!important;
+    backdrop-filter:blur(7px);
+  }
+  @media(prefers-reduced-motion:no-preference){
+    #controlPanel .pqNavRail[data-show-names]{animation:pqNavReveal 180ms ease-out both}
+    @keyframes pqNavReveal{
+      from{clip-path:inset(0 calc(100% - 48px) 0 0)}
+      to{clip-path:inset(0 0 0 0)}
+    }
+    #controlPanel .pqNavRail[data-show-names] button>span{animation:pqNavNames 180ms ease-out both}
+    @keyframes pqNavNames{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
+  }
   #controlPanel .pqNavRail button>span{display:none}
   #controlPanel .pqNavRail[data-show-names] button>span{display:block;min-width:0;overflow-wrap:anywhere}
   #controlPanel .pqNavRail>.pqNavLabelsToggle{position:sticky;top:0;z-index:1}
@@ -2502,7 +2520,21 @@ function mountNavigator(root,top,state){
     padding:0;min-width:0;white-space:normal;background:transparent!important;
     border:0!important;color:var(--pqv-ui-ink,var(--ink,#232033));font-weight:700;
   }
-  #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] .subgrp:has(#cifOccMode){border-color:transparent!important}
+  #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] .subgrp:has(#cifOccMode){
+    display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:2px;
+    border:0!important;background:transparent!important;
+  }
+  #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] .subgrp:has(#cifOccMode)>label{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9em);
+    align-items:center;gap:5px;margin:0!important;min-width:0;overflow-wrap:anywhere;
+  }
+  #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] .subgrp:has(#cifOccMode)>label>:is(input,select){
+    width:100%!important;min-width:0;max-width:100%;margin:0;box-sizing:border-box;
+    min-height:max(28px,2.15em);
+  }
+  html[data-pqv-density=touch] #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] .subgrp:has(#cifOccMode)>label>:is(input,select){
+    min-height:max(44px,2.15em);
+  }
   #controlPanel.panel.pqNavActive .foldTab[data-pqv-cif-flat] [data-help="cifImportOptions"]{flex:none}
   #controlPanel.panel [data-pqv-file-layout] .filePickerItem[title^="Fallback file snapshot: "] .filePickerMeta::before{content:"Snapshot · "}
   #controlPanel.panel [data-pqv-file-layout] .filePickerItem[title^="Refreshable from disk: "] .filePickerMeta::before{content:"Disk · "}
@@ -3940,18 +3972,13 @@ function mountNavigator(root,top,state){
     display:grid;gap:2px;font-size:.95em;padding-block:3px 6px;border-bottom:1px solid var(--pqv-ui-line,#e2dcec);
   }
   #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel .ibx-guide>li>span{color:var(--pqv-ui-muted,#625870)}
-  #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel .ibx-jump{display:none;min-width:0}
   #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel[data-ibx-all]>.grid{display:flex;flex-direction:column}
   #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel[data-ibx-all]>.grid>.ibx-jump{display:grid;gap:6px;order:-2}
   #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel[data-ibx-all]>.grid>details[data-pq-section=Help]{order:10}
-  #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel .ibx-jump-buttons{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
-  }
-  #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel .ibx-jump-buttons button{min-height:2.16em;min-width:0}
   html[data-pqv-density=touch]{
     #controlPanel.pqNavActive #pqcaInterfaceBuilderPanel :is(
       [data-ibx-host] input:not([type=radio]),[data-ibx-host] select,.ibx-quiet>summary,.ibx-modes>button,
-      .ibx-export-row>button,.ibx-jump button,#ibScanBtn,#ibBuildBtn,#ibNegfBuildBtn,#ibRegistryBox td>label
+      .ibx-export-row>button,#ibScanBtn,#ibBuildBtn,#ibNegfBuildBtn,#ibRegistryBox td>label
     ){min-height:44px;box-sizing:border-box}
   }
   #controlPanel.pqNavActive #neighborGraphPanel[data-pq-ng-inspector]>.grid>.foldTab>.foldTabBody{
@@ -4471,16 +4498,27 @@ function mountNavigator(root,top,state){
   }
 
   #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat{
-   display:grid!important;grid-template-columns:minmax(0,1fr);gap:5px;
+   --pq-rep-hit:max(28px,2.15em);display:grid!important;grid-template-columns:minmax(0,1fr);gap:5px;
   }
+  html[data-pqv-density=touch] #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat{
+   --pq-rep-hit:max(44px,2.15em)
+  }
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell] details:has(>.pqvSuperRepeat)>summary{display:none!important}
   #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat>label{
-   display:grid!important;grid-template-columns:minmax(0,1fr) minmax(133px,54%);align-items:center;gap:8px;
+   display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,10em);align-items:center;gap:6px;
    margin:0;
   }
   #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat .pqvReplicationStepper{
-   display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;width:100%;
+   display:grid;grid-template-columns:var(--pq-rep-hit) minmax(0,1fr) var(--pq-rep-hit);gap:4px;width:100%;align-items:center;
   }
-  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat :is(input,select){text-align:center;width:100%;max-width:100%;min-width:0}
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat :is(input,select, .pqvReplicationStepper>button){
+   width:100%!important;max-width:100%;min-width:0;box-sizing:border-box;
+   min-height:var(--pq-rep-hit)!important;height:var(--pq-rep-hit)!important;margin:0!important;
+  }
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperRepeat :is(input, .pqvReplicationStepper>button){text-align:center;padding-inline:2px}
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvReplicationStepper>input{appearance:textfield;-moz-appearance:textfield}
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvReplicationStepper>input::-webkit-inner-spin-button,
+  #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvReplicationStepper>input::-webkit-outer-spin-button{appearance:none;margin:0}
   #controlPanel.panel.pqNavActive [data-pqv-parent=supercell].pqvSuperInspector .pqvSuperCreate{
    margin-top:4px;padding-top:8px;border-top:1px solid var(--line);display:grid;
    grid-template-columns:minmax(0,1fr);gap:4px;justify-items:start;
@@ -4655,6 +4693,11 @@ function mountNavigator(root,top,state){
    #controlPanel.panel.pqNavActive .cameraReview .crField.crHelpField:not(.pqvPluginUiFiltered){grid-template-columns:minmax(0,1fr) minmax(100px,51%) 24px}
   }
   #controlPanel.panel.pqNavActive #reciprocalUnifiedPanel.bzReview{--bzr-row:max(28px,2.15em)}
+  #controlPanel.panel.pqNavActive #reciprocalUnifiedPanel.bzReview [data-pqv-bz-break]{
+    border-top:1px solid var(--pqv-ui-line,var(--line))!important;
+    border-top-left-radius:0!important;border-top-right-radius:0!important;
+    margin-top:5px!important;padding-top:8px!important;
+  }
   #controlPanel.panel.pqNavActive #reciprocalUnifiedPanel.bzReview .pqDetailStrip:not([hidden]){
     display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;
   }
@@ -5290,10 +5333,16 @@ function mountNavigator(root,top,state){
       }
     }
     for(const b of strip.children)press(b,b.dataset.section===state.choice);
+    const reciprocalAll=id==="reciprocal"&&state.choice==="All";
+    let previousSection="";
     for(const [el,name] of entries){
       el.dataset.pqSection=name;
       const onlyInFiles=isKeymap&&name==="Files";
-      el.classList.toggle("pqSectionAway",state.choice==="All"?onlyInFiles:state.choice!==name);
+      const duplicateUsage=(id==="reciprocal"||id==="unfolding")&&name==="Help";
+      el.classList.toggle("pqSectionAway",duplicateUsage||(state.choice==="All"?onlyInFiles:state.choice!==name));
+      const visible=reciprocalAll&&!duplicateUsage&&!el.hidden&&!el.classList.contains(filtered)&&el.style.display!=="none";
+      el.toggleAttribute("data-pqv-bz-break",visible&&!!previousSection&&previousSection!==name);
+      if(visible)previousSection=name;
       if(isKeymap&&!onlyInFiles&&!el.querySelector(":scope > .pqvKeymapHeading")){
         const heading=doc.createElement("h5");
         heading.className="pqvKeymapHeading";heading.textContent=name==="Select"?"Selection":name;
@@ -5593,20 +5642,6 @@ function mountNavigator(root,top,state){
     }
     const ref=disclosure(help,"Parameter reference");
     for(const node of originalHelp)move(node,ref);
-    const jump=ui(grid,"nav","ibx-jump");jump.setAttribute("aria-label","Interface Builder workflow");
-    grid.prepend(jump);
-    ui(jump,"h5","ibx-heading","Workflow");
-    const jumpButtons=ui(jump,"div","ibx-jump-buttons");
-    for(const name of ["Setup","Surface","Match","Registry","Build","NEGF"]){
-      const button=ui(jumpButtons,"button","",name);button.type="button";
-      button.onclick=e=>{
-        e.stopPropagation();
-        const target=grid.querySelector(':scope > [data-pq-section="'+name+'"]:not(.pqSectionAway)');
-        if(!target)return;
-        const delta=target.getBoundingClientRect().top-root.getBoundingClientRect().top;
-        root.scrollTop+=delta-64;
-      };
-    }
     const mode=find(root,"ibApplyMode");
     function updateEffect(){
       buildEffect.textContent=mode?.value==="append"?"Adds the built interface to the current viewer.":"Replaces the current viewer structure.";
