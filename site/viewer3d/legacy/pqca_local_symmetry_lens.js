@@ -460,9 +460,9 @@ function injectCss(){
 #controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch input:focus-visible+span{outline:2px solid var(--purple,#7226dc);outline-offset:2px}
 #controlPanel.pqNavActive #localSymmetryLensPanel .lslLayout:not(:has(.lslReportSwitch input:checked)) #lslOutput{display:none}
 #controlPanel.pqNavActive #localSymmetryLensPanel #lslOutput{margin:0;min-width:0;overflow-wrap:anywhere}
-@media(pointer:coarse){#controlPanel.pqNavActive #localSymmetryLensPanel :is(#lslAnalyzeBtn,#lslCopyBtn,#lslCutoff,#lslMaxLigands,#lslLigands,.lslReportSwitch,.lslChecks>label,.lslHeader>label,.lslOverlayRow>label){min-height:44px!important;height:auto!important}}
+html[data-pqv-density=touch]{#controlPanel.pqNavActive #localSymmetryLensPanel :is(#lslAnalyzeBtn,#lslCopyBtn,#lslCutoff,#lslMaxLigands,#lslLigands,.lslReportSwitch,.lslChecks>label,.lslHeader>label,.lslOverlayRow>label){min-height:44px!important;height:auto!important}}
 
-#localSymmetryLensPanel .lslOutput{white-space:pre-wrap;font-family:Consolas,monospace;font-size:12px;line-height:1.35;max-height:260px;overflow:auto;background:#fff;border:1px solid #ddd;border-radius:6px;padding:6px;flex-basis:100%;width:100%;box-sizing:border-box}
+#localSymmetryLensPanel .lslOutput{white-space:pre-wrap;font-family:Consolas,monospace;font-size:calc(var(--uiFontSize,14px) * 0.85714286);line-height:1.35;max-height:260px;overflow:auto;background:#fff;border:1px solid #ddd;border-radius:6px;padding:6px;flex-basis:100%;width:100%;box-sizing:border-box}
 #localSymmetryLensPanel .lslMono{font-family:Consolas,monospace}
 `;
   document.head.appendChild(style);

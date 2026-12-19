@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-13-hotfix.1",
+  "candidateId": "plugin-preview-v2-13-hotfix.2",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -1167,8 +1167,8 @@
     },
     {
       "path": "viewer3d/legacy/pqca_local_symmetry_lens.js",
-      "sha256": "1029f029ec944e4657952a09fbde6716f01641cba515c6322aab11b4c38faa1c",
-      "bytes": 32830
+      "sha256": "9ccfe6e754395a530b6e4be0df00434b7723679b5e2162cf07bbbe578f1a6d0d",
+      "bytes": 32873
     },
     {
       "path": "viewer3d/legacy/pqca_neighbor_graph.js",
@@ -1217,13 +1217,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "390507004753c5f2ec8446a64f5994f266884e3af7eb614e3d92f74c6c8b7dfc",
-      "bytes": 436829
+      "sha256": "ae07a49a0a08d0be32c1b8dae28471ad7f2c18a8d356073d9f86786c9c3f5647",
+      "bytes": 443388
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "d72aff872cf58a7c7a9a6ca10430f095a90f130909321d4ad777b5276c2cc5a7",
-      "bytes": 838146
+      "sha256": "5234337588ae696bf9a267d29c1ba28da4da6e5c4cccccbff655d33927847827",
+      "bytes": 839048
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
