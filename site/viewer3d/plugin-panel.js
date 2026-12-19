@@ -14,7 +14,7 @@ const markerSvgs=Object.freeze({
   rabbit:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="8" cy="7" rx="2.5" ry="6" transform="rotate(-12 8 7)"/><ellipse cx="15" cy="7" rx="2.5" ry="6" transform="rotate(12 15 7)"/><ellipse cx="12" cy="16" rx="8" ry="7"/></svg>'
 });
 const markerImages=Object.freeze(Object.fromEntries(Object.entries(markerSvgs).map(([id,svg])=>[id,'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'])));
-const markerNames=Object.freeze({none:"None",sakura:"Sakura",uguisu:"Uguisu Ball",rabbit:"Rabbit"});
+const markerNames=Object.freeze({none:"None",sakura:"Sakura",uguisu:"Molecule",rabbit:"Rabbit"});
 let markerPrefs;
 function sectionMarkerPreference(raw={}){
   return {
