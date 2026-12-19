@@ -2256,14 +2256,7 @@ function mountNavigator(root,top,state){
   #controlPanel.pqModern.pqNavLayersOpen>:is(.grp,.pqIsoActions){display:none!important}
   #controlPanel.pqModern.pqNavLayersOpen .pqNavRail{top:0}
   #controlPanel .pqNavHost .pqNavLayers{margin-left:52px;min-width:0}
-  #controlPanel .pqNavHost .pqNavHint{
-    position:absolute;z-index:40;pointer-events:none;max-width:calc(100% - 53px);
-    overflow:hidden;text-overflow:ellipsis;
-    padding:4px 8px;border:1px solid var(--line);border-radius:6px;
-    box-shadow:0 3px 10px #25225422;background:var(--pqv-ui-surface,#fff);color:var(--ink);
-    font-size:calc(var(--uiFontSize,14px) * .86);line-height:1.35;white-space:nowrap
-  }
-  html[data-pqv-density=touch] #controlPanel .pqNavRail{width:48px;padding-inline:2px}
+  html[data-pqv-density=touch] #controlPanel .pqNavRail:not([data-show-names]){width:48px;padding-inline:2px}
   html[data-pqv-density=touch] #controlPanel .pqNavHost .pqNavRail button{min-height:44px}
 
   #main #controlPanel.panel[open]>summary{display:flex!important;align-items:center;gap:6px;background:#fcfcff!important;flex-wrap:nowrap!important}
@@ -2295,6 +2288,13 @@ function mountNavigator(root,top,state){
   .pqNavHost [hidden],.pqNavExcluded,#controlPanel.pqNavActive .pqSectionAway,#controlPanel:not(.pqNavActive) .pqDetailStrip,#controlPanel .pqDetailStrip[hidden]{display:none!important}
   .pqNavRail{position:absolute;top:100%;left:0;width:46px;background:linear-gradient(#f6f2ff,#efe6ff);border-radius:10px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:4px;box-sizing:border-box}
   #controlPanel .pqNavRail button{width:100%;text-align:left;min-height:40px;padding:5px 7px}
+  #controlPanel .pqNavRail[data-show-names]{width:min(190px,100%);z-index:1;box-shadow:0 6px 18px #25225425}
+  #controlPanel .pqNavRail button>span{display:none}
+  #controlPanel .pqNavRail[data-show-names] button>span{display:block;min-width:0;overflow-wrap:anywhere}
+  #controlPanel .pqNavRail>.pqNavLabelsToggle{position:sticky;top:0;z-index:1}
+  #controlPanel .pqNavRail>.pqNavLabelsToggle[aria-pressed=false]:not(:hover){
+    background:var(--pqv-ui-soft,#f2ecff)!important
+  }
   .pqNavActive>.grp{margin-left:52px!important;width:auto!important;min-width:0;overflow-x:auto}
   .pqNavLayers{max-height:145px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:3px;scrollbar-width:thin}
   #controlPanel .pqNavLayers button{width:100%}
@@ -5050,9 +5050,9 @@ function mountNavigator(root,top,state){
     min-width:0;
   }
 
-  </style><nav aria-label="Control navigator" class="pqNavRail" hidden></nav><div id="pqvSceneLayers" class="pqNavLayers" role="group" aria-label="Scene Layers" hidden></div><div class="pqNavHint" aria-hidden="true" hidden></div>`;
+  </style><nav aria-label="Control navigator" class="pqNavRail" hidden></nav><div id="pqvSceneLayers" class="pqNavLayers" role="group" aria-label="Scene Layers" hidden></div>`;
   top.append(host);
-  const [rail,layers,hint]=host.querySelectorAll(".pqNavRail,.pqNavLayers,.pqNavHint");
+  const [rail,layers]=host.querySelectorAll(".pqNavRail,.pqNavLayers");
   let current="",signature="";
   const svg=pluginSvg;
   const title=root.querySelector(":scope > summary b");
@@ -5077,26 +5077,40 @@ function mountNavigator(root,top,state){
     };parent.append(b);return b;
   }
   const press=(b,on)=>b.setAttribute("aria-pressed",String(on));
-  function hideHint(){hint.hidden=true;}
-  function labelRailButton(button,label){
-    button.removeAttribute("title");
-    const show=()=>{
-      const box=button.getBoundingClientRect();
-      hint.textContent=label;
-      hint.hidden=false;
-      const anchor=top.getBoundingClientRect();
-      hint.style.left=Math.max(4,Math.min(box.right+7,anchor.right-hint.offsetWidth)-anchor.left)+"px";
-      hint.style.top=(box.top+(box.height-hint.offsetHeight)/2-anchor.top)+"px";
-    };
-    button.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")show();});
-    button.addEventListener("pointerleave",()=>{if(!button.matches(":focus-visible"))hideHint();});
-    button.addEventListener("focus",()=>{if(button.matches(":focus-visible"))show();});
-    button.addEventListener("blur",hideHint);
-    button.addEventListener("click",hideHint);
+  let namesPinned=false,mouseInside=false;
+  function syncRailNames(){
+    rail.toggleAttribute("data-show-names",namesPinned||mouseInside);
+    press(namesButton,namesPinned);
   }
-  rail.addEventListener("scroll",hideHint,{passive:true});
-  root.addEventListener("scroll",hideHint,{passive:true});
-  root.addEventListener("keydown",e=>{if(e.key==="Escape")hideHint();});
+  const namesButton=add(rail,"Plugin names",()=>{
+    namesPinned=!namesPinned;
+    if(!namesPinned)mouseInside=false;
+    syncRailNames();
+  });
+  namesButton.className="pqNavLabelsToggle";
+  function railIcon(button,icon,label){
+    const text=doc.createElement("span");
+    text.setAttribute("aria-hidden","true");
+    text.textContent=label;
+    button.removeAttribute("title");
+    button.innerHTML=svg(icon);
+    button.append(text);
+  }
+  railIcon(namesButton,"menu","Plugin names");
+  rail.addEventListener("pointerenter",e=>{
+    if(e.pointerType==="mouse"){mouseInside=true;syncRailNames();}
+  });
+  rail.addEventListener("pointerleave",e=>{
+    if(e.pointerType==="mouse"){mouseInside=false;syncRailNames();}
+  });
+  rail.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="mouse"&&mouseInside){mouseInside=false;syncRailNames();}
+  });
+  rail.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&(namesPinned||mouseInside)){
+      namesPinned=mouseInside=false;syncRailNames();e.stopPropagation();
+    }
+  });
   function clearSearch(){
     if(input?.value.trim())find(root,"pqvControlSearchToggle")?.click();
   }
@@ -5106,8 +5120,7 @@ function mountNavigator(root,top,state){
     refresh();root.scrollTop=0;
   });
   scene.setAttribute("aria-controls",layers.id);
-  scene.innerHTML=svg("layers");
-  labelRailButton(scene,"Scene Layers");
+  railIcon(scene,"layers","Scene Layers");
   function thumbnail(id){
     const colors={showAtoms:"#eb5261",showBonds:"#70849e",pqviewerShowIsoPositive:find(root,"pqviewerIsoPositiveColor")?.value,pqviewerShowIsoNegative:find(root,"pqviewerIsoNegativeColor")?.value};
     const tint=/^#[a-f0-9]{6}$/i.test(colors[id])?colors[id]:id.includes("Negative")?"#11b9bb":"#8b48ef";
@@ -6350,7 +6363,6 @@ function mountNavigator(root,top,state){
     }
   }
   function size(){
-    hideHint();
     const uiSize=parseFloat(win.getComputedStyle(root).getPropertyValue("--uiFontSize"))||14;
     root.classList.toggle("pqNavShortTitle",root.clientWidth<Math.max(316,uiSize*22.57));
     // The fixed edge handle may still point at the pre-Navigator panel width.
@@ -6387,7 +6399,9 @@ function mountNavigator(root,top,state){
     if(!modern||!enabled)layers.hidden=true;
     press(scene,!layers.hidden);
     scene.setAttribute("aria-expanded",String(!layers.hidden));
+    if(!modern)namesPinned=mouseInside=false;
     rail.hidden=!modern;
+    syncRailNames();
     root.classList.toggle("pqNavPresent",modern);
     root.classList.toggle("pqNavLayersOpen",modern&&!layers.hidden);
     root.classList.toggle("pqNavActive",enabled);
@@ -6397,7 +6411,7 @@ function mountNavigator(root,top,state){
       g.toggleAttribute("data-pqv-file-sizing",enabled&&current==="file-data"&&key(g)==="file-data");
     }
     if(signature!==JSON.stringify(keys)){
-      signature=JSON.stringify(keys);rail.replaceChildren(scene);
+      signature=JSON.stringify(keys);rail.replaceChildren(namesButton,scene);
       for(const k of keys){
         const name=parents.find(p=>p[0]===k)?.[1]||titleOf(available.find(g=>key(g)===k))||k;
         const b=add(rail,name,()=>{
@@ -6408,8 +6422,7 @@ function mountNavigator(root,top,state){
           root.scrollTop=0;
         });
         b.dataset.navKey=k;
-        b.innerHTML=svg(k);
-        labelRailButton(b,name);
+        railIcon(b,k,name);
       }
     }
     for(const b of rail.querySelectorAll("[data-nav-key]")){
@@ -6452,7 +6465,7 @@ function mountNavigator(root,top,state){
       if(headingText.textContent!==heading)headingText.textContent=heading;
     }
     sync();size();
-    const selectedButton=rail.querySelector('[aria-pressed=true]');
+    const selectedButton=rail.querySelector('[data-nav-key][aria-pressed=true]');
     if(selectedButton&&selectedButton.offsetTop+selectedButton.offsetHeight>rail.scrollTop+rail.clientHeight)rail.scrollTop=Math.max(0,selectedButton.offsetTop-40*Math.floor(rail.clientHeight/80)-4);
   }
   state.navigatorRefresh=refresh;
