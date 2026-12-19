@@ -1217,13 +1217,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "ae07a49a0a08d0be32c1b8dae28471ad7f2c18a8d356073d9f86786c9c3f5647",
-      "bytes": 443388
+      "sha256": "fddfa59c65b6e5ade51fba342570c3fedf023d0e602101cf2670cbc5e0749ca6",
+      "bytes": 444209
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "5234337588ae696bf9a267d29c1ba28da4da6e5c4cccccbff655d33927847827",
-      "bytes": 839048
+      "sha256": "29177387e9c13f686c979b50688478e1eef7c7649e94e12915e98aa4993035b4",
+      "bytes": 839066
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",

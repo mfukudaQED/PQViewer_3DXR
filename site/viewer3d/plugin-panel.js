@@ -2240,6 +2240,14 @@ function mountNavigator(root,top,state){
   #controlPanel.panel,#controlPanel.panel :is(button,label,input,select,summary,span,h4,b,div){font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif!important;letter-spacing:normal}
   #main.overlayPanels #controlPanel.panel[open].pqModern{min-width:0!important}
   #controlPanel.panel.pqNavActive.pqNavRailOff>.grp{margin-left:0!important}
+  #main #controlPanel.panel.pqModern.pqNavCompactHeader[open]>summary{
+    display:grid!important;grid-template-columns:minmax(0,1fr) 30px;
+    grid-template-areas:"title search" "detail detail";gap:4px 6px;
+  }
+  #controlPanel.pqNavCompactHeader>summary>b{grid-area:title;overflow-wrap:anywhere}
+  #controlPanel.pqNavCompactHeader>summary>#pqvControlSearchToggle{grid-area:search}
+  #controlPanel.pqNavCompactHeader>summary>#pqvSettingsDetail{grid-area:detail;min-width:0}
+
   #main #controlPanel.panel[open]>summary{display:flex!important;align-items:center;gap:6px;background:#fcfcff!important;flex-wrap:nowrap!important}
    #controlPanel[open]>summary b{flex:1;min-width:0;white-space:normal}
   #controlPanel[open] #collapseAll{font-size:0!important;width:30px;height:28px;padding:0}
@@ -6304,7 +6312,12 @@ function mountNavigator(root,top,state){
     }
   }
   function size(){
-    const wideRail=wide&&root.clientWidth>=530;
+    const uiSize=parseFloat(win.getComputedStyle(root).getPropertyValue("--uiFontSize"))||14;
+    root.classList.toggle("pqNavCompactHeader",root.clientWidth<Math.max(360,uiSize*26));
+    const canExpand=root.clientWidth>=530;
+    expand.disabled=!canExpand;
+    expand.title=canExpand?"Toggle navigation labels":"Widen the panel to show navigation labels";
+    const wideRail=wide&&canExpand;
     rail.classList.toggle("wide",wideRail);
     root.classList.toggle("pqNavRoom",!rail.hidden&&wideRail);
     // The fixed edge handle may still point at the pre-Navigator panel width.
