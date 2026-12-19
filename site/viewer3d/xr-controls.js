@@ -3,10 +3,11 @@
 export function mountXRControls(root,controller){
   const group=root.ownerDocument.createElement("div");
   group.className="grp grpCollapsed";group.id="pqcaWebXRPanel";
-  group.innerHTML='<h4><button class="grpToggle" type="button" aria-label="Expand WebXR panel" aria-expanded="false">+</button>WebXR</h4><div class="grid"><div class="subgrp" style="flex-basis:100%"><span id="pqcaWebXRStatus" class="small" role="status">Checking WebXR…</span><button id="pqcaWebXRButton" type="button" disabled>Enter VR</button></div></div>';
+  group.innerHTML='<h4><button class="grpToggle" type="button" aria-label="Expand WebXR panel" aria-expanded="false">+</button>WebXR</h4><div class="grid"><div class="subgrp pqvXRBody"><div id="pqcaWebXRStatus" class="small" role="status" aria-atomic="true" data-state="checking"><span class="pqvXRState">Checking WebXR…</span><span class="pqvXRDetail" hidden></span></div><button id="pqcaWebXRButton" type="button" disabled>Enter VR</button></div></div>';
   root.append(group);
   const button=group.querySelector("#pqcaWebXRButton"),status=group.querySelector("#pqcaWebXRStatus"),heading=group.querySelector(":scope > h4"),toggle=heading.querySelector(".grpToggle");
-  let available=null,disposed=false,working=false,problem=null;
+  const state=status.querySelector(".pqvXRState"),detail=status.querySelector(".pqvXRDetail");
+  let available=null,disposed=false,working=null,problem=null;
   heading.addEventListener("click",e=>{
     if(e.target.closest?.(".helpBtn"))return;
     const collapsed=group.classList.toggle("grpCollapsed");
@@ -18,18 +19,30 @@ export function mountXRControls(root,controller){
     if(disposed)return;
     button.textContent=s.active?"Exit VR":"Enter VR";
     button.disabled=working||s.starting||(!s.active&&available!==true);
-    status.textContent=s.active?"In VR":s.starting||working?"Starting…":s.error||problem?"Error: "+(s.error||problem):available===null?"Checking WebXR…":available?"Ready":"Unsupported: immersive VR is unavailable on this device/browser.";
+    const error=s.error||problem;
+    const [kind,label,message=""]=
+      working==="exit"?["busy","Exiting VR…"]:
+      working||s.starting?["busy","Starting VR…"]:
+      error?["error",s.active?"Could not exit VR":available?"Could not start VR":"WebXR check failed",String(error)]:
+      s.active?["active","In VR"]:
+      available===null?["checking","Checking WebXR…"]:
+      available?["ready","Ready"]:
+      ["unsupported","Unsupported","Immersive VR is unavailable on this device or browser."];
+    status.dataset.state=kind;
+    if(state.textContent!==label)state.textContent=label;
+    if(detail.textContent!==message)detail.textContent=message;
+    detail.hidden=!message;
   }
   const check=async()=>{try{available=await controller.supported();problem=null;}catch(e){available=false;problem=e.message;}update();};
   button.addEventListener("click",async()=>{
     if(working)return;
-    working=true;problem=null;
+    working=controller.status().active?"exit":"enter";problem=null;
     try{
       // No async capability probe precedes the session request.
-      const task=controller.status().active?controller.stop():controller.start();
+      const task=working==="exit"?controller.stop():controller.start();
       update();await task;
     }catch(e){problem=e.message;}
-    finally{working=false;update();}
+    finally{working=null;update();}
   });
   const xr=globalThis.navigator?.xr;
   xr?.addEventListener?.("devicechange",check);

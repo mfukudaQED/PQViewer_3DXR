@@ -220,14 +220,39 @@
   function clearPending(){try{global.localStorage.removeItem(STORAGE_KEY);}catch(_){} report('Cleared pending speck payload.');}
   function installUi(){
     bridgeActive=true;if($('sendToSpeckBtn'))return;
-    const html='<span class="subTitle">&lt;Speck bridge&gt;</span><button id="sendToSpeckBtn" type="button">Send to speck</button><button id="exportSpeckJsonBtn" type="button">Export speck JSON</button><button id="clearSpeckPendingBtn" type="button">Clear pending</button><button id="pingSpeckBtn" type="button">Ping speck</button><label>speck URL <input id="pqcaSpeckUrl" type="text" value="'+DEFAULT_SPECK_URL+'" style="width:14em"></label><label><input id="pqcaSpeckSelectedOnly" type="checkbox"> selected only</label><label><input id="pqcaSpeckExplicitBonds" type="checkbox" checked> explicit bonds</label><label><input id="pqcaSpeckSubcellLines" type="checkbox"> subcell lines</label><label>frame <input class="miniNum" id="pqcaSpeckRepX" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepY" type="number" min="1" step="1" value="1"> × <input class="miniNum" id="pqcaSpeckRepZ" type="number" min="1" step="1" value="1"></label><label>center <select id="pqcaSpeckCenterMode"><option selected value="cell">cell</option><option value="atoms">atoms</option><option value="none">none</option></select></label><label><input id="pqcaSpeckSyncCamera" type="checkbox" checked> camera metadata</label><label><input id="pqcaSpeckLiveSync" type="checkbox"> live sync</label><span class="small" id="pqcaSpeckStatus">Phase 4 merged bridge: ready.</span>';
+    const html=`
+      <div class="pqvSpeckStructure">
+        <strong>Structure</strong>
+        <div class="pqvSpeckChecks">
+          <label><input id="pqcaSpeckSelectedOnly" type="checkbox"> Selected only</label>
+          <label><input id="pqcaSpeckExplicitBonds" type="checkbox" checked> Explicit bonds</label>
+        </div>
+        <div class="pqvSpeckFrame" role="group" aria-label="Frame replication"><span>Frame</span><input class="miniNum" id="pqcaSpeckRepX" aria-label="Frame X" type="number" min="1" step="1" value="1"><span aria-hidden="true">×</span><input class="miniNum" id="pqcaSpeckRepY" aria-label="Frame Y" type="number" min="1" step="1" value="1"><span aria-hidden="true">×</span><input class="miniNum" id="pqcaSpeckRepZ" aria-label="Frame Z" type="number" min="1" step="1" value="1"></div>
+        <label><input id="pqcaSpeckSubcellLines" type="checkbox"> Subcell lines</label>
+      </div>
+      <div class="pqvSpeckActions">
+        <button id="sendToSpeckBtn" type="button" title="Open Speck Crystal in a new tab and send the structure"><span aria-hidden="true">↗</span> Send to Speck Crystal</button>
+        <button id="exportSpeckJsonBtn" type="button" title="Save a JSON file on this device"><span aria-hidden="true">↓</span> Export Speck JSON</button>
+      </div>
+      <details class="pqvSpeckAdvanced">
+        <summary>Advanced</summary>
+        <label>Speck URL <input id="pqcaSpeckUrl" type="text" value="${DEFAULT_SPECK_URL}"></label>
+        <label>JSON center <select id="pqcaSpeckCenterMode"><option selected value="cell">cell</option><option value="atoms">atoms</option><option value="none">none</option></select></label>
+        <label><input id="pqcaSpeckSyncCamera" type="checkbox" checked> JSON camera metadata</label>
+        <label class="pqvSpeckUnavailable"><input id="pqcaSpeckLiveSync" type="checkbox" disabled> Live sync (unavailable)</label>
+        <div class="pqvSpeckDiagnostics">
+          <button id="pingSpeckBtn" type="button">Transfer status</button>
+          <button id="clearSpeckPendingBtn" type="button">Clear pending</button>
+        </div>
+      </details>
+      <span class="small" id="pqcaSpeckStatus" role="status">Ready</span>`;
     let row=$('pqcaSpeckBridgeControls');
     if(!row){ row=document.createElement('div'); row.className='subgrp'; row.id='pqcaSpeckBridgeControls'; const anchor=$('exportSceneBtn'); const parent=anchor&&anchor.parentElement?anchor.parentElement:document.querySelector('.appToolbar'); if(parent) parent.appendChild(row); }
     row.innerHTML=html;
     $('sendToSpeckBtn').onclick=sendToSpeck; $('exportSpeckJsonBtn').onclick=exportJson; $('clearSpeckPendingBtn').onclick=clearPending; $('pingSpeckBtn').onclick=pingSpeck;
     ['X','Y','Z'].forEach(function(axis){ const src=$('rep'+axis), dst=$('pqcaSpeckRep'+axis); if(src&&dst) dst.value=src.value||'1'; });
     $('pqcaSpeckLiveSync').addEventListener('change',()=>{if($('pqcaSpeckLiveSync').checked)transferUnavailable();});
-    report('Speck bridge controls installed: ' + BRIDGE_VERSION + '.');
+    report('Ready');
   }
   // P1 transfers a committed structure only. Legacy export remains local.
   PQCA.SpeckBridge={version:BRIDGE_VERSION, storageKey:STORAGE_KEY, buildPayload:buildPayload, sendToSpeck:sendToSpeck, exportJson:exportJson, clearPending:clearPending, pingSpeck:pingSpeck, installUi:installUi,stop:()=>{bridgeActive=false;closeSession();}};
@@ -255,7 +280,7 @@
     details = document.createElement('details');
     details.className = 'foldTab';
     details.id = 'pqcaSpeckBridgeFoldTab';
-    details.open = false;
+    details.open = true;
     const summary = document.createElement('summary');
     summary.textContent = 'Speck bridge';
     const body = document.createElement('div');

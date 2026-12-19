@@ -1,7 +1,7 @@
 // Original panel transport binding for the isolated U1 candidate.
 // Only reviewed operations enter the registry; the unreviewed UI is not released.
 import {createPopoutHost,createPopoutClient,newPopoutToken} from "./ui-popout-channel.js";
-import {setControlSearchOpen} from "./plugin-panel.js";
+import {setControlSearchOpen,syncGlyphAppearance,glyphSamplingCommand} from "./plugin-panel.js";
 const mdSceneDisplay=new Set(["display.showStructure","display.showAxes"]);
 const displayRules=Object.freeze({
   showAtoms:"boolean",showBonds:"boolean",showCell:"boolean",showAtomLabels:"boolean",
@@ -34,6 +34,9 @@ function structureCropSetting(id){return /^pqvCrop(?:(?:Atoms|Bonds)(?:Enable|Us
 function localSourceSetting(id){
   return /^pqv(?:Iso|Field)Cb(?:Visible|Title|Cmap|RangeMode|Min|Max|Format|Digits|Decimals|Font|FontSize)$/.test(id)||["pqviewerShowIso","pqviewerShowIsoPositive","pqviewerShowIsoNegative","pqviewerIsoOpacity","pqviewerIsoPositiveColor","pqviewerIsoNegativeColor","pqviewerIsoColormap","pqviewerIsoValue","pqviewerIsoGaussian","pqviewerIsoGaussianSigma","pqviewerIsoColorMode","pqviewerIsoVolumeSelect","pqviewerColorVolumeSelect","pqviewerShowField","pqviewerFieldRepresentation","pqviewerFieldScale","pqviewerFieldStride","pqviewerFieldNormalize","pqviewerFieldAnchorMode","pqviewerFieldColorMode","pqviewerFieldSolidColor","pqviewerFieldOpacity","pqviewerShowFieldColorbar","pqvTensorShape","pqvTensorDegenerateEps","pqvFieldMaxGlyphsDF","pqvFieldDebounceMs","pqvDropStrictExtensions","pqvLargeFileWorkerThreshold","pqvCropIsoEnable","pqvCropIsoFillCaps","pqvCropFieldEnable","pqvFieldClipEnable","pqvFieldClipMin","pqvFieldClipMax","pqvCropIsoUseCommon","pqvCropFieldUseCommon","pqvCropUseCommon"].includes(id)||/^pqvCrop(?:Iso|Field)?(?:Coord|[XYZ](?:Min|Max)(?:Slider)?)$/.test(id);
 }
+// The glyph controls are aliases only in the detached presentation.
+const glyphStyleIds=Object.freeze({pqvGlyphOpacityRange:"pqviewerFieldOpacity",pqviewerFieldOpacity:"pqviewerFieldOpacity",pqviewerFieldSolidColor:"pqviewerFieldSolidColor",pqvGlyphScaleRange:"pqviewerFieldScale",pqviewerFieldScale:"pqviewerFieldScale",pqviewerFieldStride:"pqviewerFieldStride"});
+const glyphStyleSetting=el=>el.closest?.("[data-pqv-glyph-style]")&&Object.hasOwn(glyphStyleIds,el.id)?glyphStyleIds[el.id]:null;
 const sourceButtons=Object.freeze({pqviewerFeaturesClearDataBtn:"clear",pqviewerBuildIsoBtn:"buildIso",pqviewerRcpPresetBtn:"rcp",pqviewerClearIsoBtn:"clearIso",pqviewerBuildFieldBtn:"buildField"});
 const surfaceFields=["surfaceH","surfaceK","surfaceL","surfaceOffset","surfacePreviewVisible","surfaceSlabThickness","surfaceSlabLayers","surfaceRepeatU","surfaceRepeatV","surfaceCellPreset","surfaceRootN","surfaceRotation","surfaceRotationCandidate","surfaceMatrix00","surfaceMatrix01","surfaceMatrix10","surfaceMatrix11","surfaceMergeTol","surfaceLayerTol","surfaceTopTermination","surfaceBottomTermination","surfaceCenterSlab","surfaceVacuum","surfaceVacMode","surfaceSide","surfaceSite_top","surfaceSite_bridge","surfaceSite_hollow3","surfaceAdsHeight","surfaceMarkerSize","surfaceBondCutoff","surfaceAdsorbate","surfaceElementFilter","surfaceLayerOnly","surfaceLayerDepth","surfaceSiteTol","surfaceSelectedSite","surfaceShowSiteLabels","surfaceSiteLabelMode","adsMolPreset","adsMolAtomElement","adsMolAnchor","adsMolHeight","adsMolTilt","adsMolAzimuth","adsMolMinDist","adsMolBlockClose","adsMolCoverage","adsMolRandomCount","adsMolSiteMinDist"];
 const interfaceFields=["ibAh","ibAk","ibAl","ibApplyMode","ibBh","ibBk","ibBl","ibContactWarn","ibDistMax","ibDistMin","ibDistSteps","ibDistance","ibLayerGroups","ibMaxAngle","ibMaxArea","ibMaxMat","ibMaxRot","ibMaxStrain","ibMergeTol","ibNegfAxis","ibNegfBuffer","ibNegfCalcName","ibNegfCutoff","ibNegfHksLeft","ibNegfHksRight","ibNegfLeftLen","ibNegfRightLen","ibNeutralize","ibPatternA","ibPatternB","ibRegU","ibRegV","ibRotStep","ibShiftU","ibShiftV","ibSlabA","ibSlabB","ibTermA","ibTermB","ibType","ibVacuum",...["A","B"].flatMap(side=>["ibName","ibPreset","ibSource","ibText"].map(p=>p+side))];
@@ -1220,6 +1223,25 @@ export function openLegacyPanel({local=window,kind,srcPanel,features,owner,copyS
       const originals=new Map(inputs(fs).map(el=>[el.dataset.fpKey,el]));
       for(const el of inputs(fd)){const original=originals.get(el.dataset.fpKey);if(original&&!el.dataset.pqcaSettingDraft){el.checked=original.checked;el.dataset.pqcaRevision=rev;}}
     }
+    for(const id of ["pqviewerFieldOpacity","pqviewerFieldSolidColor","pqviewerFieldScale","pqviewerFieldStride"]){
+      const original=srcPanel.querySelector("#"+id),el=state.clone.querySelector("#"+id);
+      const row=el?.closest("[data-pqv-glyph-style]");
+      if(original&&row&&!row.querySelector("[data-pqca-setting-draft]")&&el.value!==original.value)el.value=original.value;
+    }
+    syncGlyphAppearance(state.clone);
+    // Crop domains change with the owner coordinate system; cloned ranges must follow.
+    for(const el of state.clone.querySelectorAll("#pqvCropPanel input[type=range][id]")){
+      if(el.dataset.pqcaSettingDraft)continue;
+      const original=srcPanel.querySelector("#"+el.id);
+      if(!original)continue;
+      for(const k of ["min","max","step","value"])if(el[k]!==original[k])el[k]=original[k];
+      el.dataset.pqcaRevision=rev;
+    }
+    const ownerCropStatus=srcPanel.querySelector("#pqvCropStatus");
+    const cloneCropStatus=state.clone.querySelector("#pqvCropStatus");
+    if(ownerCropStatus&&cloneCropStatus&&ownerCropStatus.textContent!==cloneCropStatus.textContent){
+      cloneCropStatus.textContent=ownerCropStatus.textContent;
+    }
     for(const [slider,id] of Object.entries(settingSliders)){
       const original=srcPanel.querySelector("#"+id),el=state.clone?.querySelector("#"+slider);
       if(original&&el&&!el.dataset.pqcaSettingDraft){el.value=original.value;el.dataset.pqcaRevision=rev;}
@@ -1393,6 +1415,7 @@ export function startLegacyPanelClient(local=window){
       e.target.dataset.pqcaRevision=e.target.dataset.pqcaRevision||root.dataset.pqcaRevision;
       e.target.dataset.pqcaSettingDraft="1";
     }
+    if(kind==="control"&&glyphStyleSetting(e.target))e.target.dataset.pqcaSettingDraft="1";
     if(kind==="control"&&settingAction(e.target)&&e.target.dataset.pqcaRevision)e.target.dataset.pqcaSettingDraft="1";
   }
   async function importKeymap(el){
@@ -1429,6 +1452,15 @@ export function startLegacyPanelClient(local=window){
     if(kind==="control"&&el.dataset.pqvUserSetting==="1"){if(!beginAsync("userPlugin.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Plugin setting unavailable");return;}
     if(kind==="control"&&baderFields.includes(el.id)){if(!beginAsync("bader.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Bader setting unavailable");return;}
     if(kind==="control"&&lagrangeFields.includes(el.id)){if(!beginAsync("lagrange.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Lagrange setting unavailable");return;}
+    const glyphId=kind==="control"&&glyphStyleSetting(el);
+    if(glyphId){
+      const value=controlSettingValue(el);
+      if((typeof value==="number"&&!Number.isFinite(value))||!beginAsync("source.setting",{id:glyphId,value},null,{setting:el})){
+        delete el.dataset.pqcaSettingDraft;
+        local.alert("Field appearance setting unavailable");
+      }
+      return;
+    }
     if(kind==="control"&&localSourceSetting(el.id)){if(!beginAsync("source.setting",{id:el.id,value:controlSettingValue(el)}))local.alert("Source setting unavailable");return;}
     if(kind==="control"&&["periodicIso","pqviewerPeriodicIso"].includes(el.id)){if(!beginAsync("source.periodic",{value:el.checked}))local.alert("Source operation unavailable");return;}
     if(kind==="control"&&el.id==="pqcaMdFileInput"){const files=Array.from(el.files||[],f=>f instanceof local.File?f:new local.File([f],f.name,{type:f.type,lastModified:f.lastModified}));el.value="";if(files.length&&!beginAsync("md.files",{},files))local.alert("MD request unavailable");return;}
@@ -1495,6 +1527,19 @@ export function startLegacyPanelClient(local=window){
   function click(e){
     if(!e.isTrusted)return;
     const b=e.target.closest?.("button");
+    if(kind==="control"&&b&&root.contains(b)){
+      const command=glyphSamplingCommand(root,b);
+      if(command){
+        e.preventDefault();
+        const {el,id,value}=command;
+        if(Number(el.value)!==value&&beginAsync("source.setting",{id,value},null,{setting:el})){
+          el.dataset.pqcaSettingDraft="1";
+          el.value=String(value);
+          syncGlyphAppearance(root);
+        }
+        return;
+      }
+    }
     // Open registered folds for a trusted Navigator click through the existing panel.fold route.
     if(kind==="control"&&b?.matches(".pqNavRail button[data-nav-key]")&&root.contains(b)){
       const panel=root.querySelector("#controlPanel");
@@ -1616,7 +1661,7 @@ export function startLegacyPanelClient(local=window){
   function refreshClick(e){if(e.isTrusted&&client.sync())refresh=true;}
   function releaseU6Draft(e){
     const el=e.target;
-    if(!u6Settings.includes(el.id)||inFlight?.setting===el||queued.some(q=>q.setting===el))return;
+    if((!u6Settings.includes(el.id)&&!glyphStyleSetting(el))||inFlight?.setting===el||queued.some(q=>q.setting===el))return;
     delete el.dataset.pqcaSettingDraft;delete el.dataset.pqcaRevision;
   }
   root.addEventListener("focusout",releaseU6Draft);

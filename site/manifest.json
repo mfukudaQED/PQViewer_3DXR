@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-12",
+  "candidateId": "plugin-preview-v2-13",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -1167,8 +1167,8 @@
     },
     {
       "path": "viewer3d/legacy/pqca_local_symmetry_lens.js",
-      "sha256": "0c2d68d32d72b4ff52aa418e079af101d8337a1ce299c05e9c1dee1178bac7e5",
-      "bytes": 26055
+      "sha256": "1029f029ec944e4657952a09fbde6716f01641cba515c6322aab11b4c38faa1c",
+      "bytes": 32830
     },
     {
       "path": "viewer3d/legacy/pqca_neighbor_graph.js",
@@ -1182,8 +1182,8 @@
     },
     {
       "path": "viewer3d/legacy/pqca_unfolding_reference_mapper.js",
-      "sha256": "5a46869f3cb102978a916cd0d0d4ec1198495eda9d39247566597765f081161e",
-      "bytes": 58776
+      "sha256": "e6f966681ec5947881f5503f55f810b6d63e9e05a0645806c75ff7f4ed6fc3a6",
+      "bytes": 60479
     },
     {
       "path": "viewer3d/legacy/spglib.js",
@@ -1217,13 +1217,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "9ac32251bb71cf80bd9e5d75e2e2bd4999435c1c71bab564fffc84da21ab0b41",
-      "bytes": 118693
+      "sha256": "390507004753c5f2ec8446a64f5994f266884e3af7eb614e3d92f74c6c8b7dfc",
+      "bytes": 436829
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "2c8ed0d015170ea26ee4f97048f8d32f905ece872a8e43f4c122f67c22eac0ec",
-      "bytes": 821245
+      "sha256": "8b1f5806f25cfe5fa1dc0a6c9aa541949b11ef4de65b784fd6e1e27ca43c9c34",
+      "bytes": 838146
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",
@@ -1252,8 +1252,8 @@
     },
     {
       "path": "viewer3d/preview/pqca_objects.js",
-      "sha256": "e5ae9b8f332315f37d477289f99c69dbecba518977267d80693f63b24cc2d095",
-      "bytes": 117962
+      "sha256": "ab43db9cd2c30f831b0c458eee5941648801c32bde326c94b8eed2abad0888c9",
+      "bytes": 118684
     },
     {
       "path": "viewer3d/preview/pqca_openmx_md_animation.js",
@@ -1272,8 +1272,8 @@
     },
     {
       "path": "viewer3d/preview/pqviewer_features_connected_v2.js",
-      "sha256": "72c6f30bdc4d2278da7d4009c5c28b19752e127701c5e63802b0fe0e8d3f888c",
-      "bytes": 348111
+      "sha256": "457cecabaf5bea56f606f789d70146960ef94c6de01964c7f9a6b46eaf7b584b",
+      "bytes": 352649
     },
     {
       "path": "viewer3d/preview/selected-color.js",
@@ -1287,8 +1287,8 @@
     },
     {
       "path": "viewer3d/preview/speck_bridge.js",
-      "sha256": "f586f46007609ee8b6b3112908ac63051c5f3b3ddc9421bba3bc373a82c916f2",
-      "bytes": 21212
+      "sha256": "d913dd37019878e4c55aefccd695e4e53c32c24df9ecdabb826259162b854115",
+      "bytes": 21987
     },
     {
       "path": "viewer3d/preview/viewport-quick-controls.css",
@@ -1307,8 +1307,8 @@
     },
     {
       "path": "viewer3d/ui-popout-panel.js",
-      "sha256": "2f9d193785f2c19343d2920bd0627fa648aea23865a2668ec7ad910ae291773c",
-      "bytes": 154271
+      "sha256": "0e9181a3d8aa9f40efa49685c4a750bcf0b9ae3081435546f37049d9b9243d80",
+      "bytes": 156922
     },
     {
       "path": "viewer3d/ui-popout-slice-binding.js",
@@ -1327,8 +1327,8 @@
     },
     {
       "path": "viewer3d/xr-controls.js",
-      "sha256": "1f2d6b3f883596896b9699fb817d1435edaade613f62c691fe12ea685920d857",
-      "bytes": 2408
+      "sha256": "3710428188faec938c5507de0eeb480dfc75d7ef76a0c33610e4e6ccc6002aa6",
+      "bytes": 3073
     },
     {
       "path": "viewer3d/xr-hands.js",

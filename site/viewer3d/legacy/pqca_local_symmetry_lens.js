@@ -254,7 +254,7 @@ function prepareAnalysis(S,centerIndex,options){
 function commitAnalysis(result){
   const S=getBridgeState();result.S=S;result.center=S.atoms[result.centerIndex];state.enabled=checked('lslEnabled');state.lastHash=structureHash(S);state.lastSelectionKey=selectedKey(S);
   state.lastResult = result;state.reportHash=structureHash(S);state.reportGeometry=geometryHash(S);
-  writeOutput(result.text);
+  writeOutput(result.text,result);
   drawOverlay(result);
   return result;
 }
@@ -267,7 +267,25 @@ function analyzeCurrent(){
 }
 function clearResult(){clearOverlay();state.lastResult=null;state.reportHash=null;state.reportGeometry=null;state.lastHash='';writeOutput('Analyze selected atom.');}
 function fail(text){ writeOutput(text); state.lastResult=null;state.reportHash=null;state.reportGeometry=null; return null; }
-function writeOutput(text){ const out=$('lslOutput'); if(out) out.textContent = text; const st=$('lslStatus'); if(st) st.textContent = text.split('\n')[0] || 'Local Symmetry Lens'; }
+function writeOutput(text,result=null){
+  const out=$('lslOutput'),st=$('lslStatus'),card=$('lslResultCard');
+  if(out)out.textContent=text;
+  const first=text.split('\n')[0]||'Local Symmetry Lens';
+  if(st)st.textContent=text.startsWith('Selected ')&&!result?text:first;
+  if(!card)return;
+  card.hidden=!result;
+  if(!result)return;
+  const {geom,ligands,meanBond}=result;
+  $('lslResultPrimary').textContent='CN '+ligands.length+' · '+geom.name;
+  $('lslResultSymmetry').textContent=(text.split('\n').find(row=>row.startsWith('Estimated local symmetry:'))||'').replace('Estimated local symmetry:','Estimated symmetry:');
+  $('lslResultGeometry').textContent='Mean bond '+fmt(meanBond,3)+' Å · RMS angle '+fmt(geom.score,2)+'°';
+}
+function syncLensCenter(S){
+  const el=$('lslCenter');if(!el)return;
+  const center=S?selectedBaseIndices(S).at(-1):undefined;
+  const label=center!==undefined&&S.atoms[center]?atomLabel(S.atoms[center],center)+' · center':'No atom selected';
+  if(el.textContent!==label)el.textContent=label;
+}
 
 function basisFromLigands(ligands){
   const vecs = ligands.map(l=>l.vector).sort((a,b)=>len(b)-len(a));
@@ -383,7 +401,7 @@ function drawOverlay(result){
 }
 function tick(){
   if(!state.installed)return;
-  const current=getBridgeState();if(state.reportHash&&current&&state.reportHash!==structureHash(current))invalidateReport();
+  const current=getBridgeState();syncLensCenter(current);if(state.reportHash&&current&&state.reportHash!==structureHash(current))invalidateReport();
   if(!state.enabled || !checked('lslEnabled')){
     if(state.lastResult || (state.svg && !state.svg.classList.contains('hidden'))) clearOverlay();
     state.lastResult = null;
@@ -407,6 +425,43 @@ function injectCss(){
   style.id = 'localSymmetryLensStyle';
   style.textContent = `
 .localSymmetryLensOverlay.hidden{display:none!important}
+
+#localSymmetryLensPanel .lslModernOnly{display:none}
+#localSymmetryLensPanel :is(.lslHeader,.lslLimits,.lslLigandRow,.lslChecks,.lslOverlayRow,.lslReportControls){display:contents}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslMain>summary{display:none}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLayout{display:grid;grid-template-columns:minmax(0,1fr);gap:.4em;width:100%;min-width:0;padding:0}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslModernOnly:not([hidden]){display:block}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslHeader,#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportControls{display:flex;justify-content:space-between;align-items:center;gap:.4em;flex-wrap:wrap}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslCenter{max-width:100%;padding:.42em .55em;border-radius:.55em;background:var(--soft,#f4edfb);font-weight:650;overflow-wrap:anywhere}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslHeading{padding-top:.38em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLimits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:.4em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLimits>label:not(.pqvPluginUiFiltered),#controlPanel.pqNavActive #localSymmetryLensPanel .lslLigandRow>label:not(.pqvPluginUiFiltered){display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.36em;white-space:nowrap;min-width:0;margin:0}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLigandRow{display:block}
+#controlPanel.pqNavActive #localSymmetryLensPanel :is(#lslCutoff,#lslMaxLigands,#lslLigands){width:100%;min-width:0;box-sizing:border-box}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslLigands{font-family:inherit}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslChecks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.07fr);gap:.35em;align-items:center}
+#controlPanel.pqNavActive #localSymmetryLensPanel :is(.lslChecks,.lslHeader,.lslOverlayRow)>label{margin:0;display:inline-flex;align-items:center;gap:.25em;min-height:2.2em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslChecks>label:not(.pqvPluginUiFiltered){display:flex!important;flex-flow:row nowrap!important;align-items:center;justify-content:flex-start;white-space:nowrap;font-size:.91em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslChecks input[type=checkbox]{width:1em!important;min-width:1em!important;flex:0 0 1em!important;margin:0}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLegacyNote{display:none}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslAnalyzeBtn{width:100%;background:color-mix(in srgb,var(--purple,#7226dc) 10%,transparent);border-color:color-mix(in srgb,var(--purple,#7226dc) 35%,transparent);color:var(--purple,#7226dc);font-weight:650}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslResultHeading{border-top:1px solid var(--line,#ded7ea);margin-top:.24em;padding-top:.55em}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslResultCard:not([hidden]){display:grid;gap:.26em;padding:.5em .62em;background:var(--soft,#f6f0fa);border-radius:.5em;overflow-wrap:anywhere}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslResultCard:not([hidden])~.lslOutput{margin-top:.1em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLayout:has(#lslResultCard:not([hidden])) #lslStatus{display:none}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslStatus{white-space:pre-line;overflow-wrap:anywhere}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslOverlayRow{display:block}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportControls{border-top:1px solid var(--line,#ded7ea);padding-top:.36em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch{display:block;position:relative;cursor:pointer;font-weight:600;min-height:2.2em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch span{display:flex;align-items:center;gap:.4em;min-height:inherit}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch span::before{content:"›";font-size:1.2em}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch input:checked+span::before{transform:rotate(90deg)}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslReportSwitch input:focus-visible+span{outline:2px solid var(--purple,#7226dc);outline-offset:2px}
+#controlPanel.pqNavActive #localSymmetryLensPanel .lslLayout:not(:has(.lslReportSwitch input:checked)) #lslOutput{display:none}
+#controlPanel.pqNavActive #localSymmetryLensPanel #lslOutput{margin:0;min-width:0;overflow-wrap:anywhere}
+@media(pointer:coarse){#controlPanel.pqNavActive #localSymmetryLensPanel :is(#lslAnalyzeBtn,#lslCopyBtn,#lslCutoff,#lslMaxLigands,#lslLigands,.lslReportSwitch,.lslChecks>label,.lslHeader>label,.lslOverlayRow>label){min-height:44px!important;height:auto!important}}
+
 #localSymmetryLensPanel .lslOutput{white-space:pre-wrap;font-family:Consolas,monospace;font-size:12px;line-height:1.35;max-height:260px;overflow:auto;background:#fff;border:1px solid #ddd;border-radius:6px;padding:6px;flex-basis:100%;width:100%;box-sizing:border-box}
 #localSymmetryLensPanel .lslMono{font-family:Consolas,monospace}
 `;
@@ -423,21 +478,29 @@ function installUI(){
   panel.innerHTML = `
 <h4><button class="grpToggle" type="button">+</button>Local Symmetry Lens</h4>
 <div class="grid">
-  <details class="foldTab" open>
+  <details class="foldTab lslMain" open>
     <summary>Local shell analysis</summary>
-    <div class="foldTabBody">
-      <label><input id="lslEnabled" type="checkbox"> enable lens</label>
-      <label>cutoff Å <input class="miniNum" id="lslCutoff" min="0.1" step="0.05" type="number" value="2.6"></label>
-      <label>ligands <input class="miniNum lslMono" id="lslLigands" title="Comma-separated symbols. Empty means all non-center atoms." type="text" value="${DEFAULT_LIGANDS}"></label>
-      <label>max <input class="miniNum" id="lslMaxLigands" min="1" max="16" step="1" type="number" value="8"></label>
-      <label><input id="lslPeriodic" type="checkbox" checked> periodic images</label>
-      <label><input id="lslAuto" type="checkbox" checked> auto on selection</label>
-      <label><input id="lslShowGhost" type="checkbox" checked> ghost ideal polyhedron</label>
+    <div class="foldTabBody lslLayout">
+      <div class="lslHeader"><span id="lslCenter" class="lslModernOnly">No atom selected</span><label><input id="lslEnabled" type="checkbox"> Enable lens</label></div>
+      <strong class="lslHeading lslModernOnly">Shell</strong>
+      <div class="lslLimits"><label><span>Cutoff (Å)</span><input class="miniNum" id="lslCutoff" min="0.1" step="0.05" type="number" value="2.6"></label><label><span>Max ligands</span><input class="miniNum" id="lslMaxLigands" min="1" max="16" step="1" type="number" value="8"></label></div>
+      <div class="lslLigandRow"><label><span>Ligands</span><input class="miniNum lslMono" id="lslLigands" title="Comma-separated symbols. Empty means all non-center atoms." type="text" value="${DEFAULT_LIGANDS}"></label></div>
+      <div class="lslChecks"><label><input id="lslPeriodic" type="checkbox" checked> Periodic images</label><label><input id="lslAuto" type="checkbox" checked> Auto on selection</label></div>
       <button id="lslAnalyzeBtn" type="button">Analyze selected atom</button>
-      <button id="lslCopyBtn" type="button">Copy report</button>
+      <strong class="lslHeading lslResultHeading lslModernOnly">Result</strong>
       <span class="status" id="lslStatus">Select an atom to inspect local symmetry.</span>
+      <div id="lslResultCard" class="lslModernOnly" hidden>
+        <strong id="lslResultPrimary"></strong>
+        <span id="lslResultSymmetry"></span>
+        <span id="lslResultGeometry"></span>
+      </div>
+      <div class="lslOverlayRow"><label><input id="lslShowGhost" type="checkbox" checked> Show ideal polyhedron</label></div>
+      <div class="lslReportControls">
+        <label class="lslReportSwitch lslModernOnly"><input type="checkbox" aria-controls="lslOutput"><span>Full report</span></label>
+        <button id="lslCopyBtn" type="button">Copy report</button>
+      </div>
       <div class="lslOutput" id="lslOutput">No local symmetry analysis yet.</div>
-      <span class="small">This is a local-shell heuristic for defects, surfaces, interfaces, and amorphous-like distortions. It does not replace global space-group analysis.</span>
+      <span class="small lslLegacyNote">This is a local-shell heuristic for defects, surfaces, interfaces, and amorphous-like distortions. It does not replace global space-group analysis.</span><span class="small lslModernOnly">Local estimate, not a space-group result.</span>
     </div>
   </details>
 </div>`;

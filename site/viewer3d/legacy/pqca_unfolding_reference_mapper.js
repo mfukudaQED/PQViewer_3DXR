@@ -873,8 +873,36 @@
       btn.dataset.pqunfoldRank=String(c.rank);
       btn.addEventListener('click', function () {selectCandidate(c.rank);});
       const desc = global.document.createElement('div');
-      const warn = c.warnings && c.warnings.length ? '<br><span style="color:#9a6700;">Warning: ' + c.warnings.map(escapeHTML).join(' | ') + '</span>' : '';
-      desc.innerHTML = '<b>' + escapeHTML(candidateSummaryLine(c)) + '</b>' + warn;
+      const node = (tag, className, value) => Object.assign(global.document.createElement(tag), {className, textContent:value||''});
+      const isSelected = UIState.selected === c;
+      const short = '#' + c.rank + ' · ' + c.reference.atomCount + ' atoms · det ' + c.det;
+      row.classList.toggle('ufSelected', isSelected);
+      row.dataset.ufReference = 'Reference ' + short;
+      btn.setAttribute('aria-pressed', String(isSelected));
+      const warning = c.warnings?.length ? 'Warning: ' + c.warnings.join(' | ') : '';
+      const original = node('div', 'ufClassic');
+      original.append(node('b', '', candidateSummaryLine(c)));
+      if (warning) {
+        const oldWarn = node('span', '', warning);
+        oldWarn.style.color = '#9a6700';
+        original.append(node('br', ''), oldWarn);
+      }
+      const rich = node('div', 'ufRich');
+      rich.hidden = true;
+      rich.append(node('b', '', short),
+        node('div', '', 'RMS ' + formatNumber(c.metrics.rmsResidualAng, 5) + ' Å'));
+      if (warning) rich.append(node('div', 'ufWarning', warning));
+      const details = node('details', 'ufCellDetails'), m = c.reference.metric;
+      details.append(node('summary', '', 'Cell & matrix'),
+        node('div', '', 'Score: ' + formatNumber(c.metrics.score, 5)),
+        node('div', '', 'Max residual: ' + formatNumber(c.metrics.maxResidualAng, 5) + ' Å'),
+        node('div', '', 'Cell (Å): (' + [m.a, m.b, m.c].map(a => formatNumber(a, 4)).join(', ') + ')'));
+      const matrix = node('div', 'ufMatrix');
+      matrix.setAttribute('aria-label', 'Transformation matrix');
+      for (const line of c.transform) for (const v of line) matrix.append(node('span', '', String(v)));
+      details.append(matrix);
+      rich.append(details);
+      desc.append(original, rich);
       row.appendChild(btn); row.appendChild(desc); box.appendChild(row);
     });
   }
@@ -906,6 +934,8 @@
       if(!active||token!==generation||!check()||key!==sourceKey())return null;
       UIState.sourceKey=key;UIState.candidates=candidates;
       UIState.selected = UIState.candidates[0] || null;
+      const showRef = $('pqunfoldShowRefCell');
+      if (UIState.selected && showRef) showRef.checked = true;
       PQCA.lastUnfoldingReferenceCandidates = UIState.candidates;
       PQCA.lastUnfoldingReferenceCandidate = UIState.selected;
       renderCandidateList(); updatePreview('openmx'); updateViewerOverlay(); ensureOverlayLoop();
@@ -935,7 +965,7 @@
       + '<li>Set <b>max det</b> to the expected supercell/reference volume ratio or larger. Example: 2x2x1 -> 4.</li>'
       + '<li>For slabs, choose <b>2D slab</b> and set the vacuum axis if auto is ambiguous.</li>'
       + '<li>Click <b>Find reference candidates</b>, inspect the ranked candidates, and select the physically meaningful one.</li>'
-      + '<li>Optionally enable <b>show reference cell</b> and <b>show map labels</b> to inspect the selected candidate in the viewer.</li>'
+      + '<li>A successful search shows the first candidate’s reference cell. You can hide it with <b>show reference cell</b> or turn on <b>show map labels</b> separately.</li>'
       + '<li>Export the OpenMX block and paste it into your OpenMX input file.</li>'
       + '</ol>';
   }
