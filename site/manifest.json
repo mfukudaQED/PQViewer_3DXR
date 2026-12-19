@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-13-hotfix.3-builder",
+  "candidateId": "plugin-preview-v2-13-hotfix.3-search-jump",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -1217,13 +1217,13 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "770f2579810b1caeed6f9b7098c72424012efe0e9651d6f6aed52987b9912377",
-      "bytes": 452186
+      "sha256": "47189560bbff232306661a5e82eb24bfef440b2beb818eba9925d58ed9cd3ac8",
+      "bytes": 466891
     },
     {
       "path": "viewer3d/preview/index.html",
-      "sha256": "29177387e9c13f686c979b50688478e1eef7c7649e94e12915e98aa4993035b4",
-      "bytes": 839066
+      "sha256": "21645f4a2753884f589e4ea2793e0e5d6ee836a4b8dfe12a06227452aa371911",
+      "bytes": 839110
     },
     {
       "path": "viewer3d/preview/isosurface-worker.js",

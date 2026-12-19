@@ -508,6 +508,7 @@ export function setControlSearchOpen(root,open){
   if(!root)return;
   const box=find(root,"controlSearchBox"),button=find(root,"pqvControlSearchToggle");
   if(box)box.hidden=!open;
+  states.get(root)?.searchOpenChanged?.(open);
   if(button){
     button.setAttribute("aria-expanded",String(!!open));
     button.setAttribute("aria-label",open?"Close search":"Search settings");
@@ -515,6 +516,89 @@ export function setControlSearchOpen(root,open){
   }
 }
 if(typeof window!=="undefined")window.pqcaSetControlSearchOpen=setControlSearchOpen;
+
+function mountJumpSearch(root,box,state){
+  const doc=root.ownerDocument,win=doc.defaultView,input=find(root,"controlSearchInput");
+  if(!box||!input)return;
+  box.querySelector("#pqvSearchResults")?.remove();
+  const list=doc.createElement("div");list.id="pqvSearchResults";list.hidden=true;list.setAttribute("role","listbox");list.setAttribute("aria-label","Search results");
+  const status=find(root,"controlSearchStatus"),toggle=find(root,"pqvControlSearchToggle"),clear=find(root,"controlSearchClear");
+  if(status?.parentElement===box)status.before(list);else box.append(list);
+  let hits=[],selected=-1;
+  const normalize=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  function showSelection(scroll=false){
+    [...list.children].forEach((row,i)=>row.setAttribute("aria-selected",String(i===selected)));
+    if(selected<0)input.removeAttribute("aria-activedescendant");
+    else {
+      const row=list.children[selected];input.setAttribute("aria-activedescendant",row.id);
+      if(scroll){
+        const a=row.getBoundingClientRect(),b=list.getBoundingClientRect();
+        if(a.top<b.top)list.scrollTop+=a.top-b.top;
+        else if(a.bottom>b.bottom)list.scrollTop+=a.bottom-b.bottom;
+      }
+    }
+  }
+  function render(){
+    if(!root.classList.contains("pqModern"))return;
+    const q=normalize(input.value),tokens=q?q.split(" "):[];
+    hits=[];selected=-1;list.replaceChildren();list.hidden=!tokens.length||box.hidden;
+    input.setAttribute("aria-expanded",String(!list.hidden));
+    if(tokens.length){
+      hits=(state.searchEntries?.()||[]).flatMap(entry=>{
+        const name=normalize(entry.name),path=normalize(entry.path),alias=normalize(entry.alias);
+        if(!tokens.every(t=>(name+" "+path+" "+alias).includes(t)))return [];
+        const score=(name===q?100:name.startsWith(q)?70:name.includes(q)?55:tokens.every(t=>name.includes(t))?40:10)+(entry.plugin?6:0)-(entry.off?3:0);
+        return [{...entry,score}];
+      }).sort((a,b)=>b.score-a.score).slice(0,24);
+      selected=hits.findIndex(e=>!e.off);
+      for(const [i,e] of hits.entries()){
+        const row=doc.createElement("div");row.id="pqvSearchResult"+i;row.setAttribute("role","option");row.dataset.result=String(i);
+        if(e.off)row.setAttribute("aria-disabled","true");
+        const label=doc.createElement("strong");label.textContent=e.name;
+        const place=doc.createElement("span");place.textContent=[e.path,e.level,e.off?"Plugin off":""].filter(Boolean).join(" · ");
+        row.append(label,place);list.append(row);
+      }
+    }
+    if(status)status.textContent=!tokens.length?"Search plugins and settings":!hits.length?"No matching settings":win.matchMedia("(any-pointer: fine)").matches?"↑ ↓ Select   Enter Open   Esc Close":"Tap a result to jump";
+    showSelection();
+  }
+  const close=(focus=true)=>{
+    input.value="";setControlSearchOpen(root,false);
+    if(focus)toggle?.focus({preventScroll:true});
+  };
+  function activate(i){const hit=hits[i];if(!hit||hit.off)return;close(false);state.searchJump?.(hit);}
+  state.searchOpenChanged=open=>{
+    const isModern=root.classList.contains("pqModern");
+    if(isModern){
+      input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-controls",list.id);
+      render();
+    }else{
+      list.hidden=true;for(const a of ["role","aria-autocomplete","aria-controls","aria-expanded","aria-activedescendant"])input.removeAttribute(a);
+    }
+  };
+  input.addEventListener("input",render);
+  root.addEventListener("keydown",e=>{
+    if(!root.classList.contains("pqModern")||box.hidden||e.target!==input||e.isComposing)return;
+    if(!["Escape","ArrowDown","ArrowUp","Enter"].includes(e.key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.key==="Escape"){close();return;}
+    if(e.key==="Enter"){activate(selected);return;}
+    const choices=hits.map((x,i)=>x.off?-1:i).filter(i=>i>=0);if(!choices.length)return;
+    const index=choices.indexOf(selected);
+    selected=choices[(index+(e.key==="ArrowDown"?1:-1)+choices.length)%choices.length];showSelection(true);
+  },true);
+  clear?.addEventListener("click",()=>{if(root.classList.contains("pqModern")){input.value="";render();input.focus({preventScroll:true});}});
+  list.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.target.closest("[data-result]"))e.preventDefault();});
+  list.addEventListener("click",e=>{const row=e.target.closest("[data-result]");if(row)activate(Number(row.dataset.result));});
+  doc.addEventListener("pointerdown",e=>{
+    if(root.classList.contains("pqModern")&&!box.hidden&&!box.contains(e.target)&&!toggle?.contains(e.target))close(false);
+  });
+  if(doc!==document)doc.addEventListener("keydown",e=>{
+    if(root.classList.contains("pqModern")&&(e.ctrlKey||e.metaKey)&&e.key==="/"){
+      e.preventDefault();root.open=true;setControlSearchOpen(root,true);input.focus();input.select();
+    }
+  });
+}
 function style(doc){
   if(doc.getElementById("pqvPluginUiStyle"))return;
   const s=doc.createElement("style");s.id="pqvPluginUiStyle";
@@ -1253,6 +1337,11 @@ function ensurePluginUsage(root){
     heading.append(button);
   }
 }
+function clearSearchReveal(root,state){
+  if(!state.searchReveal)return;
+  state.searchReveal.classList.remove("pqvSearchTarget");state.searchReveal=null;
+  refreshPluginPanel(root);
+}
 export function refreshPluginPanel(root){
   const state=states.get(root);if(!state)return;
   updateDetail(root,state);
@@ -1260,12 +1349,15 @@ export function refreshPluginPanel(root){
   // Calculate the final presentation once; never unhide and rehide unchanged rows.
   const desired=new Set();state.focusExempt=new Set();
   arrangeGroups(root,state,desired);
-  if(!find(root,"controlSearchInput")?.value.trim()){
+  if(root.classList.contains("pqModern")||!find(root,"controlSearchInput")?.value.trim()){
     filterParameters(root,state.schemas(),state,e=>e.type==="color"&&!!e.closest("[data-pqv-analysis-ui] .lb-marker"),desired);
     for(const el of root.querySelectorAll("[data-pqv-min-level]")){const hide=levels.indexOf(el.dataset.pqvMinLevel)>levels.indexOf(state.level);const focused=hide&&el.contains(root.ownerDocument.activeElement);if(focused)state.focusExempt.add(el);mark(el,hide&&!focused,desired);}
     const light=find(root,"polyLightMode")?.closest("details"),focused=light?.contains(root.ownerDocument.activeElement);
     if(light&&state.level==="basic"&&focused)state.focusExempt.add(light);
     mark(light,state.level==="basic"&&!focused,desired);
+  }
+  if(state.searchReveal){
+    for(let node=state.searchReveal;node&&node.parentElement!==root;node=node.parentElement)desired.delete(node);
   }
   applyChildVisibility(root,state,desired);
   for(const el of root.querySelectorAll("."+filtered))if(!desired.has(el))el.classList.remove(filtered);
@@ -1318,6 +1410,7 @@ export function mountPluginPanel(root,schemas,previous=null){
   });
   // A popout clone needs its own local Usage listeners.
   for(const stale of root.querySelectorAll(".pqvUsageHelp"))stale.remove();
+  mountJumpSearch(root,search,state);
   mountNavigator(root,top,state);
   const positionTop=()=>{const css=doc.defaultView.getComputedStyle(summary),inset=parseFloat(css.top)||0;top.style.setProperty("--pqvControlTopInset",Math.max(0,summary.offsetHeight+inset)+"px");};
   positionTop();if(previous&&previous.ownerDocument===doc)inherited?.topObserver?.disconnect();const ro=new doc.defaultView.ResizeObserver(positionTop);ro.observe(summary);state.topObserver=ro;
@@ -1352,11 +1445,11 @@ export function mountPluginPanel(root,schemas,previous=null){
   });
   root.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
-    if(levels.includes(b.dataset.pqvDetail)){e.stopPropagation();state.level=b.dataset.pqvDetail;refreshControls(root);}
+    if(levels.includes(b.dataset.pqvDetail)){e.stopPropagation();state.searchReveal=null;state.level=b.dataset.pqvDetail;refreshControls(root);}
   });
   if(box)bindReorder(root,state);
   // Existing search handler runs first; this only removes/restores our own filter.
-  root.addEventListener("input",e=>{if(e.target.id==="controlSearchInput")queueMicrotask(()=>refreshPluginPanel(root));});
+  root.addEventListener("input",e=>{if(e.target.id==="controlSearchInput"&&!root.classList.contains("pqModern"))queueMicrotask(()=>refreshPluginPanel(root));});
   root.addEventListener("keydown",e=>{if(e.target.id==="controlSearchInput"&&e.key==="Escape")queueMicrotask(()=>refreshPluginPanel(root));});
   root.addEventListener("click",e=>{if(e.target.closest("#controlSearchClear"))queueMicrotask(()=>refreshPluginPanel(root));});
   // Folding headings and normal inputs do not change parameter filtering.
@@ -2268,7 +2361,41 @@ function mountNavigator(root,top,state){
   #controlPanel.panel.pqModern.pqNavShortTitle[open]>summary #pqvSettingsDetail button{font-size:calc(var(--uiFontSize,14px) * .71428571);padding-inline:.32em}
   #controlPanel.panel.pqModern[open]>summary>#pqvControlSearchToggle{order:2;flex:0 0 auto}
   #controlPanel.pqModern #pqvControlTop{padding-block:0}
-  #controlPanel.pqModern #pqvControlTop:has(.controlSearchBox:not([hidden])){padding-block:3px}
+
+  #controlPanel.pqModern #pqvControlTop:has(#controlSearchBox:not([hidden])){padding-block:0}
+  #controlPanel.pqModern #controlSearchBox:not([hidden]){
+    --jump-accent:var(--pqv-theme-accent,var(--purple,#7226dc));
+    z-index:100;position:absolute;inset:3px 5px auto 53px;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;
+    margin:0;padding:7px;background:var(--pqv-theme-panel,#fcfcff);border-radius:10px;
+    border:1px solid var(--line,#d4d0e8);box-shadow:0 7px 22px #2e21482b;
+  }
+  #controlPanel.pqModern #controlSearchBox .controlSearchLabel{border:1px solid var(--line);border-radius:6px;min-height:30px}
+  #controlPanel.pqModern #controlSearchBox .controlSearchLabel:focus-within{border-color:var(--jump-accent)}
+  #controlPanel.pqModern #controlSearchInput:focus-visible{outline:none;box-shadow:none}
+  #controlPanel.pqModern #controlSearchInput::-webkit-search-cancel-button{display:none}
+  #controlPanel.pqModern #controlSearchClear{font-size:0!important;padding:0 8px;min-width:28px}
+  #controlPanel.pqModern #controlSearchClear::after{content:"×";font-size:16px}
+  #controlPanel.pqModern #pqvSearchResults:not([hidden]){grid-column:1/-1;max-height:min(42dvh,265px);overflow:auto;overscroll-behavior:contain}
+  #controlPanel.pqModern #pqvSearchResults [role=option]{
+    display:grid;align-content:center;gap:3px;padding:5px 19px 5px 9px;min-height:40px;box-sizing:border-box;
+    cursor:pointer;position:relative;border-radius:6px;overflow-wrap:anywhere;line-height:1.2;
+  }
+  #controlPanel.pqModern #pqvSearchResults [role=option]::after{content:"›";position:absolute;right:7px;top:calc(50% - .55em)}
+  #controlPanel.pqModern #pqvSearchResults [role=option]:is([aria-selected=true],:hover):not([aria-disabled=true]){
+    background:color-mix(in srgb,var(--jump-accent) 13%,transparent);
+  }
+  #controlPanel.pqModern #pqvSearchResults [role=option][aria-selected=true]{box-shadow:inset 2px 0 var(--jump-accent)}
+  #controlPanel.pqModern #pqvSearchResults [role=option][aria-disabled=true]{opacity:.64;cursor:default}
+  #controlPanel.pqModern #pqvSearchResults [role=option][aria-disabled=true]::after{content:none}
+  #controlPanel.pqModern #pqvSearchResults strong{font-size:.94em}
+  #controlPanel.pqModern #pqvSearchResults span{font-size:.8em;color:var(--ink);opacity:.8}
+  #controlPanel.pqModern #controlSearchStatus{order:2;grid-column:1/-1;border-top:1px solid var(--line);padding:5px 5px 1px;line-height:1.3}
+  #controlPanel.pqModern .pqvSearchTarget{outline:1px solid var(--purple,#7226dc);outline-offset:2px;border-radius:5px}
+  html[data-pqv-density=touch] #controlPanel.pqModern #controlSearchBox .controlSearchLabel,
+  html[data-pqv-density=touch] #controlPanel.pqModern #controlSearchClear,
+  html[data-pqv-density=touch] #controlPanel.pqModern #pqvSearchResults [role=option]{min-height:44px}
+
   #controlPanel.pqModern.pqNavPresent>.grp{margin-left:52px!important;width:auto!important;min-width:0;overflow-x:auto}
   #controlPanel.pqModern.pqNavLayersOpen>:is(.grp,.pqIsoActions){display:none!important}
   #controlPanel.pqModern.pqNavLayersOpen .pqNavRail{top:0}
@@ -5181,7 +5308,8 @@ function mountNavigator(root,top,state){
     }
   });
   function clearSearch(){
-    if(input?.value.trim())find(root,"pqvControlSearchToggle")?.click();
+    if(find(root,"controlSearchBox")?.hidden===false)find(root,"pqvControlSearchToggle")?.click();
+    clearSearchReveal(root,state);
   }
   const scene=add(rail,"Scene Layers",()=>{
     closeRailNames();
@@ -5307,15 +5435,18 @@ function mountNavigator(root,top,state){
     }
   });
   foldObserver.observe(root,{subtree:true,attributes:true,attributeFilter:["class","open"]});
+  function sectionName(el,id){
+    if(!el.matches("details,.subgrp")||!Object.hasOwn(layouts,id))return "";
+    const heading=el.querySelector(":scope > summary,:scope > .subTitle")?.textContent.trim().replace(/^(?:<|\d+\.\s*)/,"")||"";
+    const prefix=Object.keys(layouts[id]).find(k=>heading.startsWith(k));
+    return prefix?layouts[id][prefix]:"";
+  }
   function detailTabs(grid,id,nested=false){
-    const layout=layouts[id];
     if(!grid||!Object.hasOwn(layouts,id))return;
     const entries=[];
     for(const el of grid.children){
-      if(!el.matches("details,.subgrp"))continue;
-      const heading=el.querySelector(":scope > summary,:scope > .subTitle")?.textContent.trim().replace(/^(?:<|\d+\.\s*)/,"")||"";
-      const prefix=Object.keys(layout).find(k=>heading.startsWith(k));
-      if(prefix)entries.push([el,layout[prefix]]);
+      const name=sectionName(el,id);
+      if(name)entries.push([el,name]);
     }
     const isKeymap=id==="keymap";
     const names=[...new Set(entries.filter(([el,name])=>!(name==="Help"&&helpInPopover.has(id))&&!el.hidden&&!el.classList.contains(filtered)&&el.style.display!=="none").map(([,name])=>name))];
@@ -5341,6 +5472,7 @@ function mountNavigator(root,top,state){
       for(const name of ["All",...names]){
         const btn=add(strip,name,()=>{
           state.choice=name;
+          clearSearchReveal(root,states.get(root));
           refresh();
           if(name!=="All"){
             for(const row of grid.children)if(row.matches("details")&&row.dataset.pqSection===name)row.open=true;
@@ -6456,6 +6588,7 @@ function mountNavigator(root,top,state){
   for(const mode of ["Edit","Crystal","Surface"]){
     const button=add(builderModes,mode,()=>{
       builderMode=mode;
+      clearSearchReveal(root,state);
       refresh();root.scrollTop=0;
       button.focus({preventScroll:true});
     });
@@ -6479,13 +6612,117 @@ function mountNavigator(root,top,state){
     builderModes.hidden=options.length<2;
     return selected;
   }
+
+  const searchGroupKey=g=>g.dataset.pqvParent||g.dataset.pqvGroupKey||titleOf(g);
+  const searchLayoutId=g=>Object.hasOwn(layouts,g.id)?g.id:searchGroupKey(g);
+  function searchRoute(group,target){
+    const path=[],grid=group.querySelector(":scope > .grid");
+    if(!grid||!target)return path;
+    const outer=[...grid.children].find(row=>row.contains(target));
+    if(!outer)return path;
+    const outerId=searchLayoutId(group),outerName=sectionName(outer,outerId);
+    if(outerName)path.push({grid,id:outerId,name:outerName});
+    const nestedId=outerName==="Field glyphs"?"glyphs":outer.id;
+    if(outerName==="Isosurface"){
+      const sub=target.closest("[data-iso-section]")?.dataset.isoSection;
+      if(sub)path.push({iso:true,name:sub});
+    }else if(Object.hasOwn(layouts,nestedId)){
+      const body=outer.querySelector(":scope > .foldTabBody"),row=body&&[...body.children].find(e=>e.contains(target));
+      const name=row&&sectionName(row,nestedId);
+      if(name)path.push({grid:body,id:nestedId,name});
+    }
+    return path;
+  }
+  function plainLabel(el){
+    if(!el)return "";
+    const walker=doc.createTreeWalker(el,4),parts=[];
+    for(let n=walker.nextNode();n;n=walker.nextNode()){
+      if(!n.parentElement.closest("select,output,svg,.helpBtn,.grpToggle,.sr-only,.pqvMarkerSwatch"))parts.push(n.textContent);
+    }
+    return parts.join(" ").replace(/\s+/g," ").trim().replace(/[:：]\s*$/,"");
+  }
+  state.searchEntries=()=>{
+    const entries=[],schemas=new Map(state.schemas().map(s=>[s.controlId,s.level])),offRows=new Set();
+    for(const [key,,,selectors,closest] of children){
+      if(effective(state,key))continue;
+      for(const selector of selectors){
+        const el=root.querySelector(selector),row=closest?el?.closest(closest):el;
+        if(row)offRows.add(row);
+      }
+    }
+    const seen=new Set();
+    for(const group of groups(root)){
+      const key=searchGroupKey(group),name=titleOf(group);
+      if(!name)continue;
+      const off=group.hidden||group.classList.contains(filtered);
+      entries.push({group,key,name,path:"Plugin",alias:key,off,plugin:true});
+      seen.add(key);
+      if(off)continue;
+      for(const target of group.querySelectorAll("label input,label select,label textarea,input[id],select[id],textarea[id],button[id]")){
+        if(!target.matches("button")&&target.type==="hidden"||target.closest("[hidden],.hidden,[aria-hidden=true],template,.pqvUsageBox")||target.matches(".helpBtn,.grpToggle"))continue;
+        if(target.closest(".pqIsoActions")||[...offRows].some(n=>n.contains(target)))continue;
+        const label=target.closest("label")||target.labels?.[0]||null,row=label||target;
+        let labelText=target.dataset.caption||row.dataset.caption||plainLabel(label||target);
+        if(!labelText)labelText=target.getAttribute("aria-label")||target.title||"";
+        if(!labelText||labelText==="?"||labelText.length>100)continue;
+        labelText=labelText[0].toUpperCase()+labelText.slice(1);
+        const route=searchRoute(group,target);
+        if(route.some(x=>x.name==="Help"&&helpInPopover.has(x.id)))continue;
+        const path=[name,...route.map(x=>x.name)].join(" › ");
+        let rank=levels.indexOf(schemas.get(target.id));
+        for(let n=target;n&&n!==group;n=n.parentElement)rank=Math.max(rank,levels.indexOf(n.dataset.pqvMinLevel));
+        const level=rank>0?levels[rank][0].toUpperCase()+levels[rank].slice(1):"";
+        const identity=path+"\n"+labelText;if(seen.has(identity))continue;seen.add(identity);
+        entries.push({group,key,name:labelText,path,alias:[target.id,target.getAttribute("aria-label"),target.title].filter(Boolean).join(" "),level,target,row});
+      }
+    }
+    for(const [key,name] of parents)if(!seen.has(key)&&!effective(state,key))entries.push({key,name,path:"Plugin",alias:key,off:true,plugin:true});
+    return entries;
+  };
+  let jumpTimer;
+  state.searchJump=entry=>{
+    if(!entry.group?.isConnected||entry.group.hidden||entry.group.classList.contains(filtered))return;
+    if(state.searchReveal){
+      state.searchReveal.classList.remove("pqvSearchTarget");state.searchReveal=null;
+    }
+    closeRailNames();
+    layers.hidden=true;
+    current=entry.key;
+    if(current==="builder")builderMode=builderModeOf(entry.group);
+    if(!entry.target)refreshPluginPanel(root);
+    if(!entry.target){root.scrollTop=0;rail.querySelector('[data-nav-key][aria-pressed=true]')?.focus({preventScroll:true});return;}
+    state.searchReveal=entry.row;
+    refreshPluginPanel(root);
+    for(const step of searchRoute(entry.group,entry.target)){
+      if(step.iso){choose(step.name);continue;}
+      const tabs=tabStates.get(step.grid);
+      if(tabs&&[...tabs.strip.children].some(b=>b.dataset.section===step.name)){
+        tabs.choice=step.name;refresh();
+      }
+    }
+    for(let p=entry.target.parentElement;p&&p!==entry.group;p=p.parentElement)if(p.matches("details"))p.open=true;
+    const mirror=entry.target.id==="pqviewerBuildIsoBtn"?[...footer.children].find(b=>b.textContent==="Build surface"):entry.target.id==="pqviewerRcpPresetBtn"?[...footer.children].find(b=>b.textContent==="RCP"):null;
+    const row=mirror?.getClientRects().length?mirror:entry.row;
+    if(!row.getClientRects().length){state.searchReveal=null;refreshPluginPanel(root);root.scrollTop=0;return;}
+    row.classList.add("pqvSearchTarget");
+    if(row!==state.highlightedSearchRow)state.highlightedSearchRow?.classList.remove("pqvSearchTarget");
+    state.highlightedSearchRow=row;
+    const focusable=mirror||(!entry.target.disabled&&entry.target.getClientRects().length?entry.target:null);
+    if(focusable)focusable.focus({preventScroll:true});
+    else {row.tabIndex=-1;row.focus({preventScroll:true});}
+    const bounds=row.getBoundingClientRect();
+    if(bounds.top<top.getBoundingClientRect().bottom+6||bounds.bottom>root.getBoundingClientRect().bottom-8)
+      root.scrollTop+=bounds.top-top.getBoundingClientRect().bottom-14;
+    win.clearTimeout(jumpTimer);
+    jumpTimer=win.setTimeout(()=>row.classList.remove("pqvSearchTarget"),2000);
+  };
   let fileLayout=null,builderLayout=null,symmetryLayout=null,polyhedraLayout=null,supercellLayout=null,mdLayout=null,cameraLayout=null,reciprocalLayout=null,unfoldingLayout=null;
   function refresh(){
     const all=groups(root),available=all.filter(g=>!g.classList.contains(filtered)&&!g.hidden);
     const key=g=>g.dataset.pqvParent||g.dataset.pqvGroupKey||titleOf(g);
     const keys=[...new Set(available.map(key).filter(Boolean))];
     if(!keys.includes(current))current=keys[0]||"";
-    const modern=uiTheme!=="legacy",enabled=modern&&!!current&&!find(root,"controlSearchInput")?.value.trim();
+    const modern=uiTheme!=="legacy",enabled=modern&&!!current;
     host.hidden=!modern;
     const navStyle=host.querySelector("style");if(navStyle)navStyle.media=modern?"all":"not all";
     const detail=find(root,"pqvSettingsDetail"),summary=root.querySelector(":scope > summary"),searchButton=find(root,"pqvControlSearchToggle");
@@ -6535,7 +6772,14 @@ function mountNavigator(root,top,state){
         }
       }
     }
-    root.classList.toggle("pqModern",modern);pluginTabs(builderGroup?[builderGroup]:available,key);
+    const changed=root.classList.contains("pqModern")!==modern;
+    root.classList.toggle("pqModern",modern);
+    if(changed){
+      if(input)input.value="";
+      setControlSearchOpen(root,false);
+      window.pqcaApplyControlSearch?.(root);
+    }
+    pluginTabs(builderGroup?[builderGroup]:available,key);
     fileLayout=fileDataLayout(root,enabled&&current==="file-data",fileLayout);
     fileCifLayout(root,enabled&&current==="file-data");
     builderLayout=builderInspectorLayout(root,!!builderGroup&&builderMode==="Edit",builderLayout);
