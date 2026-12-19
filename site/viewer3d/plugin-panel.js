@@ -5077,14 +5077,18 @@ function mountNavigator(root,top,state){
     };parent.append(b);return b;
   }
   const press=(b,on)=>b.setAttribute("aria-pressed",String(on));
-  let namesPinned=false,mouseInside=false;
+  let namesOpen=false,mouseInside=false;
   function syncRailNames(){
-    rail.toggleAttribute("data-show-names",namesPinned||mouseInside);
-    press(namesButton,namesPinned);
+    rail.toggleAttribute("data-show-names",namesOpen||mouseInside);
+    press(namesButton,namesOpen);
+  }
+  function closeRailNames(){
+    namesOpen=mouseInside=false;
+    syncRailNames();
   }
   const namesButton=add(rail,"Plugin names",()=>{
-    namesPinned=!namesPinned;
-    if(!namesPinned)mouseInside=false;
+    if(namesOpen){closeRailNames();return;}
+    namesOpen=true;
     syncRailNames();
   });
   namesButton.className="pqNavLabelsToggle";
@@ -5107,14 +5111,15 @@ function mountNavigator(root,top,state){
     if(e.pointerType!=="mouse"&&mouseInside){mouseInside=false;syncRailNames();}
   });
   rail.addEventListener("keydown",e=>{
-    if(e.key==="Escape"&&(namesPinned||mouseInside)){
-      namesPinned=mouseInside=false;syncRailNames();e.stopPropagation();
+    if(e.key==="Escape"&&(namesOpen||mouseInside)){
+      closeRailNames();e.stopPropagation();
     }
   });
   function clearSearch(){
     if(input?.value.trim())find(root,"pqvControlSearchToggle")?.click();
   }
   const scene=add(rail,"Scene Layers",()=>{
+    closeRailNames();
     clearSearch();
     layers.hidden=!layers.hidden;
     refresh();root.scrollTop=0;
@@ -6399,7 +6404,7 @@ function mountNavigator(root,top,state){
     if(!modern||!enabled)layers.hidden=true;
     press(scene,!layers.hidden);
     scene.setAttribute("aria-expanded",String(!layers.hidden));
-    if(!modern)namesPinned=mouseInside=false;
+    if(!modern)namesOpen=mouseInside=false;
     rail.hidden=!modern;
     syncRailNames();
     root.classList.toggle("pqNavPresent",modern);
@@ -6415,6 +6420,7 @@ function mountNavigator(root,top,state){
       for(const k of keys){
         const name=parents.find(p=>p[0]===k)?.[1]||titleOf(available.find(g=>key(g)===k))||k;
         const b=add(rail,name,()=>{
+          closeRailNames();
           clearSearch();
           layers.hidden=true;
           current=k;
