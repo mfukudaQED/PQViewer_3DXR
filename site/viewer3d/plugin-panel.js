@@ -7,7 +7,7 @@ const filtered="pqvPluginUiFiltered";
 // Section markers are local presentation preferences, not model or scene settings.
 const sectionMarkerKey="pqviewer.section-markers.v1";
 const markerDefaults=Object.freeze({icon:"none",colorMode:"auto",color:"#9278b6",size:"medium",opacity:100});
-const markerSizes=Object.freeze({small:12,medium:14,large:18});
+const markerSizes=Object.freeze({small:".75em",medium:".9em",large:"1.1em"});
 const markerSvgs=Object.freeze({
   sakura:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-14 -14 28 28"><defs><mask id="cut" maskUnits="userSpaceOnUse" x="-15" y="-15" width="30" height="30"><rect x="-15" y="-15" width="30" height="30" fill="white"/></mask></defs><g fill="currentColor" mask="url(#cut)"><path d="M0,-2 C-3,-4 -5,-8 -3,-11 Q-1,-13 0,-10 Q1,-13 3,-11 C5,-8 3,-4 0,-2Z" transform="rotate(0)"/><path d="M0,-2 C-3,-4 -5,-8 -3,-11 Q-1,-13 0,-10 Q1,-13 3,-11 C5,-8 3,-4 0,-2Z" transform="rotate(72)"/><path d="M0,-2 C-3,-4 -5,-8 -3,-11 Q-1,-13 0,-10 Q1,-13 3,-11 C5,-8 3,-4 0,-2Z" transform="rotate(144)"/><path d="M0,-2 C-3,-4 -5,-8 -3,-11 Q-1,-13 0,-10 Q1,-13 3,-11 C5,-8 3,-4 0,-2Z" transform="rotate(216)"/><path d="M0,-2 C-3,-4 -5,-8 -3,-11 Q-1,-13 0,-10 Q1,-13 3,-11 C5,-8 3,-4 0,-2Z" transform="rotate(288)"/></g></svg>',
   uguisu:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="11" cy="10" r="7.5" fill="currentColor" opacity="1"/><circle cx="5" cy="15" r="4" fill="currentColor" opacity="0.76"/><circle cx="17" cy="17" r="5" fill="currentColor" opacity="0.9"/></svg>',
@@ -48,9 +48,10 @@ function applySectionMarkers(root,state){
   state.markerSignature=signature;
   root.dataset.pqvMarker=p.icon;
   root.style.setProperty("--pqv-marker-image",markerImages[p.icon]||"none");
-  root.style.setProperty("--pqv-marker-size",markerSizes[p.size]+"px");
+  root.style.setProperty("--pqv-marker-size",markerSizes[p.size]);
   root.style.setProperty("--pqv-marker-opacity",String(p.opacity/100));
   root.style.setProperty("--pqv-marker-color",markerColor);
+  root.style.setProperty("--pqv-marker-tab-color",p.colorMode==="auto"?"currentColor":markerColor);
   const panel=state.markerPanel;
   for(const button of panel.querySelectorAll("[data-pqv-marker-choice]"))button.setAttribute("aria-pressed",String(button.dataset.pqvMarkerChoice===p.icon));
   for(const field of panel.querySelectorAll("[data-pqv-marker-setting]")){
@@ -70,7 +71,7 @@ function mountSectionMarkers(root,state){
     panel=doc.createElement("details");panel.className="foldTab";panel.id="pqvSectionMarkers";
     panel.innerHTML='<summary>Section markers</summary><div class="foldTabBody"><div class="pqvMarkerGallery" role="group" aria-label="Section marker icon">'+
       Object.entries(markerNames).map(([id,label])=>'<button type="button" data-pqv-marker-choice="'+id+'" aria-pressed="false"><span class="pqvMarkerSwatch" aria-hidden="true">'+(id==="none"?"—":"")+'</span><span>'+label+'</span></button>').join("")+
-      '</div><div class="pqvMarkerRows"><label>Color <select data-pqv-marker-setting="colorMode"><option value="auto">Auto</option><option value="accent">Accent</option><option value="custom">Custom</option></select><input type="color" data-pqv-marker-setting="color" aria-label="Custom section marker color" value="#9278b6"></label><label>Size <select data-pqv-marker-setting="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Opacity <input type="range" data-pqv-marker-setting="opacity" min="0" max="100" step="1" value="100"><output data-pqv-marker-percent>100%</output></label><button type="button" data-pqv-marker-reset>Reset</button></div></div>';
+      '</div><div class="pqvMarkerPreview" aria-label="Section marker preview"><p>Shown on section headings and the active section tab.</p><div><span class="pqvMarkerHeadingExample">Heading</span><span class="pqvMarkerTabExample">Active tab</span></div></div><div class="pqvMarkerRows"><label>Color <select data-pqv-marker-setting="colorMode"><option value="auto">Auto</option><option value="accent">Accent</option><option value="custom">Custom</option></select><input type="color" data-pqv-marker-setting="color" aria-label="Custom section marker color" value="#9278b6"></label><label>Size <select data-pqv-marker-setting="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Opacity <input type="range" data-pqv-marker-setting="opacity" min="0" max="100" step="1" value="100"><output data-pqv-marker-percent>100%</output></label><button type="button" data-pqv-marker-reset>Reset</button></div></div>';
     grid.append(panel);
   }
   state.markerPanel=panel;
@@ -214,7 +215,6 @@ if(typeof window!=="undefined"){
 // Stable UI group identities are independent of plugin activation and scientific state.
 const parents=[
   ["file-data","File / Data",[],["File / Data"]],
-  ["blender-export","Blender Export",["blenderExportGroup"],[]],
   ["appearance","Appearance / Rendering",[],["Appearance / Rendering"]],
   ["atoms-bonds","Atoms / Bonds",[],["Atoms / Bonds"]],
   ["materials","Materials",["materialsGroup"],[]],
@@ -231,19 +231,20 @@ const parents=[
   ["field","Field",["pqviewerFeaturesPanel"],[]],
   ["objects","Objects",["pqcaObjectsPanel"],[]],
   ["speck","Speck",["pqcaSpeckPanel"],[]],
+  ["blender-export","Blender Export",["blenderExportGroup"],[]],
   ["webxr","WebXR",["pqcaWebXRPanel"],[]],
   ["keymap","Keymap",[],["Keymap"]],
   ["debug-status","Debug / Status",[],["Debug / Status"]]
 ];
 const corePanels=new Set(["file-data","appearance","atoms-bonds","supercell","camera-view","keymap","debug-status"]);
 const functionalSections=new Map([
-  ["File / Data",["file-data","blender-export"]],
+  ["File / Data",["file-data"]],
   ["Structure Display",["appearance","atoms-bonds","materials","polyhedra","supercell","md","camera-view"]],
   ["Symmetry Analysis",["symmetry","local-symmetry"]],
   ["Reciprocal Space",["reciprocal","unfolding"]],
   ["Structure Building",["builder","interface"]],
   ["Spatial Fields",["field"]],
-  ["Other Tools",["objects","speck","webxr"]],
+  ["Other Tools",["objects","speck","blender-export","webxr"]],
   ["Help / Status",["keymap","debug-status"]]
 ].flatMap(([label,keys])=>keys.map(k=>[k,label])));
 const defaults=parents.map(p=>p[0]),storageKey="pqviewer.plugin-ui.v2";
@@ -328,12 +329,17 @@ function preference(raw={}){
       }
     }
   }
+  order.push(...defaults.filter(k=>!order.includes(k)));
+  if(raw?.functionalOrder!==2){
+    order=order.filter(k=>k!=="blender-export");
+    order.splice(order.indexOf("speck")+1,0,"blender-export");
+  }
   const expanded=Object.fromEntries(visibilityKeys.map(k=>[k,raw?.expanded?.[k]??["polyhedra","builder","surface-builder"].includes(k)]));
   if(raw?.panelOrder!==1){expanded.builder=true;}
-  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded,order:[...order,...defaults.filter(k=>!order.includes(k))],visible:Object.fromEntries(visibilityKeys.map(k=>[k,corePanels.has(k)||(["materials","blender-export","local-symmetry"].includes(k)?raw?.visible?.[k]===true:raw?.analysisDefaults===1?raw?.visible?.[k]!==false:k!=="neighbor-graph"&&raw?.visible?.[k]!==false)]))};
+  return {pendingOrder:Array.isArray(raw?.order)?raw.order.filter(externalKey):[],pendingVisible:Object.fromEntries(Object.entries(raw?.visible||{}).filter(([k])=>externalKey(k))),expanded,order,visible:Object.fromEntries(visibilityKeys.map(k=>[k,corePanels.has(k)||(["materials","blender-export","local-symmetry","interface"].includes(k)?raw?.visible?.[k]===true:raw?.analysisDefaults===1?raw?.visible?.[k]!==false:k!=="neighbor-graph"&&raw?.visible?.[k]!==false)]))};
 }
 function loadPrefs(doc){try{return preference(JSON.parse(doc.defaultView.localStorage.getItem(storageKey)||"{}"));}catch{return preference();}}
-function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:[...state.order,...(state.prefs.pendingOrder||[]).filter(k=>!state.order.includes(k))],visible:{...(state.prefs.pendingVisible||{}),...state.visible},expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1,functionalOrder:1,panelOrder:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
+function savePrefs(root,state){try{document.defaultView.localStorage.setItem(storageKey,JSON.stringify({order:[...state.order,...(state.prefs.pendingOrder||[]).filter(k=>!state.order.includes(k))],visible:{...(state.prefs.pendingVisible||{}),...state.visible},expanded:state.prefs.expanded,branchDefaults:1,analysisDefaults:1,functionalOrder:2,panelOrder:1}));}catch{/* Storage can be unavailable; keep session settings. */}}
 function refreshControls(root,branchOnly=false){
   for(const peer of controls){try{
     if(!peer.isConnected||peer.ownerDocument.defaultView?.closed){controls.delete(peer);continue;}
@@ -620,9 +626,8 @@ html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel button:hover{backgrou
 html:not([data-pqv-ui-theme=legacy]) #selectionPanel.panel :focus-visible{outline:2px solid var(--purple);outline-offset:-2px}
 
 /* Align text and the optical center of SVGs, independent of theme and marker size. */
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .subTitle{display:flex;align-items:center;min-height:var(--pqv-marker-size);line-height:1.25}
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .subTitle{display:flex;align-items:center;line-height:1.25}
 #controlPanel.panel .foldTab>summary{line-height:1.25;min-height:24px;box-sizing:border-box}
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab>summary{min-height:calc(var(--pqv-marker-size) + 8px)}
 #controlPanel>summary b,#selectionPanel>summary b,#pqvPluginsPanel>summary b{line-height:1.25}
 #selectionPanel>summary b{display:inline-flex;align-items:center;gap:8px}
 #selectionPanel>summary b svg,#pqvPluginsPanel>summary>svg{display:block;flex:none;margin:0}
@@ -666,27 +671,35 @@ html[data-pqv-ui-theme]:not([data-pqv-ui-theme=lavender]):not([data-pqv-ui-theme
 html[data-pqv-ui-theme=midnight] :is(#main.overlayPanels #controlPanel.panel,#main.overlayPanels #selectionPanel.panel,#controlPanel.panel,#selectionPanel.panel,#pqvPluginsPanel){color-scheme:dark}
 `;
   s.textContent+=`
-/* Section markers also follow the selected section in tabbed inspectors. */
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) :is(.pqDetailStrip,.pqIsoTabs,.pqTabs) button:is([aria-pressed=true],[aria-selected=true])::before{
-  content:"";display:inline-block;vertical-align:middle;flex:none;margin-inline-end:.35em;
-  inline-size:min(var(--pqv-marker-size),1em);block-size:min(var(--pqv-marker-size),1em);
-  opacity:var(--pqv-marker-opacity);background:var(--pqv-marker-color);
-  mask:var(--pqv-marker-image) center/contain no-repeat;pointer-events:none
+/* Mark headings and selected section tabs, not modes, tool buttons, or All. */
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) :is(.pqDetailStrip,.pqIsoTabs)>button[aria-pressed=true]:not([data-section=All])::before,
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .pqvMarkerTabExample::before{
+  content:"";display:inline-block;vertical-align:-.09em;flex:none;margin-inline-end:.34em;
+  inline-size:min(var(--pqv-marker-size),.98em);block-size:min(var(--pqv-marker-size),.98em);
+  opacity:var(--pqv-marker-opacity);background:var(--pqv-marker-tab-color);
+  -webkit-mask:var(--pqv-marker-image) center/contain no-repeat;mask:var(--pqv-marker-image) center/contain no-repeat;pointer-events:none
 }
-/* Section markers: alpha masks preserve the original filled SVG silhouettes. */
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab>summary{padding-left:calc(24px + var(--pqv-marker-size) + 6px)!important}
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab>summary::after,
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .subTitle::before{
-  content:"";width:var(--pqv-marker-size);height:var(--pqv-marker-size);background-color:var(--pqv-marker-color);opacity:var(--pqv-marker-opacity);
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab:not(#pqvSectionMarkers)>summary{padding-inline-start:calc(24px + var(--pqv-marker-size) + .38em)!important}
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab:not(#pqvSectionMarkers)>summary::after,
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) :is(.subTitle,.pqvMarkerHeadingExample)::before{
+  content:"";inline-size:var(--pqv-marker-size);block-size:var(--pqv-marker-size);background-color:var(--pqv-marker-color);opacity:var(--pqv-marker-opacity);
   -webkit-mask:var(--pqv-marker-image) center/contain no-repeat;mask:var(--pqv-marker-image) center/contain no-repeat;mask-mode:alpha;pointer-events:none
 }
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab>summary::after{position:absolute;left:24px;top:50%;transform:translateY(-50%)}
-#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .subTitle::before{display:block;margin-right:6px;flex:none}
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) .foldTab:not(#pqvSectionMarkers)>summary::after{position:absolute;inset-inline-start:24px;top:50%;transform:translateY(-50%)}
+#controlPanel.panel[data-pqv-marker]:not([data-pqv-marker=none]) :is(.subTitle,.pqvMarkerHeadingExample)::before{display:block;margin-inline-end:.38em;flex:none}
+#controlPanel .pqvMarkerPreview{min-width:0;border-block:1px solid var(--pqv-ui-line,#d6d7e9);padding-block:7px}
+#controlPanel .pqvMarkerPreview p{margin:0 0 .5em;color:var(--pqv-ui-muted,#625870);font-size:.86em;line-height:1.34}
+#controlPanel .pqvMarkerPreview>div{display:flex;flex-wrap:wrap;align-items:center;gap:.4em .7em}
+#controlPanel .pqvMarkerHeadingExample{display:inline-flex;align-items:center;font-weight:700;font-size:1em}
+#controlPanel .pqvMarkerTabExample{display:inline-flex;align-items:center;border-radius:7px;padding:.39em .62em;font-size:.93em;font-weight:650;
+  background:linear-gradient(115deg,var(--pqv-ui-strong,#6521d5),var(--pqv-ui-strong2,#9134e8));color:var(--pqv-ui-activeText,#fff)}
 #controlPanel #pqvSectionMarkers>.foldTabBody{display:grid;gap:9px;padding:6px 2px}
-#controlPanel #pqvSectionMarkers .pqvMarkerGallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(64px,100%),1fr));gap:5px;width:100%;min-width:0}
+#controlPanel #pqvSectionMarkers>.foldTabBody{container-type:inline-size}
+#controlPanel #pqvSectionMarkers .pqvMarkerGallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;min-width:0}
+@container(max-width:191px){#controlPanel #pqvSectionMarkers .pqvMarkerGallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #controlPanel.panel #pqvSectionMarkers .pqvMarkerGallery button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:66px;min-width:0;padding:5px 2px;border:1px solid #dedbea;background:#faf9ff;color:var(--ink,#211c35);border-radius:8px;font-size:calc(var(--uiFontSize,14px) * 0.78571429);white-space:normal;line-height:1.15}
 #controlPanel.panel #pqvSectionMarkers .pqvMarkerGallery button[aria-pressed=true]{border-color:#aa87de;background:#eee6fa;color:#572e8a}
-#controlPanel #pqvSectionMarkers .pqvMarkerSwatch{display:block;width:27px;height:27px;line-height:27px;font-size:calc(var(--uiFontSize,14px) * 1.5714286);text-align:center;color:var(--pqv-marker-color,#9278b6)}
+#controlPanel #pqvSectionMarkers .pqvMarkerSwatch{display:block;width:1em;height:1em;line-height:1;font-size:calc(var(--uiFontSize,14px) * 1.35);text-align:center;color:var(--pqv-marker-color,#9278b6)}
 #controlPanel #pqvSectionMarkers button:not([data-pqv-marker-choice=none]) .pqvMarkerSwatch{background-color:var(--pqv-marker-color,#9278b6);-webkit-mask:var(--pqv-gallery-image) center/contain no-repeat;mask:var(--pqv-gallery-image) center/contain no-repeat;mask-mode:alpha}
 #controlPanel #pqvSectionMarkers .pqvMarkerRows{display:grid;gap:7px;min-width:0}
 #controlPanel #pqvSectionMarkers .pqvMarkerRows label{display:flex;align-items:center;gap:6px;justify-content:flex-start;min-width:0;flex-wrap:wrap}
@@ -2234,7 +2247,7 @@ function glyphInspectorLayout(root,enabled){
 function mountNavigator(root,top,state){
   const doc=root.ownerDocument,win=doc.defaultView;
   top.querySelector(".pqNavHost")?.remove();
-  for(const stale of root.querySelectorAll(".pqDetailStrip,.pqIsoTabs,.pqIsoActions"))stale.remove();
+  for(const stale of root.querySelectorAll(".pqDetailStrip,.pqIsoTabs,.pqIsoActions,.pqvBuilderModes"))stale.remove();
   for(const el of root.querySelectorAll(".pqSectionAway"))el.classList.remove("pqSectionAway");
   const host=doc.createElement("div");
   host.className="pqNavHost";
@@ -2289,6 +2302,15 @@ function mountNavigator(root,top,state){
   #controlPanel .pqNavHost button:hover{background:#ece5ff}
   #controlPanel .pqNavHost button[aria-pressed=true]{background:#e7d7ff;color:#5012ad}
   #controlPanel.panel.pqNavActive>.grp.pqNavExcluded{display:none!important}
+  #controlPanel.panel.pqNavActive .pqvBuilderModes:not([hidden]){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px;
+  }
+  #controlPanel.panel.pqNavActive .pqvBuilderModes>button{
+    min-width:0;white-space:nowrap;padding-inline:3px;border:0!important;box-shadow:none;
+  }
+  #controlPanel.panel.pqNavActive .pqvBuilderModes[hidden],
+  #controlPanel.panel.pqNavActive .pqvBuilderModes>button[hidden]{display:none!important}
+  html[data-pqv-density=touch] #controlPanel.panel.pqNavActive .pqvBuilderModes>button{min-height:44px}
   .pqNavHost [hidden],.pqNavExcluded,#controlPanel.pqNavActive .pqSectionAway,#controlPanel:not(.pqNavActive) .pqDetailStrip,#controlPanel .pqDetailStrip[hidden]{display:none!important}
   .pqNavRail{position:absolute;top:100%;left:0;width:46px;background:linear-gradient(#f6f2ff,#efe6ff);border-radius:10px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:4px;box-sizing:border-box}
   #controlPanel .pqNavRail button{width:100%;text-align:left;min-height:40px;padding:5px 7px}
@@ -2408,8 +2430,8 @@ function mountNavigator(root,top,state){
   #controlPanel.panel.pqNavActive details.pqNavFlat>summary{padding-left:7px!important;list-style:none}
   #controlPanel.panel.pqNavActive details.pqNavFlat>summary::before{content:none!important;display:none!important}
   #controlPanel.panel.pqNavActive details.pqNavFlat>summary::-webkit-details-marker{display:none}
-  #controlPanel.panel.pqNavActive[data-pqv-marker]:not([data-pqv-marker=none]) details.pqNavFlat>summary{padding-left:calc(7px + var(--pqv-marker-size) + 6px)!important}
-  #controlPanel.panel.pqNavActive[data-pqv-marker]:not([data-pqv-marker=none]) details.pqNavFlat>summary::after{left:7px!important}
+  #controlPanel.panel.pqNavActive[data-pqv-marker]:not([data-pqv-marker=none]) details.pqNavFlat:not(#pqvSectionMarkers)>summary{padding-inline-start:calc(7px + var(--pqv-marker-size) + .38em)!important}
+  #controlPanel.panel.pqNavActive[data-pqv-marker]:not([data-pqv-marker=none]) details.pqNavFlat:not(#pqvSectionMarkers)>summary::after{inset-inline-start:7px!important}
   #controlPanel #controlSearchBox:has(input:placeholder-shown) :is(.controlSearchStatus,#controlSearchClear){display:none!important}
   #controlPanel #pqvIsoCbBox label:has(input[type=checkbox]){justify-content:flex-start}
   #controlPanel #pqviewerFeaturesPanel .pqTabs{flex-wrap:wrap}
@@ -6424,6 +6446,39 @@ function mountNavigator(root,top,state){
     rail.style.maxHeight=navHeight+"px";
     layers.style.maxHeight=navHeight+"px";
   }
+  const builderModes=doc.createElement("div");
+  builderModes.className="pqTabs pqvBuilderModes";
+  builderModes.hidden=true;
+  builderModes.setAttribute("role","group");
+  builderModes.setAttribute("aria-label","Builder mode");
+  let builderMode="Edit";
+  const builderModeOf=group=>group.id==="crystalBuilderPanel"?"Crystal":group.id==="surfaceBuilderPanel"?"Surface":"Edit";
+  for(const mode of ["Edit","Crystal","Surface"]){
+    const button=add(builderModes,mode,()=>{
+      builderMode=mode;
+      refresh();root.scrollTop=0;
+      button.focus({preventScroll:true});
+    });
+    button.dataset.builderMode=mode;
+  }
+  function chooseBuilderGroup(available,key,enabled){
+    const options=enabled&&current==="builder"?available.filter(g=>key(g)==="builder"):[];
+    const selected=options.find(g=>builderModeOf(g)===builderMode)||options[0];
+    if(!selected){
+      builderModes.remove();
+      return null;
+    }
+    builderMode=builderModeOf(selected);
+    if(builderModes.parentElement!==selected){
+      selected.querySelector(":scope > h4")?.after(builderModes);
+    }
+    for(const b of builderModes.children){
+      b.hidden=!options.some(g=>builderModeOf(g)===b.dataset.builderMode);
+      press(b,b.dataset.builderMode===builderMode);
+    }
+    builderModes.hidden=options.length<2;
+    return selected;
+  }
   let fileLayout=null,builderLayout=null,symmetryLayout=null,polyhedraLayout=null,supercellLayout=null,mdLayout=null,cameraLayout=null,reciprocalLayout=null,unfoldingLayout=null;
   function refresh(){
     const all=groups(root),available=all.filter(g=>!g.classList.contains(filtered)&&!g.hidden);
@@ -6445,8 +6500,9 @@ function mountNavigator(root,top,state){
     root.classList.toggle("pqNavPresent",modern);
     root.classList.toggle("pqNavLayersOpen",modern&&!layers.hidden);
     root.classList.toggle("pqNavActive",enabled);
+    const builderGroup=chooseBuilderGroup(available,key,enabled);
     for(const g of all){
-      g.classList.toggle("pqNavExcluded",!!enabled&&!!key(g)&&key(g)!==current);
+      g.classList.toggle("pqNavExcluded",!!enabled&&!!key(g)&&(key(g)!==current||!!builderGroup&&g!==builderGroup));
       g.toggleAttribute("data-pqv-builder-sizing",enabled&&current==="builder"&&key(g)==="builder");
       g.toggleAttribute("data-pqv-file-sizing",enabled&&current==="file-data"&&key(g)==="file-data");
     }
@@ -6479,10 +6535,10 @@ function mountNavigator(root,top,state){
         }
       }
     }
-    root.classList.toggle("pqModern",modern);pluginTabs(available,key);
+    root.classList.toggle("pqModern",modern);pluginTabs(builderGroup?[builderGroup]:available,key);
     fileLayout=fileDataLayout(root,enabled&&current==="file-data",fileLayout);
     fileCifLayout(root,enabled&&current==="file-data");
-    builderLayout=builderInspectorLayout(root,enabled&&current==="builder",builderLayout);
+    builderLayout=builderInspectorLayout(root,!!builderGroup&&builderMode==="Edit",builderLayout);
     symmetryLayout=symmetryInspectorLayout(root,enabled&&current==="symmetry",symmetryLayout);
     polyhedraLayout=polyhedraInspectorLayout(root,enabled&&current==="polyhedra",polyhedraLayout);
     supercellLayout=supercellInspectorLayout(root,enabled&&current==="supercell",supercellLayout);
