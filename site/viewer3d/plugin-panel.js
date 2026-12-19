@@ -2239,14 +2239,32 @@ function mountNavigator(root,top,state){
   #controlPanel.panel{--ink:#19172c;--line:#d6d7e9;--purple:#7226dc;background:#fcfcff!important;color:var(--ink)!important;border:1px solid #ccd0e5!important;border-radius:17px!important;box-shadow:0 8px 32px #25225422!important;scrollbar-width:thin;scrollbar-color:#bab8d1 transparent}
   #controlPanel.panel,#controlPanel.panel :is(button,label,input,select,summary,span,h4,b,div){font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif!important;letter-spacing:normal}
   #main.overlayPanels #controlPanel.panel[open].pqModern{min-width:0!important}
-  #controlPanel.panel.pqNavActive.pqNavRailOff>.grp{margin-left:0!important}
-  #main #controlPanel.panel.pqModern.pqNavCompactHeader[open]>summary{
-    display:grid!important;grid-template-columns:minmax(0,1fr) 30px;
-    grid-template-areas:"title search" "detail detail";gap:4px 6px;
+  #main #controlPanel.panel.pqModern[open]>summary{padding-inline:6px!important;gap:5px!important}
+  #controlPanel.panel.pqModern.pqNavShortTitle>summary>b>.pqNavTitleSuffix{display:none}
+  #controlPanel.panel.pqModern[open]>summary>b{
+    display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:var(--uiFontSize,14px)!important;letter-spacing:normal!important
   }
-  #controlPanel.pqNavCompactHeader>summary>b{grid-area:title;overflow-wrap:anywhere}
-  #controlPanel.pqNavCompactHeader>summary>#pqvControlSearchToggle{grid-area:search}
-  #controlPanel.pqNavCompactHeader>summary>#pqvSettingsDetail{grid-area:detail;min-width:0}
+  #controlPanel.panel.pqModern>summary>b svg{display:none}
+  #controlPanel.panel.pqModern[open]>summary>#pqvSettingsDetail{flex:0 0 auto;max-width:calc(100% - 29px)}
+  #controlPanel.panel.pqModern[open]>summary #pqvSettingsDetail button{padding-inline:.43em}
+  #controlPanel.panel.pqModern.pqNavShortTitle[open]>summary #pqvSettingsDetail button{font-size:calc(var(--uiFontSize,14px) * .71428571);padding-inline:.32em}
+  #controlPanel.panel.pqModern[open]>summary>#pqvControlSearchToggle{order:2;flex:0 0 auto}
+  #controlPanel.pqModern #pqvControlTop{padding-block:0}
+  #controlPanel.pqModern #pqvControlTop:has(.controlSearchBox:not([hidden])){padding-block:3px}
+  #controlPanel.pqModern.pqNavPresent>.grp{margin-left:52px!important;width:auto!important;min-width:0;overflow-x:auto}
+  #controlPanel.pqModern.pqNavLayersOpen>:is(.grp,.pqIsoActions){display:none!important}
+  #controlPanel.pqModern.pqNavLayersOpen .pqNavRail{top:0}
+  #controlPanel .pqNavHost .pqNavLayers{margin-left:52px;min-width:0}
+  #controlPanel .pqNavHost .pqNavHint{
+    position:absolute;z-index:40;pointer-events:none;max-width:calc(100% - 53px);
+    overflow:hidden;text-overflow:ellipsis;
+    padding:4px 8px;border:1px solid var(--line);border-radius:6px;
+    box-shadow:0 3px 10px #25225422;background:var(--pqv-ui-surface,#fff);color:var(--ink);
+    font-size:calc(var(--uiFontSize,14px) * .86);line-height:1.35;white-space:nowrap
+  }
+  html[data-pqv-density=touch] #controlPanel .pqNavRail{width:48px;padding-inline:2px}
+  html[data-pqv-density=touch] #controlPanel .pqNavHost .pqNavRail button{min-height:44px}
 
   #main #controlPanel.panel[open]>summary{display:flex!important;align-items:center;gap:6px;background:#fcfcff!important;flex-wrap:nowrap!important}
    #controlPanel[open]>summary b{flex:1;min-width:0;white-space:normal}
@@ -2273,18 +2291,11 @@ function mountNavigator(root,top,state){
   #controlPanel .pqNavHost svg{flex:none}
   #controlPanel .pqNavHost button:hover{background:#ece5ff}
   #controlPanel .pqNavHost button[aria-pressed=true]{background:#e7d7ff;color:#5012ad}
-  .pqNavBar{display:flex;gap:4px;padding:3px 0}
-  .pqNavBar button:last-child{margin-left:auto}
   #controlPanel.panel.pqNavActive>.grp.pqNavExcluded{display:none!important}
   .pqNavHost [hidden],.pqNavExcluded,#controlPanel.pqNavActive .pqSectionAway,#controlPanel:not(.pqNavActive) .pqDetailStrip,#controlPanel .pqDetailStrip[hidden]{display:none!important}
   .pqNavRail{position:absolute;top:100%;left:0;width:46px;background:linear-gradient(#f6f2ff,#efe6ff);border-radius:10px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:4px;box-sizing:border-box}
-  .pqNavRail.wide{width:146px;z-index:2}
   #controlPanel .pqNavRail button{width:100%;text-align:left;min-height:40px;padding:5px 7px}
-  .pqNavRail:not(.wide) span{display:none}
   .pqNavActive>.grp{margin-left:52px!important;width:auto!important;min-width:0;overflow-x:auto}
-  .pqNavActive.pqNavRoom>.grp{margin-left:152px!important}
-  #controlPanel.pqNavActive:not(.pqNavRoom) .pqNavRail.wide{width:116px}
-  #controlPanel.pqNavActive:not(.pqNavRoom):has(.pqNavRail.wide)>.grp{margin-left:122px!important}
   .pqNavLayers{max-height:145px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:3px;scrollbar-width:thin}
   #controlPanel .pqNavLayers button{width:100%}
   #controlPanel .pqNavLayers button[aria-pressed=true]{background:#f4efff;color:var(--ink)}
@@ -2383,10 +2394,7 @@ function mountNavigator(root,top,state){
   #controlPanel.panel.pqNavActive[data-pqv-marker]:not([data-pqv-marker=none]) details.pqNavFlat>summary::after{left:7px!important}
   #controlPanel #controlSearchBox:has(input:placeholder-shown) :is(.controlSearchStatus,#controlSearchClear){display:none!important}
   #controlPanel #pqvIsoCbBox label:has(input[type=checkbox]){justify-content:flex-start}
-  #controlPanel .pqNavRail button span{overflow-wrap:anywhere}
   #controlPanel #pqviewerFeaturesPanel .pqTabs{flex-wrap:wrap}
-  #controlPanel .pqNavBar button{white-space:nowrap}
-  @media(max-width:400px){#controlPanel .pqNavBar button{padding:4px;gap:4px;font-size:calc(var(--uiFontSize,14px) * 0.85714286)}}
 
   #controlPanel .pqIsoTabs,#controlPanel .pqIsoActions,#controlPanel.pqIsoFocus .pqIsoAway,
   #controlPanel.pqIsoFocus :is(#pqviewerBuildIsoBtn,#pqviewerRcpPresetBtn){display:none!important}
@@ -2402,8 +2410,6 @@ function mountNavigator(root,top,state){
   #controlPanel.pqIsoFocus #pqviewerIsoStatus{flex-basis:100%;overflow-wrap:anywhere;font-size:calc(var(--uiFontSize,14px) * 0.85714286);color:#544e6d}
   #controlPanel.pqIsoFocus #pqviewerClearIsoBtn{margin-top:6px;color:#7a4359}
   #controlPanel.pqIsoFocus>.pqIsoActions{display:flex!important;position:sticky;bottom:0;z-index:2;background:#fcfcff;border-top:1px solid #dedbed;gap:8px;padding:9px 0 3px;margin-left:52px}
-  #controlPanel.pqIsoFocus.pqNavRoom>.pqIsoActions{margin-left:152px}
-  #controlPanel.pqIsoFocus:not(.pqNavRoom):has(.pqNavRail.wide)>.pqIsoActions{margin-left:122px}
   #controlPanel .pqIsoActions button:not([hidden]){display:flex;flex:auto;align-items:center;justify-content:center;gap:7px;border:1px solid #d2cde6;border-radius:9px;min-height:40px;background:#fff;color:#211c39;font-weight:650;font-size:calc(var(--uiFontSize,14px) * 1)}
   #controlPanel .pqIsoActions button:first-child{background:linear-gradient(110deg,#641ed5,#8b28e6);color:white;border:0}
   #controlPanel .pqIsoActions button:hover{filter:brightness(.94)}
@@ -5044,13 +5050,21 @@ function mountNavigator(root,top,state){
     min-width:0;
   }
 
-  </style><div class="pqNavBar"></div><nav aria-label="Control navigator" class="pqNavRail" hidden></nav><div class="pqNavLayers" role="group" aria-label="Scene Layers" hidden></div>`;
+  </style><nav aria-label="Control navigator" class="pqNavRail" hidden></nav><div id="pqvSceneLayers" class="pqNavLayers" role="group" aria-label="Scene Layers" hidden></div><div class="pqNavHint" aria-hidden="true" hidden></div>`;
   top.append(host);
-  const [bar,rail,layers]=host.querySelectorAll(".pqNavBar,.pqNavRail,.pqNavLayers");
-  let active=true,wide=true,current="",signature="";
+  const [rail,layers,hint]=host.querySelectorAll(".pqNavRail,.pqNavLayers,.pqNavHint");
+  let current="",signature="";
   const svg=pluginSvg;
   const title=root.querySelector(":scope > summary b");
   if(title&&!title.querySelector("svg"))title.insertAdjacentHTML("afterbegin",svg("atom"));
+  const titleText=[...(title?.childNodes||[])].find(n=>n.nodeType===3&&n.textContent.trim()==="Control Panel");
+  if(titleText){
+    const suffix=doc.createElement("span");
+    suffix.className="pqNavTitleSuffix";
+    suffix.textContent=" Panel";
+    titleText.textContent="Control";titleText.after(suffix);
+  }
+  if(title)title.title="Control Panel";
   const input=find(root,"controlSearchInput");
   if(input)input.placeholder="Search settings";
   setControlSearchOpen(root,!!input?.value.trim());
@@ -5063,13 +5077,37 @@ function mountNavigator(root,top,state){
     };parent.append(b);return b;
   }
   const press=(b,on)=>b.setAttribute("aria-pressed",String(on));
-  const toggle=add(bar,"Navigator",()=>{active=!active;refresh();root.scrollTop=0;});
-  const expand=add(bar,"☰",()=>{wide=!wide;refresh();});
-  expand.setAttribute("aria-label","Expand navigation labels");expand.title="Toggle navigation labels";
-  const scene=add(bar,"Scene Layers",()=>{layers.hidden=!layers.hidden;refresh();});
-  toggle.innerHTML=svg("panel")+"Navigator";
-  expand.innerHTML=svg("menu");
-  scene.innerHTML=svg("layers")+"Scene Layers";
+  function hideHint(){hint.hidden=true;}
+  function labelRailButton(button,label){
+    button.removeAttribute("title");
+    const show=()=>{
+      const box=button.getBoundingClientRect();
+      hint.textContent=label;
+      hint.hidden=false;
+      const anchor=top.getBoundingClientRect();
+      hint.style.left=Math.max(4,Math.min(box.right+7,anchor.right-hint.offsetWidth)-anchor.left)+"px";
+      hint.style.top=(box.top+(box.height-hint.offsetHeight)/2-anchor.top)+"px";
+    };
+    button.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")show();});
+    button.addEventListener("pointerleave",()=>{if(!button.matches(":focus-visible"))hideHint();});
+    button.addEventListener("focus",()=>{if(button.matches(":focus-visible"))show();});
+    button.addEventListener("blur",hideHint);
+    button.addEventListener("click",hideHint);
+  }
+  rail.addEventListener("scroll",hideHint,{passive:true});
+  root.addEventListener("scroll",hideHint,{passive:true});
+  root.addEventListener("keydown",e=>{if(e.key==="Escape")hideHint();});
+  function clearSearch(){
+    if(input?.value.trim())find(root,"pqvControlSearchToggle")?.click();
+  }
+  const scene=add(rail,"Scene Layers",()=>{
+    clearSearch();
+    layers.hidden=!layers.hidden;
+    refresh();root.scrollTop=0;
+  });
+  scene.setAttribute("aria-controls",layers.id);
+  scene.innerHTML=svg("layers");
+  labelRailButton(scene,"Scene Layers");
   function thumbnail(id){
     const colors={showAtoms:"#eb5261",showBonds:"#70849e",pqviewerShowIsoPositive:find(root,"pqviewerIsoPositiveColor")?.value,pqviewerShowIsoNegative:find(root,"pqviewerIsoNegativeColor")?.value};
     const tint=/^#[a-f0-9]{6}$/i.test(colors[id])?colors[id]:id.includes("Negative")?"#11b9bb":"#8b48ef";
@@ -6312,14 +6350,9 @@ function mountNavigator(root,top,state){
     }
   }
   function size(){
+    hideHint();
     const uiSize=parseFloat(win.getComputedStyle(root).getPropertyValue("--uiFontSize"))||14;
-    root.classList.toggle("pqNavCompactHeader",root.clientWidth<Math.max(360,uiSize*26));
-    const canExpand=root.clientWidth>=530;
-    expand.disabled=!canExpand;
-    expand.title=canExpand?"Toggle navigation labels":"Widen the panel to show navigation labels";
-    const wideRail=wide&&canExpand;
-    rail.classList.toggle("wide",wideRail);
-    root.classList.toggle("pqNavRoom",!rail.hidden&&wideRail);
+    root.classList.toggle("pqNavShortTitle",root.clientWidth<Math.max(316,uiSize*22.57));
     // The fixed edge handle may still point at the pre-Navigator panel width.
     // Align that existing hit area, rather than moving or reducing the checkbox target.
     if(root.classList.contains("pqNavActive")||root.classList.contains("pqIsoInspector")||find(root,"pqvCropPanel")?.querySelector("[data-pqv-crop-layout]")||find(root,"pqvSlicePanel")?.querySelector("[data-pqv-slice-layout]")||find(root,"pqviewerFieldStatus")?.closest("[data-pqv-glyph-layout]")){
@@ -6335,7 +6368,9 @@ function mountNavigator(root,top,state){
     }
 
     root.style.setProperty("--pqBodyHeight",Math.max(0,root.clientHeight-top.offsetHeight-footer.offsetHeight-parseFloat(top.style.getPropertyValue("--pqvControlTopInset")||36)-22)+"px");
-    rail.style.maxHeight=Math.max(84,root.clientHeight-top.offsetHeight-footer.offsetHeight-parseFloat(top.style.getPropertyValue("--pqvControlTopInset")||36)-10)+"px";
+    const navHeight=Math.max(84,root.clientHeight-(layers.hidden?top.offsetHeight:0)-footer.offsetHeight-parseFloat(top.style.getPropertyValue("--pqvControlTopInset")||36)-10);
+    rail.style.maxHeight=navHeight+"px";
+    layers.style.maxHeight=navHeight+"px";
   }
   let fileLayout=null,builderLayout=null,symmetryLayout=null,polyhedraLayout=null,supercellLayout=null,mdLayout=null,cameraLayout=null,reciprocalLayout=null,unfoldingLayout=null;
   function refresh(){
@@ -6349,9 +6384,12 @@ function mountNavigator(root,top,state){
     const detail=find(root,"pqvSettingsDetail"),summary=root.querySelector(":scope > summary"),searchButton=find(root,"pqvControlSearchToggle");
     if(detail&&modern&&detail.parentElement!==summary)summary.insertBefore(detail,searchButton);
     if(detail&&!modern&&detail.parentElement!==top)top.prepend(detail);
-    if(!modern)layers.hidden=true;
-    press(toggle,active);press(scene,!layers.hidden);expand.hidden=!enabled||!active;press(expand,wide);
-    rail.hidden=!enabled||!active;root.classList.toggle("pqNavRailOff",enabled&&!active);
+    if(!modern||!enabled)layers.hidden=true;
+    press(scene,!layers.hidden);
+    scene.setAttribute("aria-expanded",String(!layers.hidden));
+    rail.hidden=!modern;
+    root.classList.toggle("pqNavPresent",modern);
+    root.classList.toggle("pqNavLayersOpen",modern&&!layers.hidden);
     root.classList.toggle("pqNavActive",enabled);
     for(const g of all){
       g.classList.toggle("pqNavExcluded",!!enabled&&!!key(g)&&key(g)!==current);
@@ -6359,19 +6397,23 @@ function mountNavigator(root,top,state){
       g.toggleAttribute("data-pqv-file-sizing",enabled&&current==="file-data"&&key(g)==="file-data");
     }
     if(signature!==JSON.stringify(keys)){
-      signature=JSON.stringify(keys);rail.replaceChildren();
+      signature=JSON.stringify(keys);rail.replaceChildren(scene);
       for(const k of keys){
         const name=parents.find(p=>p[0]===k)?.[1]||titleOf(available.find(g=>key(g)===k))||k;
-        const b=add(rail,name,()=>{current=k;
+        const b=add(rail,name,()=>{
+          clearSearch();
+          layers.hidden=true;
+          current=k;
           refresh();
-          root.scrollTop=0;});
+          root.scrollTop=0;
+        });
         b.dataset.navKey=k;
-        const icon=doc.createElement("b"),label=doc.createElement("span");
-        icon.innerHTML=svg(k);label.textContent=({"file-data":"File / Data",appearance:"Style",supercell:"Supercell",reciprocal:"BZ",symmetry:"Symmetry","camera-view":"Camera",unfolding:"Unfolding",interface:"Interface"})[k]||name;b.replaceChildren(icon.firstChild,label);
+        b.innerHTML=svg(k);
+        labelRailButton(b,name);
       }
     }
-    for(const b of rail.children){
-      press(b,b.dataset.navKey===current);
+    for(const b of rail.querySelectorAll("[data-nav-key]")){
+      press(b,enabled&&layers.hidden&&b.dataset.navKey===current);
        const quick=quickIcons[b.dataset.navKey];
       if(quick&&!b.dataset.sharedIcon){
         const source=document.getElementById(quick)?.querySelector("svg");

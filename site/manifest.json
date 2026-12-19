@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "candidateId": "plugin-preview-v2-13-hotfix.2",
+  "candidateId": "plugin-preview-v2-13-hotfix.2-header",
   "status": "TEST VERSION",
   "candidateOnly": true,
   "deployAllowed": false,
@@ -1217,8 +1217,8 @@
     },
     {
       "path": "viewer3d/plugin-panel.js",
-      "sha256": "fddfa59c65b6e5ade51fba342570c3fedf023d0e602101cf2670cbc5e0749ca6",
-      "bytes": 444209
+      "sha256": "813201958d9e7f195e24cf7bd0d7dbb2b7fc29deafb62d5e1ad73991837a8531",
+      "bytes": 445851
     },
     {
       "path": "viewer3d/preview/index.html",
